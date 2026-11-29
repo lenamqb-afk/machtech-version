@@ -115,7 +115,8 @@ body.cotab{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}bo
 .dmh{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-weight:700;color:var(--blue);font-size:16px}
 .sheet label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
 .sheet input,.sheet select,.sheet textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#f7f8fb;color:var(--fg)}
-.sheet .row{display:flex;gap:10px}.sheet .row>*{flex:1}
+.sheet .row{display:flex;gap:10px}.sheet .row>*{flex:1 1 0;min-width:0}
+.sheet input[type=date],.sheet input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box;min-height:50px;text-align:left}.sheet input::-webkit-date-and-time-value{text-align:left}
 .sheet .btns{display:flex;gap:10px;margin-top:18px}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .opt{border:2px solid transparent;border-radius:12px;padding:12px 8px;font-size:16px;display:flex;align-items:center;gap:8px;background:#f3f5f9;color:var(--fg)}
@@ -620,7 +621,7 @@ function veHome() {
   $app('<div class="hdr"><h1>Chấm công</h1><button class="ic" title="Thông tin phần mềm" onclick="moThongTin()">ⓘ</button>' + (KHOA.coKhoa() ? '<button class="ic" title="Khóa ngay" onclick="KHOA.khoaNgay()">🔒</button>' : '') + '<button class="ic" onclick="moCaiDat()">⚙️</button></div>' +
     '<div class="card"><div class="pad"><span class="muted">Tổng chưa thanh toán</span><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><b class="green" style="font-size:26px">' + tienAn(tong) + '</b>' + nutMat() + '</div></div></div>' +
     '<div class="sec"><h3>CÔNG TRÌNH / NHÓM</h3></div>' +
-    '<div class="card list">' + (items.length ? items.join('<div class="dash"></div>') : '<div class="empty">Chưa có nhóm nào.<br>Bấm <b>＋</b> để tạo nhóm đầu tiên (VD: “Lắp Máy Sấy”).</div>') + '</div>' +
+    '<div class="card list">' + (items.length ? items.join('<div class="dash"></div>') : '<div class="empty">Chưa có nhóm nào.<br>Bấm <b>＋</b> để tạo nhóm đầu tiên.</div>') + '</div>' +
     (db.cfg.mayChu ? '<p class="muted" style="text-align:center;font-size:13px">Đồng bộ lần cuối: ' + (db.cfg.dongBoLuc ? new Date(db.cfg.dongBoLuc).toLocaleString('vi-VN') : 'chưa') + '</p>' : ''));
   $bottom('<button class="fab" onclick="suaNhom()">＋</button>', true);
 }
@@ -1296,7 +1297,7 @@ function moHM(gid, id) {
 /* ---------- Thêm / sửa nhóm, nhân viên ---------- */
 function suaNhom(id) {
   var g = id ? timNhom(id) : null;
-  sheet('<h2>' + (g ? 'Sửa nhóm / công trình' : 'Tạo nhóm / công trình') + '</h2><label>Tên nhóm</label><input id="nhTen" value="' + esc(g ? g.ten : '') + '" placeholder="VD: Lắp Máy Sấy">' +
+  sheet('<h2>' + (g ? 'Sửa nhóm / công trình' : 'Tạo nhóm / công trình') + '</h2><label>Tên nhóm</label><input id="nhTen" value="' + esc(g ? g.ten : '') + '" placeholder="Nhập tên nhóm / công trình">' +
     '<div class="row"><div><label>Khách hàng / chủ nhà</label><input id="nhKhach" value="' + esc(g ? g.khach || '' : '') + '"></div><div><label>Giá trị hợp đồng (đ)</label><input id="nhHD" inputmode="numeric" value="' + (g && g.hopDong ? (+g.hopDong).toLocaleString('en-US') : '') + '"></div></div>' +
     '<div class="row"><div><label>Ngày bắt đầu</label><input id="nhBD" type="date" value="' + (g ? g.ngayBD || '' : homNay()) + '"></div><div><label>Xong dự kiến</label><input id="nhKT" type="date" value="' + (g ? g.ngayKT || '' : '') + '"></div></div>' +
     '<h2 style="margin-top:20px">📍 Toạ độ chấm công</h2><p class="muted" style="margin:-6px 0 0;font-size:14px">Nhân viên chỉ chấm được khi đứng trong bán kính này. Để trống = không kiểm tra.</p>' +
@@ -1481,7 +1482,7 @@ function tamNgung(id) { var n = timNV(id); n.tamNgung = !n.tamNgung; n.upd = now
 function moCaiDat() {
   sheet('<h2>⚙️ Cài đặt</h2>' +
     '<button class="btn gray" style="width:100%;margin-bottom:10px" onclick="dongSheet();moThongTin()">ⓘ Thông tin phần mềm, hỗ trợ</button>' +
-    (NATIVE ? '<button class="btn ' + (BQ.daMua() ? 'gray' : 'p') + '" style="width:100%;margin-bottom:10px" onclick="dongSheet();BQ.moMua()">⭐ ' + BQ.nhan() + '</button>' : '') +
+    '<button class="btn ' + (BQ.daMua() ? 'gray' : 'p') + '" style="width:100%;margin-bottom:10px" onclick="dongSheet();BQ.moMua()">⭐ ' + BQ.nhan() + '</button>' +
     '<button class="btn gray" style="width:100%;margin-bottom:10px" onclick="dongSheet();moDanhMuc()">🗂️ Hạng mục thu chi (thêm, sửa, xóa)</button>' +
     '<button class="btn gray" style="width:100%;margin-bottom:10px" onclick="dongSheet();NHAC.moCaiDat()">🔔 Nhắc chấm công hằng ngày: ' + NHAC.nhan() + '</button>' +
     '<button class="btn ' + (KHOA.coKhoa() ? 'gray' : 'p') + '" style="width:100%" onclick="dongSheet();KHOA.caiDat()">🔒 Mật khẩu mở app: ' + (KHOA.coKhoa() ? 'đang bật' : 'chưa đặt') + '</button>' +
@@ -1854,7 +1855,7 @@ var KHOA = (function () {
 })();
 
 /* ======================= THÔNG TIN PHẦN MỀM ======================= */
-var PHIEN_BAN = '1.0.15', NGAY_PB = '25/11/2026', HOTLINE = '0911337373';
+var PHIEN_BAN = '1.0.16', NGAY_PB = '30/11/2026', HOTLINE = '0911337373';
 function moThongTin() {
   var la = VAI === 'nv', kb = 0;
   try { kb = ((lsGet(KEY) || '').length / 1024).toFixed(1).replace('.', ','); } catch (e) {}
@@ -1874,7 +1875,7 @@ function moThongTin() {
       dong('Dữ liệu', dem(db.nhom) + ' công trình · ' + dem(db.nv) + ' nhân viên · ' + dem(db.gd) + ' giao dịch lương · ' + dem(db.tc) + ' thu chi · ' + dem(db.cc) + ' lần NV tự chấm') +
       dong('Dung lượng', kb + ' KB') +
       dong('Đồng bộ Google', db.cfg.mayChu ? (db.cfg.dongBoLuc ? 'Lần cuối ' + new Date(db.cfg.dongBoLuc).toLocaleString('vi-VN') : 'Đã cài, chưa đồng bộ') : '<span style="color:#e65100">Chưa cài (chỉ lưu trên máy)</span>') +
-      dong('Mật khẩu mở app', KHOA.coKhoa() ? 'Đang bật ✓' : 'Chưa đặt')) +
+      dong('Mật khẩu mở app', KHOA.coKhoa() ? 'Đang bật ✓' : 'Chưa đặt') + dong('Bản quyền', BQ.nhan()) + (NATIVE ? '' : dong('Mã máy', BQ.maMay()))) +
     dong('Mạng', navigator.onLine === false ? '<span class="red">Đang mất mạng</span>' : 'Có mạng') + '</div>' +
     (la ? '' : '<p class="muted" style="font-size:13px">Dữ liệu lưu trong máy này' + (db.cfg.mayChu ? ' và trong Google Drive của anh' : '') + '. Nên vào ⚙️ › Lưu ra file để sao lưu định kỳ.</p>') +
     '<p style="text-align:center;margin:14px 0 0"><a href="' + WEB_URL.replace('index.html', 'chinh-sach.html') + '" target="_blank" rel="noopener">Chính sách quyền riêng tư</a></p>' +
@@ -1887,86 +1888,176 @@ function moThongTin() {
 /* App tải miễn phí. Chế độ quản lý dùng thử NGAY_THU ngày, sau đó mua 1 lần để dùng tiếp.
    Hết hạn vẫn lưu được dữ liệu ra file. Máy nhân viên luôn miễn phí. Bản web không giới hạn. */
 var BQ = (function () {
-  var SP = 'vn.machtech.chamcong.quanly', K = 'cc_banquyen', K_BD = 'cc_dungthu_bd', NGAY_THU = 7, gia = '';
+  /* Bản quyền chế độ quản lý: dùng thử NGAY_THU ngày, sau đó cần gói tháng / năm.
+     - App App Store: gói đăng ký tự gia hạn của Apple (bắt buộc theo quy định App Store).
+     - Bản web: key do MachTech cấp, gắn với Mã máy, ký số ECDSA (không làm giả được).
+     Máy nhân viên luôn miễn phí. Hết hạn vẫn lưu được dữ liệu ra file. */
+  var GOI = [{ id: 'vn.machtech.chamcong.thang', ten: 'Gói 1 tháng', ky: 'tháng' }, { id: 'vn.machtech.chamcong.nam', ten: 'Gói 1 năm', ky: 'năm', tot: 1 }];
+  var K_HAN = 'cc_bq_han', K_KEY = 'cc_bq_key', K_BD = 'cc_dungthu_bd', K_MA = 'cc_ma_may', NGAY_THU = 7, gia = {};
+  var EULA = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+  var PUB = { kty: 'EC', crv: 'P-256', x: 'CQh3Xk9WxY6HJv-l5MjU606gK12i7_hS0oy3XdoXf7o', y: 'Cgryx1sQBG66B9a3vpzTmbm3e3Zp8Gyj7xFQMlJaXjI' };
+  var B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', NGAY0 = Date.UTC(2026, 0, 1);
   var NP = function () { return CP.NativePurchases; };
-  function daMua() { return !NATIVE || lsGet(K) === '1'; }
+  function han() { return +lsGet(K_HAN) || 0; }
+  function daMua() { return han() > Date.now(); }
+  /* Mã máy: 8 ký tự, giữ cả trong dữ liệu để khôi phục bản sao lưu trên máy cài lại vẫn đúng mã */
+  function maMay() {
+    var m = lsGet(K_MA) || (db.cfg && db.cfg.maMay) || '';
+    if (!/^[A-Z2-9]{8}$/.test(m)) { m = ''; var a = new Uint8Array(8); crypto.getRandomValues(a); for (var i = 0; i < 8; i++) m += B32[a[i] & 31]; }
+    if (lsGet(K_MA) !== m) lsSet(K_MA, m);
+    if (db.cfg && db.cfg.maMay !== m) { db.cfg.maMay = m; lsSet(KEY, JSON.stringify(db)); }
+    return m;
+  }
   function batDauThu() {
-    if (!NATIVE) return;
-    if (!lsGet(K_BD)) lsSet(K_BD, String(Date.now()));
-    // Ngày tải app gốc từ App Store (giữ nguyên khi xoá app cài lại)
-    if (NP() && NP().getAppTransaction) NP().getAppTransaction().then(function (r) {
+    var bd = +lsGet(K_BD) || +(db.cfg && db.cfg.dtBd) || 0;
+    if (!bd) bd = Date.now();
+    lsSet(K_BD, String(bd)); if (db.cfg.dtBd !== bd) { db.cfg.dtBd = bd; lsSet(KEY, JSON.stringify(db)); }
+    maMay();
+    if (NATIVE && NP() && NP().getAppTransaction) NP().getAppTransaction().then(function (r) {
       var t = Date.parse(r && r.appTransaction && r.appTransaction.originalPurchaseDate);
-      if (t > Date.parse('2026-01-01') && t < +lsGet(K_BD) && t <= Date.now()) { lsSet(K_BD, String(t)); if (hetHan()) ve(); }
+      if (t > Date.parse('2026-01-01') && t < +lsGet(K_BD) && t <= Date.now()) { lsSet(K_BD, String(t)); db.cfg.dtBd = t; if (hetHan()) ve(); }
     }, function () {});
+    if (!NATIVE && lsGet(K_KEY)) docKey(lsGet(K_KEY)).then(function (h) { if (!h) { lsSet(K_HAN, '0'); if (hetHan()) ve(); } });
   }
   function conNgay() { var bd = +lsGet(K_BD) || Date.now(); return Math.max(0, NGAY_THU - Math.floor((Date.now() - bd) / 86400000)); }
-  function hetHan() { return NATIVE && !daMua() && conNgay() <= 0; }
-  function veHetHan() {
-    $app('<div class="hdr"><h1>Chấm công</h1><button class="ic" onclick="moThongTin()">ⓘ</button></div>' +
-      '<div class="card pad" style="text-align:center"><div style="font-size:46px">⏳</div><h2 style="margin:6px 0">Đã hết ' + NGAY_THU + ' ngày dùng thử</h2>' +
-      '<p class="muted">Dữ liệu của anh vẫn còn nguyên trong máy. Mua bản đầy đủ 1 lần để tiếp tục chấm công, tính lương.</p>' +
-      '<button class="btn p" style="width:100%;padding:16px 0;font-size:18px" onclick="BQ.moMua()">⭐ Mua bản đầy đủ</button>' +
-      '<button class="btn gray" style="width:100%;margin-top:10px" onclick="saoLuu()">💾 Lưu dữ liệu ra file</button></div>' +
-      '<p class="muted" style="text-align:center;font-size:13px">Máy nhân viên vẫn chấm công bình thường, miễn phí.</p>');
-    $bottom('');
+  function hetHan() { return !daMua() && conNgay() <= 0; }
+  function ngayHan() { var h = han(); return !h ? '' : h > Date.parse('2090-01-01') ? 'vĩnh viễn' : new Date(h - 1).toLocaleDateString('vi-VN'); }
+
+  /* ---- Key bản web: 8 byte (phiên bản, mã máy 40 bit, hạn = số ngày từ 1/1/2026, 65535 = vĩnh viễn) + chữ ký 64 byte ---- */
+  function b32Giai(s) {
+    s = String(s || '').toUpperCase().replace(/[^A-Z2-9]/g, '').replace(/[IO]/g, '');
+    var bits = 0, v = 0, out = [];
+    for (var i = 0; i < s.length; i++) { var k = B32.indexOf(s[i]); if (k < 0) return null; v = (v << 5) | k; bits += 5; if (bits >= 8) { bits -= 8; out.push((v >> bits) & 255); } }
+    return new Uint8Array(out);
   }
-  function bang() {
-    if (!NATIVE || daMua() || hetHan()) return;
-    var a = document.getElementById('app'), d = document.createElement('div');
-    d.style.cssText = 'margin:0 0 10px;padding:9px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:14px;font-weight:600;cursor:pointer';
-    d.textContent = '⭐ Dùng thử còn ' + conNgay() + ' ngày · Bấm để mua bản đầy đủ';
-    d.onclick = function () { moMua(); };
-    var h = a.querySelector('.hdr'); if (h && h.nextSibling) a.insertBefore(d, h.nextSibling); else a.appendChild(d);
+  var pubP = null;
+  function docKey(chuoi) {
+    var b = b32Giai(chuoi);
+    if (!b || b.length < 72 || b[0] !== 1 || !window.crypto || !crypto.subtle) return Promise.resolve(0);
+    var ma = b32Giai(maMay()), du = b.slice(0, 8), ky = b.slice(8, 72);
+    for (var i = 0; i < 5; i++) if (ma[i] !== du[1 + i]) return Promise.resolve(-1);  // key của máy khác
+    pubP = pubP || crypto.subtle.importKey('jwk', PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return pubP.then(function (k) { return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, ky, du); }).then(function (ok) {
+      if (!ok) return 0;
+      var n = (du[6] << 8) | du[7], h = n === 65535 ? Date.parse('2099-12-31') : NGAY0 + (n + 1) * 86400000 - 7 * 3600000; // hết ngày n giờ VN
+      lsSet(K_HAN, String(h)); return h;
+    }, function () { return 0; });
   }
-  function coGiaoDich(ds) { return (ds || []).some(function (t) { return t.productIdentifier === SP && (t.purchaseState === undefined || String(t.purchaseState) === '1' || t.purchaseState === 'PURCHASED'); }); }
-  function moKhoa() { lsSet(K, '1'); }
-  function kiemTra(imLang) {
+
+  /* ---- App Store: gói đăng ký tự gia hạn ---- */
+  function kiemTra() {
     if (!NATIVE || !NP()) return Promise.resolve(daMua());
-    return NP().getPurchases({ productType: 'inapp' }).then(function (r) {
-      if (coGiaoDich(r && r.purchases)) { moKhoa(); return true; } return daMua();
+    return NP().getPurchases({ productType: 'subs' }).then(function (r) {
+      var h = 0;
+      ((r && r.purchases) || []).forEach(function (t) {
+        if (!GOI.some(function (g) { return g.id === t.productIdentifier; })) return;
+        var e = Date.parse(t.expirationDate);
+        if (t.revocationDate) return;
+        if (e > h && (t.isActive !== false || e > Date.now())) h = e;
+        if (!e && (t.isActive || String(t.purchaseState) === '1' || t.purchaseState === 'PURCHASED')) h = Math.max(h, Date.now() + 86400000); // Android: không có hạn, kiểm lại mỗi lần mở
+      });
+      var cu = daMua(); lsSet(K_HAN, String(h));
+      if (cu !== daMua() && typeof ve === 'function') ve();
+      return daMua();
     }, function () { return daMua(); });
   }
   function layGia() {
-    if (gia || !NATIVE || !NP()) return Promise.resolve(gia);
-    return NP().getProduct({ productIdentifier: SP, productType: 'inapp' }).then(function (r) { gia = (r && r.product && r.product.priceString) || ''; return gia; }, function () { return ''; });
+    if (!NATIVE || !NP() || gia.ok) return Promise.resolve(gia);
+    return NP().getProducts({ productIdentifiers: GOI.map(function (g) { return g.id; }), productType: 'subs' }).then(function (r) {
+      ((r && r.products) || []).forEach(function (p) { gia[p.identifier] = p.priceString; if (p.planIdentifier) gia[p.planIdentifier] = p.priceString; });
+      gia.ok = 1; return gia;
+    }, function () { return gia; });
   }
-  function moMua(lyDo) {
+
+  function trangThai() {
+    return daMua() ? '<b class="green">Đã kích hoạt</b> · hạn ' + ngayHan() : hetHan() ? '<b class="red">Đã hết hạn dùng thử</b>' : 'Đang dùng thử, còn <b>' + conNgay() + ' ngày</b>';
+  }
+  function khoiWeb() {
+    var ma = maMay();
+    return '<div class="card pad" style="margin:12px 0;box-shadow:none;border:1px solid var(--line)">' +
+      '<div class="muted" style="font-size:14px">Mã máy của anh/chị</div><div style="display:flex;align-items:center;gap:10px"><b style="font-size:26px;letter-spacing:3px;flex:1;user-select:all">' + ma + '</b>' +
+      '<button type="button" class="btn gray" style="flex:none;padding:8px 12px;font-size:14px" onclick="saoChep(\'' + ma + '\',\'Đã copy mã máy\')">⧉ Copy</button></div>' +
+      '<p style="font-size:14px;margin:8px 0">Gửi mã máy này cho MachTech qua Zalo <b>' + HOTLINE + '</b> để mua key <b>gói tháng</b> hoặc <b>gói năm</b>, rồi dán key vào ô dưới.</p>' +
+      '<div style="display:flex;gap:8px"><a class="btn b" style="flex:1;text-decoration:none;text-align:center" href="https://zalo.me/' + HOTLINE + '" target="_blank" rel="noopener">💬 Zalo mua key</a>' +
+      '<button type="button" class="btn gray" style="flex:1" onclick="chiaSe(\'Mua key Chấm Công Tính Lương. Mã máy: ' + ma + '\')">📤 Gửi mã máy</button></div>' +
+      '<label>Nhập key</label><textarea id="bqKey" rows="3" autocapitalize="characters" spellcheck="false" style="width:100%;box-sizing:border-box;font-size:15px;font-family:ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="Dán key MachTech gửi"></textarea>' +
+      '<button type="button" class="btn p" id="bqKich" style="width:100%;margin-top:8px">🔑 Kích hoạt</button></div>';
+  }
+  function khoiApp(da) {
+    return '<div class="card pad" style="margin:12px 0;box-shadow:none;border:1px solid var(--line)">' +
+      ['Không giới hạn nhân viên, công trình', 'Tính lương, thanh toán, chuyển khoản QR, thu chi, tiến độ', 'Nhân viên tự chấm bằng GPS (máy nhân viên miễn phí)', 'Xuất Excel, đồng bộ nhiều máy, nhắc chấm công'].map(function (t) { return '<div style="padding:3px 0">✓ ' + t + '</div>'; }).join('') + '</div>' +
+      GOI.map(function (g) {
+        return '<button type="button" class="btn ' + (g.tot ? 'p' : 'gray') + ' bqGoi" data-id="' + g.id + '" style="width:100%;margin-top:8px;padding:14px 0;font-size:17px;line-height:1.35">' + g.ten + ' · <span data-gia="' + g.id + '">…</span><br><small style="font-weight:400">' + (g.tot ? 'Tiết kiệm nhất · ' : '') + 'tự gia hạn mỗi ' + g.ky + ', huỷ bất cứ lúc nào</small></button>';
+      }).join('') +
+      '<p class="muted" style="font-size:12px;margin:10px 0 0">Gói tự động gia hạn và trừ tiền vào tài khoản Apple ID khi hết mỗi kỳ, trừ khi anh/chị tắt tự gia hạn ít nhất 24 giờ trước khi hết kỳ. Quản lý hoặc huỷ trong Cài đặt › Apple ID › Đăng ký. ' +
+      '<a href="' + WEB_URL.replace('index.html', 'chinh-sach.html') + '" target="_blank" rel="noopener">Chính sách quyền riêng tư</a> · <a href="' + EULA + '" target="_blank" rel="noopener">Điều khoản sử dụng (EULA)</a></p>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn gray" id="bqKP" style="flex:1;font-size:15px">Khôi phục giao dịch</button>' + (da ? '<button type="button" class="btn gray" id="bqQL" style="flex:1;font-size:15px">Quản lý gói</button>' : '') + '</div>';
+  }
+  function ganNut(host, xong) {
+    var $m = host.querySelector('#bqMsg');
+    var bao = function (t) { if ($m) $m.innerHTML = t; };
+    var kich = host.querySelector('#bqKich');
+    if (kich) kich.onclick = function () {
+      var v = host.querySelector('#bqKey').value; if (!v.trim()) return bao('<span class="red">Dán key vào ô trên.</span>');
+      kich.disabled = true; bao('Đang kiểm tra key…');
+      docKey(v).then(function (h) {
+        kich.disabled = false;
+        if (h === -1) return bao('<span class="red">Key này cấp cho máy khác. Mã máy của anh/chị là ' + maMay() + '.</span>');
+        if (!h) return bao('<span class="red">Key không đúng. Hãy copy nguyên key MachTech gửi.</span>');
+        if (h < Date.now()) return bao('<span class="red">Key đã hết hạn ngày ' + new Date(h - 1).toLocaleDateString('vi-VN') + '.</span>');
+        lsSet(K_KEY, v.trim()); xong('✓ Đã kích hoạt, hạn ' + ngayHan());
+      });
+    };
+    if (NATIVE) layGia().then(function (g) { [].forEach.call(host.querySelectorAll('[data-gia]'), function (e) { e.textContent = g[e.dataset.gia] || 'xem giá trên App Store'; }); });
+    [].forEach.call(host.querySelectorAll('.bqGoi'), function (b) {
+      b.onclick = function () {
+        if (!NATIVE || !NP()) return;
+        [].forEach.call(host.querySelectorAll('.bqGoi'), function (x) { x.disabled = true; }); bao('Đang kết nối App Store…');
+        NP().purchaseProduct({ productIdentifier: b.dataset.id, productType: 'subs', planIdentifier: b.dataset.id.split('.').pop(), quantity: 1 }).then(function (t) {
+          var e = Date.parse(t && t.expirationDate); lsSet(K_HAN, String(e > Date.now() ? e : Date.now() + 86400000));
+          kiemTra(); xong('✓ Cảm ơn anh/chị! Đã kích hoạt');
+        }, function (e) {
+          [].forEach.call(host.querySelectorAll('.bqGoi'), function (x) { x.disabled = false; });
+          var t = String(e && (e.message || e)); bao(/cancel/i.test(t) ? 'Đã huỷ.' : '<span class="red">Chưa mua được: ' + esc(t) + '</span>');
+        });
+      };
+    });
+    var kp = host.querySelector('#bqKP');
+    if (kp) kp.onclick = function () {
+      if (!NATIVE || !NP()) return; kp.disabled = true; bao('Đang khôi phục…');
+      NP().restorePurchases().catch(function () {}).then(kiemTra).then(function (ok) { kp.disabled = false; if (ok) xong('✓ Đã khôi phục, hạn ' + ngayHan()); else bao('Apple ID này chưa có gói nào còn hạn.'); });
+    };
+    var ql = host.querySelector('#bqQL'); if (ql) ql.onclick = function () { NP() && NP().manageSubscriptions && NP().manageSubscriptions(); };
+  }
+  function noiDung(da) {
+    return (NATIVE ? khoiApp(da) : khoiWeb()) + '<p id="bqMsg" class="muted" style="font-size:14px;text-align:center"></p>';
+  }
+  function veHetHan() {
+    $app('<div class="hdr"><h1>Chấm công</h1><button class="ic" onclick="moThongTin()">ⓘ</button></div>' +
+      '<div class="card pad"><div style="text-align:center"><div style="font-size:46px">⏳</div><h2 style="margin:6px 0">Đã hết ' + NGAY_THU + ' ngày dùng thử</h2>' +
+      '<p class="muted" style="margin:0">Dữ liệu vẫn còn nguyên trong máy. ' + (NATIVE ? 'Chọn gói tháng hoặc năm' : 'Nhập key gói tháng hoặc năm') + ' để dùng tiếp.</p></div>' +
+      '<div id="bqHop">' + noiDung(false) + '</div>' +
+      '<button class="btn gray" style="width:100%;margin-top:6px" onclick="saoLuu()">💾 Lưu dữ liệu ra file</button></div>' +
+      '<p class="muted" style="text-align:center;font-size:13px">Máy nhân viên vẫn chấm công bình thường, miễn phí.</p>');
+    $bottom('');
+    ganNut(document.getElementById('bqHop'), function (t) { toast(t); location.hash = ''; ve(); });
+  }
+  function bang() {
+    if (daMua() || hetHan()) return;
+    var a = document.getElementById('app'), d = document.createElement('div');
+    d.style.cssText = 'margin:0 0 10px;padding:9px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:14px;font-weight:600;cursor:pointer';
+    d.textContent = '⭐ Dùng thử còn ' + conNgay() + ' ngày · Bấm để ' + (NATIVE ? 'chọn gói tháng / năm' : 'nhập key bản quyền');
+    d.onclick = function () { moMua(); };
+    var h = a.querySelector('.hdr'); if (h && h.nextSibling) a.insertBefore(d, h.nextSibling); else a.appendChild(d);
+  }
+  function moMua() {
     var da = daMua();
-    sheet('<div style="text-align:center"><div style="font-size:46px">⭐</div><h2 style="margin:6px 0">' + (da ? 'Anh đang dùng bản đầy đủ' : 'Mở khoá bản đầy đủ') + '</h2>' +
-      (!da ? '<p class="muted" style="margin-top:0">' + esc(lyDo || (hetHan() ? 'Đã hết hạn dùng thử.' : 'Dùng thử còn ' + conNgay() + ' ngày.')) + '</p>' : '') + '</div>' +
-      '<div class="card pad" style="margin:12px 0;box-shadow:none;border:1px solid var(--line)">' +
-      ['Dùng mãi sau ' + NGAY_THU + ' ngày dùng thử, không giới hạn nhân viên, công trình', 'Tính lương, thanh toán, thu chi, tiến độ', 'Nhân viên tự chấm bằng GPS, đối chiếu', 'Xuất Excel, đồng bộ nhiều máy, nhắc chấm công', 'Trả <b>1 lần</b>, dùng mãi, không thu phí hằng tháng'].map(function (t) { return '<div style="padding:4px 0">✓ ' + t + '</div>'; }).join('') +
-      '</div>' +
-      (da ? '' : '<button class="btn p" id="bqMua" style="width:100%;padding:16px 0;font-size:18px">Mua bản đầy đủ <span id="bqGia"></span></button>') +
-      '<button class="btn gray" id="bqKP" style="width:100%;margin-top:10px">Khôi phục giao dịch đã mua</button>' +
-      '<p id="bqMsg" class="muted" style="font-size:14px;text-align:center"></p>' +
-      '<p class="muted" style="font-size:12px;text-align:center">Máy nhân viên luôn miễn phí. Đã mua trên 1 iPhone thì cài máy khác cùng Apple ID, bấm Khôi phục.</p>' +
-      '<div class="btns"><button class="btn gray" onclick="dongSheet()">Đóng</button></div>');
-    var $m = document.getElementById('bqMsg');
-    if (!da) layGia().then(function (g) { var e = document.getElementById('bqGia'); if (e && g) e.textContent = '· ' + g; });
-    var bMua = document.getElementById('bqMua');
-    if (bMua) bMua.onclick = function () {
-      if (!NATIVE || !NP()) return;
-      var b = this; b.disabled = true; $m.textContent = 'Đang kết nối App Store…';
-      NP().purchaseProduct({ productIdentifier: SP, productType: 'inapp', quantity: 1 }).then(function (t) {
-        moKhoa(); dongSheet(); toast('✓ Cảm ơn anh! Đã mở khoá bản đầy đủ'); location.hash = ''; ve();
-      }, function (e) {
-        b.disabled = false; var t = String(e && (e.message || e));
-        $m.innerHTML = /cancel/i.test(t) ? 'Đã huỷ mua.' : '<span class="red">Chưa mua được: ' + esc(t) + '</span>';
-      });
-    };
-    document.getElementById('bqKP').onclick = function () {
-      if (!NATIVE || !NP()) return;
-      var b = this; b.disabled = true; $m.textContent = 'Đang khôi phục…';
-      NP().restorePurchases().catch(function () {}).then(function () { return kiemTra(); }).then(function (ok) {
-        b.disabled = false;
-        if (ok) { dongSheet(); toast('✓ Đã khôi phục bản đầy đủ'); location.hash = ''; ve(); }
-        else $m.textContent = 'Apple ID này chưa mua bản đầy đủ.';
-      });
-    };
+    sheet('<div style="text-align:center"><div style="font-size:46px">⭐</div><h2 style="margin:6px 0">Bản quyền Chấm Công Tính Lương</h2><p style="margin:0">' + trangThai() + '</p></div>' +
+      '<div id="bqHop">' + noiDung(da) + '</div><div class="btns"><button class="btn gray" onclick="dongSheet()">Đóng</button></div>');
+    ganNut(document.getElementById('bqHop'), function (t) { dongSheet(); toast(t); location.hash = ''; ve(); });
   }
-  function nhan() { return daMua() ? 'Bản đầy đủ' : hetHan() ? 'Hết hạn dùng thử' : 'Dùng thử còn ' + conNgay() + ' ngày'; }
-  return { daMua: daMua, batDauThu: batDauThu, hetHan: hetHan, veHetHan: veHetHan, bang: bang, kiemTra: kiemTra, moMua: moMua, nhan: nhan };
+  function nhan() { return daMua() ? 'Bản quyền: hạn ' + ngayHan() : hetHan() ? 'Hết hạn dùng thử' : 'Dùng thử còn ' + conNgay() + ' ngày'; }
+  return { daMua: daMua, batDauThu: batDauThu, hetHan: hetHan, veHetHan: veHetHan, bang: bang, kiemTra: kiemTra, moMua: moMua, nhan: nhan, maMay: maMay, docKey: docKey };
 })();
 
 /* ======================= NHẮC CHẤM CÔNG HẰNG NGÀY ======================= */
@@ -2083,6 +2174,7 @@ document.addEventListener('visibilitychange', function () {
   if (!VAI) return;
   NHAC.henLap();
   if (VAI === 'nv') return NV.lamMoi();
+  if (NATIVE) BQ.kiemTra();
   if (db.cfg.mayChu) dongBo(true);
   if (!document.querySelector('.ov') && !document.getElementById('manKhoa')) ve();
 });
@@ -2093,7 +2185,7 @@ else if (VAI === 'nv') NV.batDau();
 else {
   BQ.batDauThu();
   if (KHOA.coKhoa()) KHOA.khoa(function () { ve(); }); else ve();
-  if (NATIVE && !BQ.daMua()) BQ.kiemTra();
+  if (NATIVE) BQ.kiemTra();
   if (db.cfg.mayChu) dongBo(true);
   // Máy quản lý: 1 phút lấy chấm công mới của nhân viên 1 lần
   setInterval(function () { if (db.cfg.mayChu && document.visibilityState === 'visible' && navigator.onLine !== false) dongBo(true); }, 60000);

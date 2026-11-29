@@ -23,7 +23,7 @@ Khác biệt khi chạy trong app gốc (biến `NATIVE` trong index.html):
 | Danh mục | Kinh doanh (Business), phụ: Năng suất |
 | Độ tuổi | 4+ |
 | Giá tải | Miễn phí |
-| Mua trong app | Non-Consumable, Product ID `vn.machtech.chamcong.quanly`, tên "Bản đầy đủ" (chế độ quản lý dùng thử 7 ngày từ ngày tải, sau đó cần mua; hết hạn vẫn lưu dữ liệu ra file được). Máy nhân viên luôn miễn phí. Có nút Khôi phục giao dịch. |
+| Mua trong app | **Gói đăng ký tự gia hạn** (Auto-Renewable Subscription), nhóm `Bản quyền`: `vn.machtech.chamcong.thang` (1 tháng) và `vn.machtech.chamcong.nam` (1 năm). Chế độ quản lý dùng thử 7 ngày từ ngày tải, sau đó cần 1 gói; hết hạn vẫn lưu dữ liệu ra file được. Máy nhân viên luôn miễn phí. Có Khôi phục giao dịch, Quản lý gói. Google Play: cùng Product ID, base plan `thang` / `nam`. |
 | URL chính sách quyền riêng tư | https://raw.githack.com/lenamqb-afk/machtech-version/cham-cong/cham-cong/chinh-sach.html |
 | URL hỗ trợ | cùng link trên (có hotline) |
 | Quyền riêng tư (App Privacy) | **Data Not Collected** – nhà phát triển không thu thập dữ liệu; dữ liệu ở trong máy hoặc Google Drive của chính người dùng |
@@ -44,13 +44,26 @@ Khác biệt khi chạy trong app gốc (biến `NATIVE` trong index.html):
 > • Xuất Excel bảng công, bảng lương có cột ký nhận.
 > • Khoá app bằng mật khẩu. Sao lưu ra file, đồng bộ nhiều máy qua Google Drive của chính anh/chị.
 > • Không quảng cáo, không cần tài khoản.
-> • Tải miễn phí, dùng thử đầy đủ 7 ngày. Mua bản đầy đủ 1 lần, dùng mãi. Máy nhân viên luôn miễn phí.
+> • Tải miễn phí, dùng thử đầy đủ 7 ngày. Sau đó chọn gói tháng hoặc năm (tự gia hạn, huỷ bất cứ lúc nào trong Cài đặt Apple ID). Máy nhân viên luôn miễn phí.
 
 **Ghi chú cho người duyệt (App Review Notes, tiếng Anh):**
 
 > The app works fully offline without an account. On first launch choose "Chủ / quản lý" (manager). Tap "+" to add a work group and employees, then tap "Chấm công" on an employee to record a work day; the Bảng tab shows payroll; Thu chi / Tiến độ tabs track project money and progress; "Xuất Excel" exports a spreadsheet via the share sheet.
 > The optional "Nhân viên" (employee) mode lets workers clock in/out with GPS against a server the business owner deploys in their own Google account. Demo employee link and credentials: (fill in before submitting).
-> In-app purchase: manager mode is a 7-day free trial (banner on the home screen); after it ends the purchase screen appears. The "Bản đầy đủ" purchase sheet (also ⚙️ › ⭐) has Restore Purchases. Employee mode is always free.
+> Subscriptions: manager mode is a 7-day free trial (banner on the home screen); after it ends the subscription screen appears with a monthly and a yearly auto-renewable subscription, the auto-renew terms, links to the Privacy Policy and Apple's standard EULA, Restore Purchases and Manage Subscription (also ⚙️ › ⭐). Employee mode is always free. The web version of the app uses license keys, but the iOS app never shows key entry and only sells through In-App Purchase.
 > Location is requested only while in use, when clocking in/out or when the manager saves a site location.
 
 **Ảnh chụp màn hình:** cần ảnh iPhone 6.9" (1320×2868 hoặc 1290×2796). Có thể chụp từ máy anh hoặc để Claude tạo.
+
+## Bán gói tháng / năm (làm 1 lần trong App Store Connect)
+
+1. **Agreements, Tax, and Banking** › ký *Paid Applications Agreement*, khai tài khoản ngân hàng nhận tiền và thuế. Chưa ký thì app không bán được.
+2. Đăng ký **App Store Small Business Program** (phí Apple 15% thay vì 30%).
+3. App › **Monetization › Subscriptions** › tạo nhóm *Bản quyền*, thêm 2 gói:
+   - Reference name `Goi thang`, Product ID `vn.machtech.chamcong.thang`, thời hạn 1 tháng, giá (VD 99.000 đ).
+   - Reference name `Goi nam`, Product ID `vn.machtech.chamcong.nam`, thời hạn 1 năm, giá (VD 990.000 đ).
+   - Mỗi gói: Localization tiếng Việt (tên hiển thị "Gói 1 tháng" / "Gói 1 năm", mô tả "Dùng đầy đủ chế độ quản lý"), ảnh chụp màn hình bảng mua (cho người duyệt), Review Notes.
+4. Ở trang phiên bản app, mục **In-App Purchases and Subscriptions** chọn 2 gói để gửi duyệt cùng app (lần đầu bắt buộc gửi kèm).
+5. Mô tả app (Description) phải có link Điều khoản sử dụng: thêm dòng `Điều khoản sử dụng: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
+
+**Bản web** (link raw.githack) không qua Apple: dùng thử 7 ngày rồi nhập key. Key tạo bằng file riêng `TaoKey-ChamCong-RIENG.html` (chỉ nằm trong thư mục dự án, KHÔNG đưa lên GitHub). Apple không cho mở khoá app iOS bằng key bán ngoài, nên app iOS không có ô nhập key.
