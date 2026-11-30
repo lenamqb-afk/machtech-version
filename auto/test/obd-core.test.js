@@ -137,3 +137,31 @@ test('ELM327 không hỗ trợ nhiều PID thì tự đọc từng PID', async (
   assert.strictEqual(elm.multiOk, false);
   assert.ok(v[0x0C] > 0 && v[0x0D] !== undefined);
 });
+
+test('ELM bỏ qua ATH1 (không header)', () => {
+  let r = O.parseResponse('41 00 BE 3F A8 13\r41 00 98 18 00 01', '6');
+  assert.strictEqual(r.ecus.ECU.length, 2);
+  assert.ok(O.decodeSupported(0, r.ecus.ECU[0].slice(2)).includes(0x0C));
+  r = O.parseResponse('014\r0: 49 02 01 31 47 31\r1: 4A 43 35 34 34 34\r2: 52 37 32 35 32 33 36\r3: 37', '6');
+  assert.strictEqual(O.decodeVinPayloads(r.ecus.ECU, '6'), '1G1JC5444R7252367');
+  r = O.parseResponse('43 03 03 01 01 71 04 20', '6');
+  assert.deepStrictEqual(O.decodeDtcs(r.ecus.ECU, '6'), ['P0301', 'P0171', 'P0420']);
+  r = O.parseResponse('41 6B 10 41 0C 1A F8 00', '1'); // J1850 PWM có header 41 6B
+  assert.deepStrictEqual(r.ecus['10'][0], [0x41, 0x0C, 0x1A, 0xF8]);
+  r = O.parseResponse('41 01 82 07 65 01', '3');
+  assert.strictEqual(O.decodeMonitorStatus(r.ecus.ECU[0].slice(2)).dtcCount, 2);
+});
+
+test('ELM nhái bỏ qua ATH1 + xe mô phỏng', async () => {
+  const sim = new O.SimCar();
+  const orig = sim.respond.bind(sim);
+  sim.respond = cmd => (/^ATH1/i.test(cmd.trim()) ? 'OK' : orig(cmd)); // giữ headers=false
+  const elm = new O.Elm327(sim);
+  await elm.init();
+  assert.ok(elm.supported.has(0x0C));
+  const v = await elm.readPids([0x0C, 0x0D, 0x05]);
+  assert.ok(v[0x0C] > 0);
+  assert.strictEqual((await elm.readMonitor()).dtcCount, 2);
+  assert.deepStrictEqual((await elm.readDtcs()).stored.map(x => x.code), ['P0301', 'P0171']);
+  assert.strictEqual((await elm.readVehicleInfo()).vin, sim.vin);
+});

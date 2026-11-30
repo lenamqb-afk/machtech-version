@@ -195,7 +195,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <script src="obd-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.0.2';
+const PHIEN_BAN = '1.0.3';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem('mtauto_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -264,7 +264,7 @@ async function connect(t) {
     await t.connect(() => { if (connected) { toast('Mất kết nối ELM327'); disconnect(true); } });
     elm = new OBD.Elm327(t, elmLog);
     connInfo = await elm.init(s => step(s), s => { step(s, 'info'); });
-    step('Sẵn sàng', 'ok');
+    step(elm.supported.size ? 'Sẵn sàng' : 'Kết nối được nhưng chưa đọc được danh sách thông số. Chụp màn hình này gửi hỗ trợ.', elm.supported.size ? 'ok' : 'err');
     const sup = [...elm.supported].filter(p => OBD.PIDS[p]);
     $('kvInfo').innerHTML = kv([
       ['Thiết bị', t.name ? t.name() : ''], ['Phiên bản', connInfo.version + (/v(1\.5|2\.1)\b/i.test(connInfo.version) ? ' (có thể là bản nhái)' : '')],
@@ -376,7 +376,7 @@ async function startLive() {
 }
 $('bPick').onclick = () => {
   const sup = elm ? [...elm.supported] : Object.keys(OBD.PIDS).map(Number);
-  const list = Object.values(OBD.PIDS).filter(d => !elm || sup.includes(d.pid));
+  const list = Object.values(OBD.PIDS).filter(d => !elm || !elm.supported.size || sup.includes(d.pid));
   $('pickList').innerHTML = list.map(d => '<label class="chk"><input type="checkbox" value="' + d.pid + '"' + (liveSel.includes(d.pid) ? ' checked' : '') + '><span>' + esc(d.name) + (d.unit ? ' (' + esc(d.unit) + ')' : '') + '</span></label>').join('');
   $('mPick').classList.add('on');
 };

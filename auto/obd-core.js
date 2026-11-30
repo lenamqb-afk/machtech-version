@@ -124,28 +124,43 @@
     res.lines = lines;
     const can = isCan(proto), hl = hdrLen(proto);
     const pending = {}; // ISO-TP đang ghép
+    const SIDS = ['41', '42', '43', '44', '46', '47', '49', '4A'];
+    let nh = null; // khung nhiều dòng không có header: {len, data}
+    const push = (k, p) => (res.ecus[k] = res.ecus[k] || []).push(p);
     for (const line0 of lines) {
       for (const [re, msg] of ERRORS) if (re.test(line0)) { res.error = res.error || msg; }
+      // ELM tắt header (ATH0 hoặc bản nhái bỏ qua ATH1): "014" rồi "0: 49 02 01 ..", hoặc "41 0C 1A F8"
+      const m = line0.replace(/\s+/g, '').toUpperCase().match(/^([0-9A-F]):([0-9A-F]+)$/);
+      if (m) { if (nh) { nh.data.push(...hexToBytes(m[2])); } continue; }
       const line = line0.replace(/\s+/g, '').toUpperCase();
-      if (!/^[0-9A-F]+$/.test(line) || line.length <= hl) continue;
+      if (!/^[0-9A-F]+$/.test(line)) continue;
+      if (/^[0-9A-F]{3}$/.test(line) && can) { if (nh) push('ECU', nh.data.slice(0, nh.len)); nh = { len: parseInt(line, 16), data: [] }; continue; }
+      if (SIDS.includes(line.substr(0, 2)) && line.length >= 4 && (can || line.substr(2, 2) !== '6B')) {
+        const b = hexToBytes(line); // không header: không có PCI/checksum
+        push('ECU', b);
+        res.noHeaders = true;
+        continue;
+      }
+      if (line.length <= hl) continue;
       const hdr = line.substr(0, hl);
       const b = hexToBytes(line.substr(hl));
       if (can) {
         if (!b.length) continue;
         const t = b[0] >> 4;
-        if (t === 0) { (res.ecus[hdr] = res.ecus[hdr] || []).push(b.slice(1, 1 + (b[0] & 15))); }
+        if (t === 0) { push(hdr, b.slice(1, 1 + (b[0] & 15))); }
         else if (t === 1) { pending[hdr] = { len: ((b[0] & 15) << 8) | b[1], data: b.slice(2) }; }
         else if (t === 2 && pending[hdr]) {
           const pd = pending[hdr]; pd.data.push(...b.slice(1));
-          if (pd.data.length >= pd.len) { (res.ecus[hdr] = res.ecus[hdr] || []).push(pd.data.slice(0, pd.len)); delete pending[hdr]; }
+          if (pd.data.length >= pd.len) { push(hdr, pd.data.slice(0, pd.len)); delete pending[hdr]; }
         }
       } else {
         // J1850 / ISO9141 / KWP: 3 byte header (ưu tiên, đích, nguồn), cuối là checksum
         const ecu = hdr.substr(4, 2);
         if (b.length < 2) continue;
-        (res.ecus[ecu] = res.ecus[ecu] || []).push(b.slice(0, -1));
+        push(ecu, b.slice(0, -1));
       }
     }
+    if (nh) { res.noHeaders = true; push('ECU', nh.data.slice(0, nh.len)); }
     for (const hdr in pending) { // khung thiếu: vẫn trả phần đã nhận
       (res.ecus[hdr] = res.ecus[hdr] || []).push(pending[hdr].data);
     }
@@ -155,6 +170,7 @@
 
   function ecuName(hdr) {
     const h = hdr.toUpperCase();
+    if (h === 'ECU') return 'Hộp ECU';
     const map = { '7E8': 'Động cơ', '7E9': 'Hộp số', '7EA': 'Hộp ECU 3', '7EB': 'Hộp ECU 4', '7EC': 'Hybrid/Pin', '7ED': 'Hộp ECU 6',
       '10': 'Động cơ', '11': 'Động cơ 2', '18': 'Hộp số', '19': 'Hộp số 2', '28': 'Phanh ABS' };
     let k = h;
