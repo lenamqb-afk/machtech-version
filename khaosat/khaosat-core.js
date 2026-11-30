@@ -1,0 +1,518 @@
+/* MachTech Khảo sát – phần lõi (không phụ thuộc giao diện)
+ * - dựng hình đúng kích thước từ nét vẽ trên ảnh + số đo (bình phương tối thiểu)
+ * - xuất DXF (AutoCAD R12, mm)
+ * - giải mã gói tin thước laser Bluetooth (Bosch, Leica, Mileseey, Stanley, dạng chữ, chế độ học)
+ */
+(function (root) {
+  'use strict';
+
+  // ------------------------------------------------------------------ hình học
+  const DEG = Math.PI / 180;
+
+  // hướng của đoạn trên ảnh (y ảnh hướng xuống -> đổi sang y lên)
+  function photoDir(a, b) {
+    const dx = b.x - a.x, dy = -(b.y - a.y);
+    const len = Math.hypot(dx, dy);
+    return { len, ang: Math.atan2(dy, dx) };
+  }
+
+  // bắt hướng về bội số 90° (hoặc 45°) nếu lệch ít hơn tol độ
+  function snapAngle(ang, tol, step45) {
+    const steps = step45 ? [45, 90] : [90];
+    for (const st of steps) {
+      const k = Math.round(ang / (st * DEG));
+      const s = k * st * DEG;
+      if (Math.abs(ang - s) <= tol * DEG) return { ang: s, snapped: true };
+    }
+    return { ang, snapped: false };
+  }
+
+  function median(a) { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+
+  // giải hệ tuyến tính đặc A x = b (Gauss, chọn trụ)
+  function solveDense(A, b) {
+    const n = b.length;
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-15) continue;
+      if (p !== c) { [A[p], A[c]] = [A[c], A[p]];[b[p], b[c]] = [b[c], b[p]]; }
+      for (let r = c + 1; r < n; r++) {
+        const f = A[r][c] / A[c][c]; if (!f) continue;
+        for (let k = c; k < n; k++) A[r][k] -= f * A[c][k];
+        b[r] -= f * b[c];
+      }
+    }
+    const x = new Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) {
+      let s = b[r];
+      for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k];
+      x[r] = Math.abs(A[r][r]) < 1e-15 ? 0 : s / A[r][r];
+    }
+    return x;
+  }
+
+  /**
+   * Dựng hình thật (mm, y hướng lên) từ một trang vẽ.
+   * page = { pts:[{id,x,y}], segs:[{id,a,b,type:'net'|'dim',val:mm|null, free?:bool}] }
+   * opts = { tol: độ bắt góc (8), step45: bắt cả 45° (true) }
+   * Trả về { pos:{id:{x,y}}, scale (mm/px), segs:[{id, len, val, dir, snapped, resid}], warn:[...] }
+   */
+  function solvePage(page, opts) {
+    opts = Object.assign({ tol: 7, step45: false }, opts || {});
+    const pts = page.pts || [], segs = (page.segs || []).filter(s => s.a !== s.b);
+    const idx = {}; pts.forEach((p, i) => { idx[p.id] = i; });
+    const P = {}; pts.forEach(p => { P[p.id] = p; });
+    const warn = [];
+    const ratios = [];
+    const info = segs.map(s => {
+      const a = P[s.a], b = P[s.b];
+      if (!a || !b) return null;
+      const d = photoDir(a, b);
+      const sn = s.free ? { ang: d.ang, snapped: false } : snapAngle(d.ang, opts.tol, opts.step45);
+      const val = (typeof s.val === 'number' && s.val > 0) ? s.val : null;
+      if (val && d.len > 0) ratios.push(val / d.len);
+      return { s, d, sn, val };
+    }).filter(Boolean);
+    let scale = median(ratios);
+    if (!(scale > 0)) { scale = 1; if (segs.length) warn.push('Chưa có số đo nào: bản vẽ đang theo tỉ lệ ảnh (1 điểm ảnh = 1 mm).'); }
+
+    const n = pts.length;
+    const pos = {};
+    if (!n) return { pos, scale, segs: [], warn };
+    // ẩn: x0,y0,x1,y1,... ; mỗi đoạn cho 2 phương trình: dọc hướng u (= chiều dài) và vuông góc (= 0)
+    const N2 = 2 * n;
+    const par = pts.map((_, i) => i);
+    const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+    for (const it of info) par[find(idx[it.s.a])] = find(idx[it.s.b]);
+    let cur = null;
+    for (let iter = 0; iter < 8; iter++) {
+      const A = [], B = new Array(N2).fill(0);
+      for (let i = 0; i < N2; i++) A.push(new Array(N2).fill(0));
+      // phương trình c·(p_j - p_i) = r, trọng số w
+      const eq = (i, j, cx, cy, r, w) => {
+        const ix = 2 * i, iy = ix + 1, jx = 2 * j, jy = jx + 1;
+        const k = [[jx, cx], [jy, cy], [ix, -cx], [iy, -cy]];
+        for (const [p, cp] of k) { B[p] += w * cp * r; for (const [q, cq] of k) A[p][q] += w * cp * cq; }
+      };
+      for (const it of info) {
+        const i = idx[it.s.a], j = idx[it.s.b];
+        const L = it.val || it.d.len * scale; it.L = L;
+        let ang = it.sn.ang, wAlong, wPerp;
+        if (it.sn.snapped) { wAlong = it.val ? 1 : 1e-5; wPerp = 1000; }
+        else if (it.val) {
+          // đoạn chéo có số đo: chỉ ràng buộc chiều dài (tuyến tính hoá quanh nghiệm hiện tại)
+          if (cur) { const dx = cur[2 * j] - cur[2 * i], dy = cur[2 * j + 1] - cur[2 * i + 1]; if (Math.hypot(dx, dy) > 1e-6) ang = Math.atan2(dy, dx); }
+          wAlong = cur ? 1 : 0.01; wPerp = cur ? 0 : 0.01;
+        } else { wAlong = 1e-5; wPerp = 1e-5; }
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        eq(i, j, ux, uy, L, wAlong);
+        if (wPerp) eq(i, j, -uy, ux, 0, wPerp);
+        if (!it.sn.snapped && it.val) it.sn = { ang, snapped: false };
+      }
+      // neo điểm đầu mỗi cụm nét liền nhau về vị trí trên ảnh (các cụm rời giữ chỗ) + neo rất nhẹ mọi điểm
+      const anchored = {};
+      pts.forEach((p, i) => {
+        const r = find(i), w = anchored[r] ? 1e-9 : 1; anchored[r] = 1;
+        A[2 * i][2 * i] += w; B[2 * i] += w * p.x * scale; A[2 * i + 1][2 * i + 1] += w; B[2 * i + 1] += w * (-p.y) * scale;
+      });
+      const X = solveDense(A, B);
+      const moved = cur ? Math.max(...X.map((v, k) => Math.abs(v - cur[k]))) : Infinity;
+      cur = X;
+      if (!info.some(it => it.val && !it.sn.snapped) || moved < 0.01) break;
+    }
+    pts.forEach((p, i) => { pos[p.id] = { x: cur[2 * i], y: cur[2 * i + 1] }; });
+
+    const out = info.map(it => {
+      const a = pos[it.s.a], b = pos[it.s.b];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const resid = it.val ? len - it.val : 0;
+      if (it.val && Math.abs(resid) > Math.max(5, it.val * 0.005))
+        warn.push('Đoạn ' + (it.s.name || it.s.id) + ': đo ' + fmt(it.val) + ' nhưng dựng ra ' + fmt(len) + ' (lệch ' + fmt(resid) + ' mm) – kiểm tra số đo hoặc nét vẽ.');
+      return { id: it.s.id, len, val: it.val, ang: it.sn.ang, snapped: it.sn.snapped, resid, type: it.s.type };
+    });
+    return { pos, scale, segs: out, warn };
+  }
+
+  function fmt(v) { return (Math.round(v * 10) / 10).toString(); }
+
+  // khớp affine (ảnh -> bản vẽ) từ các điểm đã giải, để đặt chữ ghi chú
+  function fitAffine(pts, pos, scale) {
+    const pr = pts.filter(p => pos[p.id]);
+    if (pr.length < 3) return p => ({ x: p.x * scale, y: -p.y * scale });
+    // [x y 1] * M = X
+    const N = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], bx = [0, 0, 0], by = [0, 0, 0];
+    for (const p of pr) {
+      const r = [p.x, p.y, 1], q = pos[p.id];
+      for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) N[i][j] += r[i] * r[j]; bx[i] += r[i] * q.x; by[i] += r[i] * q.y; }
+    }
+    for (let i = 0; i < 3; i++) N[i][i] += 1e-9;
+    const mx = solveDense(N.map(r => r.slice()), bx), my = solveDense(N.map(r => r.slice()), by);
+    if (![...mx, ...my].every(Number.isFinite)) return p => ({ x: p.x * scale, y: -p.y * scale });
+    return p => ({ x: mx[0] * p.x + mx[1] * p.y + mx[2], y: my[0] * p.x + my[1] * p.y + my[2] });
+  }
+
+  // ------------------------------------------------------------------ DXF
+  // Bản vẽ trung gian: {lines:[{x1,y1,x2,y2,layer}], texts:[{x,y,h,s,rot,layer,align}], solids:[{pts,layer}]}
+  function drawingFromPages(pages, opts) {
+    opts = Object.assign({ gap: 2000 }, opts || {});
+    const D = { lines: [], texts: [], solids: [] };
+    let ox = 0;
+    for (const pg of pages) {
+      const sol = solvePage(pg, opts);
+      const ids = Object.keys(sol.pos);
+      let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+      ids.forEach(k => { const p = sol.pos[k]; minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); });
+      if (!ids.length) { minx = miny = 0; maxx = maxy = 1000; }
+      const size = Math.max(maxx - minx, maxy - miny, 500);
+      const th = niceH(size / 45);
+      const dx = ox - minx, dy = -miny;
+      const T = p => ({ x: p.x + dx, y: p.y + dy });
+      const segById = {}; (pg.segs || []).forEach(s => { segById[s.id] = s; });
+      // trọng tâm các điểm: ghi kích thước ra phía ngoài hình
+      const cx = ids.reduce((t, k) => t + sol.pos[k].x, 0) / (ids.length || 1) + dx, cy = ids.reduce((t, k) => t + sol.pos[k].y, 0) / (ids.length || 1) + dy;
+      for (const r of sol.segs) {
+        const s = segById[r.id];
+        const a = T(sol.pos[s.a]), b = T(sol.pos[s.b]);
+        if (s.type !== 'dim') D.lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: 'NET' });
+        if (s.type === 'dim' || r.val) {
+          const label = r.val ? fmtMM(r.val) : '';
+          const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+          const out = ((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny >= 0 ? 1 : -1;
+          if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 1.6);
+        }
+      }
+      const aff = fitAffine(pg.pts || [], sol.pos, sol.scale);
+      for (const t of (pg.texts || [])) {
+        const q = T(aff(t)); D.texts.push({ x: q.x, y: q.y, h: th, s: t.s, rot: 0, layer: 'GHI_CHU', align: 0 });
+      }
+      D.texts.push({ x: ox, y: -th * 6, h: th * 1.6, s: pg.name || 'Trang', rot: 0, layer: 'TIEU_DE', align: 0 });
+      ox += (maxx - minx) + Math.max(opts.gap, size * 0.3);
+    }
+    return D;
+  }
+
+  function niceH(h) { const c = [25, 35, 50, 70, 100, 150, 200, 250, 350, 500, 700, 1000]; for (const v of c) if (h <= v) return v; return 1000; }
+  function fmtMM(v) { const r = Math.round(v); return String(r); }
+
+  // kích thước kiểu kiến trúc: đường gióng, đường kích thước, gạch chéo 2 đầu, chữ phía trên
+  function addDim(D, a, b, label, th, side, offK) {
+    const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-6) return;
+    const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    // pháp tuyến bên trái (side=1) hoặc phải (-1)
+    const nx = -uy * side, ny = ux * side;
+    const off = th * (offK == null ? 1.6 : offK) + th;
+    const ext = th * 0.6, gap = th * 0.3;
+    const A = { x: a.x + nx * off, y: a.y + ny * off }, B = { x: b.x + nx * off, y: b.y + ny * off };
+    if (offK > 0.6) {
+      D.lines.push({ x1: a.x + nx * gap, y1: a.y + ny * gap, x2: A.x + nx * ext, y2: A.y + ny * ext, layer: 'KICH_THUOC' });
+      D.lines.push({ x1: b.x + nx * gap, y1: b.y + ny * gap, x2: B.x + nx * ext, y2: B.y + ny * ext, layer: 'KICH_THUOC' });
+    }
+    D.lines.push({ x1: A.x - ux * ext * 0.5, y1: A.y - uy * ext * 0.5, x2: B.x + ux * ext * 0.5, y2: B.y + uy * ext * 0.5, layer: 'KICH_THUOC' });
+    const tk = th * 0.5; // gạch chéo 45°
+    const tx = (ux + nx) * 0.7071 * tk, ty = (uy + ny) * 0.7071 * tk;
+    [A, B].forEach(p => D.lines.push({ x1: p.x - tx, y1: p.y - ty, x2: p.x + tx, y2: p.y + ty, layer: 'KICH_THUOC' }));
+    D.texts.push(Object.assign(dimTextPos(A, B, nx, ny, th), { h: th, s: label, layer: 'KICH_THUOC', align: 1 }));
+  }
+
+  // vị trí chữ kích thước: giữa đường kích thước, nằm phía ngoài (phía n), chữ không bao giờ lộn ngược
+  function dimTextPos(A, B, nx, ny, th) {
+    let rot = Math.atan2(B.y - A.y, B.x - A.x) / DEG;
+    if (rot > 90.01) rot -= 180; else if (rot <= -89.99) rot += 180;
+    const r = rot * DEG, upx = -Math.sin(r), upy = Math.cos(r);
+    const k = (upx * nx + upy * ny) >= 0 ? th * 0.3 : th * 1.3;
+    return { x: (A.x + B.x) / 2 + nx * k, y: (A.y + B.y) / 2 + ny * k, rot: Math.round(rot * 1000) / 1000 };
+  }
+
+  function dxfNum(v) { const r = Math.round(v * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toString(); }
+
+  // chữ tiếng Việt -> \U+XXXX (AutoCAD hiểu trong TEXT)
+  function dxfStr(s) {
+    let o = '';
+    for (const ch of String(s)) {
+      const c = ch.codePointAt(0);
+      if (c < 128) o += (ch === '\n' || ch === '\r') ? ' ' : ch;
+      else if (c <= 0xffff) o += '\\U+' + c.toString(16).toUpperCase().padStart(4, '0');
+      else o += '?';
+    }
+    return o;
+  }
+
+  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4]];
+
+  function toDxf(D) {
+    const o = [];
+    const g = (c, v) => { o.push(String(c)); o.push(String(v)); };
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    const ext = (x, y) => { minx = Math.min(minx, x); miny = Math.min(miny, y); maxx = Math.max(maxx, x); maxy = Math.max(maxy, y); };
+    D.lines.forEach(l => { ext(l.x1, l.y1); ext(l.x2, l.y2); });
+    D.texts.forEach(t => ext(t.x, t.y));
+    if (!Number.isFinite(minx)) { minx = miny = 0; maxx = maxy = 1000; }
+    g(0, 'SECTION'); g(2, 'HEADER');
+    g(9, '$ACADVER'); g(1, 'AC1009');
+    g(9, '$INSBASE'); g(10, 0); g(20, 0); g(30, 0);
+    g(9, '$EXTMIN'); g(10, dxfNum(minx)); g(20, dxfNum(miny)); g(30, 0);
+    g(9, '$EXTMAX'); g(10, dxfNum(maxx)); g(20, dxfNum(maxy)); g(30, 0);
+    g(9, '$LIMMIN'); g(10, dxfNum(minx)); g(20, dxfNum(miny));
+    g(9, '$LIMMAX'); g(10, dxfNum(maxx)); g(20, dxfNum(maxy));
+    g(9, '$LUNITS'); g(70, 2); g(9, '$LUPREC'); g(70, 0);
+    g(0, 'ENDSEC');
+    g(0, 'SECTION'); g(2, 'TABLES');
+    g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1);
+    g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
+    g(0, 'ENDTAB');
+    g(0, 'TABLE'); g(2, 'LAYER'); g(70, LAYERS.length + 1);
+    g(0, 'LAYER'); g(2, '0'); g(70, 0); g(62, 7); g(6, 'CONTINUOUS');
+    LAYERS.forEach(([n, c]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); });
+    g(0, 'ENDTAB');
+    g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1);
+    g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 2.5); g(3, 'arial.ttf'); g(4, '');
+    g(0, 'ENDTAB');
+    g(0, 'ENDSEC');
+    g(0, 'SECTION'); g(2, 'ENTITIES');
+    for (const l of D.lines) {
+      g(0, 'LINE'); g(8, l.layer || '0');
+      g(10, dxfNum(l.x1)); g(20, dxfNum(l.y1)); g(30, 0); g(11, dxfNum(l.x2)); g(21, dxfNum(l.y2)); g(31, 0);
+    }
+    for (const t of D.texts) {
+      g(0, 'TEXT'); g(8, t.layer || '0');
+      g(10, dxfNum(t.x)); g(20, dxfNum(t.y)); g(30, 0); g(40, dxfNum(t.h)); g(1, dxfStr(t.s));
+      if (t.rot) g(50, dxfNum(t.rot));
+      g(7, 'STANDARD');
+      if (t.align) { g(72, t.align); g(11, dxfNum(t.x)); g(21, dxfNum(t.y)); g(31, 0); }
+    }
+    g(0, 'ENDSEC'); g(0, 'EOF');
+    return o.join('\r\n') + '\r\n';
+  }
+
+  function pagesToDxf(pages, opts) { return toDxf(drawingFromPages(pages, opts)); }
+
+  // ------------------------------------------------------------------ thước laser
+  const UU = s => '0000' + s.toLowerCase() + '-0000-1000-8000-00805f9b34fb';
+  function fullUuid(u) {
+    u = String(u || '').toLowerCase();
+    if (/^[0-9a-f]{4}$/.test(u)) return UU(u);
+    if (/^[0-9a-f]{8}$/.test(u)) return u + '-0000-1000-8000-00805f9b34fb';
+    return u;
+  }
+
+  // Các hãng có giao thức đã biết. rx = kênh nhận số đo; init = lệnh gửi sau khi kết nối; trigger = lệnh bấm đo từ xa
+  const BOSCH_SVC = '02a6c0d0-0451-4000-b000-fb3210111989', BOSCH_CHR = '02a6c0d1-0451-4000-b000-fb3210111989';
+  const LEICA_SVC = '3ab10100-f831-4395-b29d-570977d5bf94';
+  const LEICA_DIST = '3ab10101-f831-4395-b29d-570977d5bf94', LEICA_CMD = '3ab10109-f831-4395-b29d-570977d5bf94';
+  const PROFILES = [
+    { id: 'bosch', ten: 'Bosch GLM / PLR (50C, 50-27C, 100C, 120C…)', svc: BOSCH_SVC, rx: [BOSCH_CHR], tx: BOSCH_CHR, init: [[0xC0, 0x55, 0x02, 0x01, 0x00, 0x1A]], trigger: [0xC0, 0x40, 0x00, 0xEE], ten_may: /^(GLM|PLR|Bosch|PLM|Zamo)/i },
+    { id: 'leica', ten: 'Leica DISTO (D1, D2, D110, D510, D810, X3, X4, X6…)', svc: LEICA_SVC, rx: [LEICA_DIST], tx: LEICA_CMD, trigger: 'g', ten_may: /^DISTO/i },
+    { id: 'mileseey', ten: 'Mileseey / Hersch / Suaoki (P7, T7, D5T, M120…)', svc: UU('ffb0'), rx: [UU('ffb2')], tx: UU('ffb1'), ten_may: /(Mileseey|Laser Distance Meter|Suaoki|^M120)/i },
+    { id: 'stanley', ten: 'Stanley TLM99s', svc: UU('fff0'), rx: [UU('fff1')], ten_may: /^(tlm99s|SUB0001)/i },
+  ];
+  // các service hay gặp ở thước Trung Quốc (Xiaomi/DUKA/Hoto/Uni-T…), phải khai báo trước thì trình duyệt mới cho đọc
+  const EXTRA_SVCS = ['ffe0', 'fff0', 'ffb0', 'ffd0', 'ffc0', 'ff00', 'fee0', 'fee7', 'fe95', 'fce7', 'ae00', 'ae30', 'af30', '18f0', 'ffa0', 'ffe5', '1800', '180a', '180f', '6001', 'fd00']
+    .map(UU).concat(['6e400001-b5a3-f393-e0a9-e50e24dcca9e', '0000fd00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']);
+  const ALL_SVCS = [...new Set(PROFILES.map(p => p.svc).concat(EXTRA_SVCS))];
+
+  function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(' ').toUpperCase(); }
+
+  function f32(bytes, off, le) {
+    if (off + 4 > bytes.length) return NaN;
+    const dv = new DataView(new Uint8Array(bytes.slice(off, off + 4)).buffer);
+    return dv.getFloat32(0, le);
+  }
+  function uint(bytes, off, n, le) {
+    if (off + n > bytes.length) return NaN;
+    let v = 0;
+    for (let i = 0; i < n; i++) v = v * 256 + bytes[le ? off + n - 1 - i : off + i];
+    return v;
+  }
+
+  // chữ kiểu "12.345m", "1234 mm", "[1001000239300A]"...
+  function parseAscii(str) {
+    const s = String(str).replace(/\0/g, '').trim();
+    if (!s) return null;
+    const m = s.match(/(-?\d+(?:[.,]\d+)?)\s*(mm|cm|m|ft|in|"|')?/i);
+    if (!m) return null;
+    const v = parseFloat(m[1].replace(',', '.'));
+    if (!Number.isFinite(v)) return null;
+    const u = (m[2] || '').toLowerCase();
+    let mm;
+    if (u === 'mm') mm = v; else if (u === 'cm') mm = v * 10; else if (u === 'm') mm = v * 1000;
+    else if (u === 'ft' || u === "'") mm = v * 304.8; else if (u === 'in' || u === '"') mm = v * 25.4;
+    else mm = /[.,]/.test(m[1]) && v < 300 ? v * 1000 : v; // không đơn vị: có dấu thập phân = mét, số nguyên = mm
+    return mm;
+  }
+
+  function printable(bytes) { return bytes.length > 0 && Array.from(bytes).every(b => (b >= 32 && b < 127) || b === 10 || b === 13 || b === 0); }
+
+  /**
+   * Giải mã một gói tin. ctx = {profile, chr (uuid kênh), rule (luật đã học)}
+   * Trả về {mm, how} hoặc null.
+   */
+  function decodePacket(bytes, ctx) {
+    bytes = Array.from(bytes || []);
+    ctx = ctx || {};
+    const chr = fullUuid(ctx.chr || '');
+    if (ctx.rule && ctx.rule.len === bytes.length && (!ctx.rule.chr || ctx.rule.chr === chr)) {
+      const v = applyRule(bytes, ctx.rule);
+      if (Number.isFinite(v) && v >= 0) return { mm: v, how: 'đã học' };
+    }
+    // Bosch: C0 55 10 xx ... float32 LE (mét) tại byte 7
+    if (bytes.length >= 11 && bytes[0] === 0xC0 && bytes[1] === 0x55 && bytes[2] === 0x10) {
+      const v = f32(bytes, 7, true);
+      if (Number.isFinite(v) && v >= 0 && v < 500) return { mm: v * 1000, how: 'Bosch' };
+    }
+    // Bosch trả lời lệnh đo từ xa: 00 xx [u32 LE x 0.05 mm] ...
+    if (ctx.profile === 'bosch' && bytes.length === 7 && bytes[0] === 0x00) {
+      const v = uint(bytes, 2, 4, true);
+      if (Number.isFinite(v) && v > 0) return { mm: v * 0.05, how: 'Bosch đo từ xa' };
+    }
+    // Leica: kênh khoảng cách = float32 LE (mét)
+    if (chr === LEICA_DIST || (ctx.profile === 'leica' && bytes.length === 4)) {
+      const v = f32(bytes, 0, true);
+      if (Number.isFinite(v) && v >= 0 && v < 500) return { mm: v * 1000, how: 'Leica' };
+      return null;
+    }
+    // Stanley: chữ "10010002" + 2 byte hex LE (mm) + ...
+    if (printable(bytes)) {
+      let s = String.fromCharCode(...bytes).replace(/\0/g, '').trim();
+      const st = s.replace(/^\[/, '').replace(/\]$/, '');
+      if (/^10010002[0-9A-Fa-f]{6}$/.test(st)) {
+        const h = st.substr(8, 4);
+        return { mm: parseInt(h.substr(2, 2) + h.substr(0, 2), 16), how: 'Stanley' };
+      }
+      const v = parseAscii(s);
+      if (v != null && v >= 0 && v < 500000) return { mm: v, how: 'chữ' };
+    }
+    return null;
+  }
+
+  // ---- chế độ học: biết số trên màn hình thước, tìm vị trí + kiểu số trong gói tin
+  const FORMATS = [];
+  [true, false].forEach(le => {
+    FORMATS.push({ t: 'f32', le, k: 1000 }); // mét
+    FORMATS.push({ t: 'f32', le, k: 1 }); // mm
+    FORMATS.push({ t: 'f32', le, k: 10 }); // cm
+    [2, 3, 4].forEach(n => [1, 0.1, 0.05, 0.01, 10].forEach(k => FORMATS.push({ t: 'u', n, le, k })));
+  });
+  FORMATS.push({ t: 'bcd', n: 3, k: 1 }); FORMATS.push({ t: 'bcd', n: 3, k: 0.1 }); FORMATS.push({ t: 'bcd', n: 4, k: 0.1 }); FORMATS.push({ t: 'bcd', n: 4, k: 0.01 });
+
+  function bcd(bytes, off, n) {
+    if (off + n > bytes.length) return NaN;
+    let v = 0;
+    for (let i = 0; i < n; i++) { const b = bytes[off + i], hi = b >> 4, lo = b & 15; if (hi > 9 || lo > 9) return NaN; v = v * 100 + hi * 10 + lo; }
+    return v;
+  }
+  function readFmt(bytes, off, f) {
+    if (f.t === 'f32') return f32(bytes, off, f.le) * f.k;
+    if (f.t === 'u') return uint(bytes, off, f.n, f.le) * f.k;
+    if (f.t === 'bcd') return bcd(bytes, off, f.n) * f.k;
+    return NaN;
+  }
+  function applyRule(bytes, r) { return readFmt(bytes, r.off, r.f); }
+
+  // samples = [{bytes, mm}] (cùng độ dài gói). Trả về các luật khớp tất cả mẫu.
+  function learnRule(samples, chr) {
+    if (!samples.length) return [];
+    const len = samples[0].bytes.length;
+    if (samples.some(s => s.bytes.length !== len)) samples = samples.filter(s => s.bytes.length === len);
+    const out = [];
+    for (let off = 0; off < len; off++) {
+      for (const f of FORMATS) {
+        const ok = samples.every(s => {
+          const v = readFmt(s.bytes, off, f);
+          return Number.isFinite(v) && Math.abs(v - s.mm) <= Math.max(1.5, s.mm * 0.003);
+        });
+        if (ok) out.push({ off, f, len, chr: chr ? fullUuid(chr) : '' });
+      }
+    }
+    // ưu tiên: float, rồi số nguyên LE, độ dài lớn
+    const rank = r => (r.f.t === 'f32' ? 0 : r.f.t === 'u' ? 1 : 2) * 10 + (r.f.le ? 0 : 1) + (r.f.k === 1 || r.f.k === 1000 ? 0 : 0.5);
+    out.sort((a, b) => rank(a) - rank(b));
+    return out;
+  }
+  function ruleText(r) {
+    const f = r.f;
+    const t = f.t === 'f32' ? 'float32' : f.t === 'u' ? 'uint' + f.n * 8 : 'BCD' + f.n;
+    return 'byte ' + r.off + ', ' + t + (f.t !== 'bcd' ? (f.le ? ' LE' : ' BE') : '') + ' × ' + f.k + ' mm';
+  }
+
+  function profileFor(name, svcUuids) {
+    const svcs = (svcUuids || []).map(fullUuid);
+    return PROFILES.find(p => svcs.includes(p.svc)) || PROFILES.find(p => p.ten_may && p.ten_may.test(name || '')) || null;
+  }
+
+  // ------------------------------------------------------------------ kết nối Web Bluetooth
+  class LaserBle {
+    constructor(log) { this.log = log || (() => {}); this.dev = null; this.onMeasure = null; this.onRaw = null; this.onState = null; this.chars = []; this.profile = null; this.rule = null; }
+    get connected() { return !!(this.dev && this.dev.gatt && this.dev.gatt.connected); }
+    name() { return this.dev ? (this.dev.name || 'Thước laser') : ''; }
+    async connect(dev) {
+      const nav = root.navigator;
+      if (!nav || !nav.bluetooth) throw new Error('Trình duyệt này không có Bluetooth. Trên iPhone hãy mở bằng app Bluefy; Android/máy tính dùng Chrome.');
+      const L = this.log;
+      if (!dev) {
+        try { dev = await nav.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ALL_SVCS }); }
+        catch (e) { throw new Error('Chưa chọn thước: ' + errText(e)); }
+      }
+      this.dev = dev;
+      L('Thiết bị: ' + (dev.name || '(không tên)'));
+      dev.addEventListener('gattserverdisconnected', () => { L('Mất kết nối'); this.onState && this.onState(false); });
+      const server = await withTimeout(dev.gatt.connect(), 15000, 'kết nối');
+      let svcs = [];
+      try { svcs = await withTimeout(server.getPrimaryServices(), 8000, 'liệt kê service'); } catch (e) { L('Không liệt kê được service: ' + errText(e)); }
+      if (!svcs.length) for (const u of ALL_SVCS) { try { svcs.push(await server.getPrimaryService(u)); } catch (e) { } }
+      L('Service: ' + svcs.map(s => short(s.uuid)).join(', '));
+      this.profile = profileFor(dev.name, svcs.map(s => s.uuid));
+      L(this.profile ? 'Nhận ra: ' + this.profile.ten : 'Hãng chưa biết: nghe mọi kênh, dùng chế độ học nếu cần');
+      this.chars = []; this.tx = null;
+      for (const s of svcs) {
+        let cs = [];
+        try { cs = await withTimeout(s.getCharacteristics(), 6000, 'kênh'); } catch (e) { L('Service ' + short(s.uuid) + ': ' + errText(e)); continue; }
+        L(' ' + short(s.uuid) + ': ' + cs.map(c => short(c.uuid) + '[' + props(c) + ']').join(' '));
+        for (const c of cs) {
+          const u = fullUuid(c.uuid);
+          if (this.profile && this.profile.tx && u === fullUuid(this.profile.tx)) this.tx = c;
+          const want = this.profile ? this.profile.rx.map(fullUuid).includes(u) : true;
+          if ((c.properties.notify || c.properties.indicate) && (want || !this.profile)) {
+            try {
+              await withTimeout(c.startNotifications(), 6000, 'bật nhận');
+              c.addEventListener('characteristicvaluechanged', ev => this._data(c, ev.target.value));
+              this.chars.push(c); L('  nghe ' + short(c.uuid));
+            } catch (e) { L('  không nghe được ' + short(c.uuid) + ': ' + errText(e)); }
+          }
+        }
+      }
+      // hãng đã biết nhưng không mở được kênh chuẩn -> nghe tất cả
+      if (this.profile && !this.chars.length) L('Không mở được kênh chuẩn của hãng');
+      if (this.profile && this.profile.init && this.tx) {
+        for (const cmd of this.profile.init) { try { await this.write(cmd); L('Gửi ' + hex(cmd)); } catch (e) { L('Gửi lệnh khởi động lỗi: ' + errText(e)); } }
+      }
+      this.onState && this.onState(true);
+    }
+    _data(c, dv) {
+      const bytes = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+      const chr = fullUuid(c.uuid);
+      this.last = { bytes, chr, t: Date.now() };
+      const r = decodePacket(bytes, { profile: this.profile && this.profile.id, chr, rule: this.rule });
+      this.onRaw && this.onRaw(bytes, chr, r);
+      if (r && this.onMeasure) this.onMeasure(r.mm, r.how);
+    }
+    canTrigger() { return !!(this.profile && this.profile.trigger && this.tx); }
+    async trigger() { if (!this.canTrigger()) throw new Error('Thước này chưa hỗ trợ đo từ xa, hãy bấm nút đo trên thước'); await this.write(this.profile.trigger); }
+    async write(data) {
+      const b = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+      const c = this.tx;
+      if (c.properties.write && c.writeValueWithResponse) return c.writeValueWithResponse(b);
+      if (c.properties.writeWithoutResponse && c.writeValueWithoutResponse) return c.writeValueWithoutResponse(b);
+      return c.writeValue(b);
+    }
+    async close() { try { if (this.connected) this.dev.gatt.disconnect(); } catch (e) { } }
+  }
+  function props(c) { const p = c.properties; return (p.read ? 'r' : '') + (p.write ? 'w' : '') + (p.writeWithoutResponse ? 'W' : '') + (p.notify ? 'n' : '') + (p.indicate ? 'i' : ''); }
+  function short(u) { u = fullUuid(u); return /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u) ? u.substr(4, 4).toUpperCase() : u.substr(0, 8); }
+  function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
+  function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
+
+  const api = { photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+    fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
+})(typeof window !== 'undefined' ? window : globalThis);
