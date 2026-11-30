@@ -401,27 +401,39 @@
       const raw = await this.send(cmd, timeout || 5000);
       return parseResponse(raw, this.proto);
     }
-    async init(progress) {
-      const step = progress || (() => {});
+    async init(progress, info) {
+      const step = progress || (() => {}), note = info || (() => {});
+      const short = t => String(t).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || '(trống)';
       step('Khởi động lại ELM327 (ATZ)');
       let r = '';
       try { r = await this.send('ATZ', 6000); } catch (e) { r = await this.send('ATZ', 6000); }
       this.version = (r.match(/ELM327\s*v?[\d.]+\w*/i) || [r.trim()])[0];
+      note('ATZ → ' + short(r));
       await sleep(300);
       for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1', 'ATST96']) await this.send(c, 3000).catch(() => {});
       try { this.voltage = (await this.send('ATRV', 3000)).trim(); } catch (e) { this.voltage = ''; }
-      await this.send('ATSP0', 3000);
-      step('Dò giao thức với xe (có thể mất 10 giây)');
-      let res = await this.query('0100', 20000);
-      if (res.error) { // thử lại 1 lần
-        await sleep(500); res = await this.query('0100', 20000);
+      note('Điện áp: ' + (this.voltage || '?'));
+      const tryProto = async (sp, timeout) => {
+        await this.send('ATSP' + sp, 3000).catch(() => {});
+        const t0 = Date.now();
+        let raw;
+        try { raw = await this.send('0100', timeout); } catch (e) { note('ATSP' + sp + ' 0100 → không trả lời sau ' + Math.round((Date.now() - t0) / 1000) + ' giây'); return null; }
+        const res = parseResponse(raw, sp === '0' ? '6' : sp);
+        note((sp === '0' ? 'Tự dò' : PROTOCOLS[sp]) + ' → ' + short(raw));
+        if (res.error) return null;
+        return raw;
+      };
+      step('Dò giao thức với xe (có thể mất 15 giây)');
+      let raw = await tryProto('0', 15000);
+      if (!raw) {
+        step('Thử từng giao thức');
+        for (const p of ['6', '8', '7', '9', '5', '4', '3', '1', '2']) { raw = await tryProto(p, p === '4' || p === '3' ? 9000 : 5000); if (raw) break; }
       }
-      const dpn = (await this.send('ATDPN', 3000)).trim().toUpperCase();
+      if (!raw) throw new Error('Xe không trả lời ở giao thức nào. Kiểm tra: chìa khóa đã bật ON (đèn táp-lô sáng), ELM327 cắm chặt, xe có cổng OBD-II (xe xăng từ khoảng 2001, dầu từ 2004).');
+      const dpn = (await this.send('ATDPN', 3000).catch(() => '')).trim().toUpperCase();
       this.proto = dpn.replace(/^A/, '').substr(0, 1) || '6';
-      if (res.error) { // phân tích lại với giao thức đúng
-        throw new Error(res.error);
-      }
-      res = parseResponse(res.lines.join('\r'), this.proto);
+      note('Giao thức: ' + this.proto + ' ' + (PROTOCOLS[this.proto] || ''));
+      const res = parseResponse(raw, this.proto);
       this.ecus = Object.keys(res.ecus);
       step('Đọc danh sách PID xe hỗ trợ');
       await this.readSupported(res);
@@ -705,6 +717,7 @@
     ['6e400001-b5a3-f393-e0a9-e50e24dcca9e', '6e400003-b5a3-f393-e0a9-e50e24dcca9e', '6e400002-b5a3-f393-e0a9-e50e24dcca9e'], // Nordic UART
   ];
   const BLE_SERVICES = BLE_KNOWN.map(k => k[0]);
+  const fullUuid = u => { u = String(u).toLowerCase(); if (/^[0-9a-f]{4}$/.test(u)) return '0000' + u + '-0000-1000-8000-00805f9b34fb'; if (/^[0-9a-f]{8}$/.test(u)) return u + '-0000-1000-8000-00805f9b34fb'; return u; };
   const errText = e => { if (!e) return 'lỗi không rõ'; const n = e.name && e.name !== 'Error' ? e.name + ': ' : ''; return n + (e.message || String(e)) + (e.code !== undefined && !String(e.message).includes(String(e.code)) ? ' (mã ' + e.code + ')' : ''); };
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]);
   class BleTransport {
@@ -733,9 +746,9 @@
         let chars = [];
         try { chars = await withTimeout(svc.getCharacteristics(), 5000, 'characteristics'); } catch (e) { L('Service ' + svc.uuid.substr(0, 8) + ': ' + errText(e)); continue; }
         L('Service ' + svc.uuid.substr(0, 8) + ': ' + chars.map(c => c.uuid.substr(0, 8) + '[' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(p => c.properties[p]).map(p => ({ read: 'r', write: 'w', writeWithoutResponse: 'W', notify: 'n', indicate: 'i' })[p]).join('') + ']').join(' '));
-        const known = BLE_KNOWN.find(k => k[0] === svc.uuid);
+        const known = BLE_KNOWN.find(k => k[0] === fullUuid(svc.uuid));
         if (known) {
-          const rx = chars.find(c => c.uuid === known[1]), tx = chars.find(c => c.uuid === known[2]);
+          const rx = chars.find(c => fullUuid(c.uuid) === known[1]), tx = chars.find(c => fullUuid(c.uuid) === known[2]);
           if (rx && tx) cands.push([svc, rx, tx]);
         }
         const rxs = chars.filter(c => c.properties.notify || c.properties.indicate);
