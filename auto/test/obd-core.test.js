@@ -165,3 +165,14 @@ test('ELM nhái bỏ qua ATH1 + xe mô phỏng', async () => {
   assert.deepStrictEqual((await elm.readDtcs()).stored.map(x => x.code), ['P0301', 'P0171']);
   assert.strictEqual((await elm.readVehicleInfo()).vin, sim.vin);
 });
+
+test('ELM treo khi đọc gộp thì chuyển sang đọc từng PID', async () => {
+  const sim = new O.SimCar();
+  const w = sim.write.bind(sim);
+  sim.write = s => { if (/^01[0-9A-F]{4,}\r$/i.test(s)) return; w(s); };
+  const elm = new O.Elm327(sim);
+  await elm.init();
+  const v = await elm.readPids([0x0C, 0x0D, 0x05]);
+  assert.strictEqual(elm.multiOk, false);
+  assert.ok(v[0x0C] > 0 && v[0x05] !== undefined);
+});

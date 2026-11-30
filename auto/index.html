@@ -135,7 +135,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 
 <!-- ĐỒ THỊ -->
 <section id="tab-chart">
-  <p class="muted">60 giây gần nhất của các thông số đang đọc ở tab Trực tiếp.</p>
+  <p class="muted">60 giây gần nhất của các thông số đang đọc. Bấm <b>Bắt đầu</b> ở tab Trực tiếp để có dữ liệu.</p>
   <div id="charts"></div>
 </section>
 
@@ -195,7 +195,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <script src="obd-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.0.3';
+const PHIEN_BAN = '1.0.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem('mtauto_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -233,7 +233,7 @@ function renderTerm() {
   el.innerHTML = termLines.map(([c, t]) => '<div class="' + c + '">' + (c === 'o' ? '&gt; ' : '') + esc(t) + '</div>').join('');
   el.scrollTop = el.scrollHeight;
 }
-const elmLog = (dir, txt) => { if (!liveOn || dir === '!' ) termAdd(dir === '>' ? 'o' : 'i', txt); };
+const elmLog = (dir, txt) => termAdd(dir === '>' ? 'o' : dir === '!' ? 'e' : 'i', txt);
 
 // ---------- kết nối
 if (!navigator.bluetooth) { $('noBle').style.display = 'block'; }
@@ -363,7 +363,9 @@ async function startLive() {
   let n = 0, t0 = performance.now();
   while (liveOn && elm) {
     try {
+      elm.lastError = null;
       const vals = await elm.readPids(liveSel);
+      if (!Object.keys(vals).length) { $('hz').textContent = 'Không có số liệu' + (elm.lastError ? ': ' + elm.lastError : '') + ' (xem tab Lệnh)'; await new Promise(r => setTimeout(r, 500)); continue; }
       const now = Date.now(); lastRead = vals;
       for (const p in vals) { (hist[p] = hist[p] || []).push([now, vals[p]]); while (hist[p].length && hist[p][0][0] < now - 60000) hist[p].shift(); }
       if (recording) recRows.push([new Date(now).toISOString(), ...liveSel.map(p => vals[p] === undefined ? '' : +fmt(vals[p], p))]);

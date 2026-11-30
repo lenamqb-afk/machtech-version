@@ -402,9 +402,13 @@
     }
     // gửi 1 lệnh, chờ dấu nhắc '>'
     send(cmd, timeout) {
-      const run = () => new Promise((resolve, reject) => {
+      const run = async () => {
+        if (this.dirty) { this.dirty = false; await sleep(700); } // chờ câu trả lời muộn của lệnh trước trôi qua
+        return runNow();
+      };
+      const runNow = () => new Promise((resolve, reject) => {
         this.buf = '';
-        const timer = setTimeout(() => { this.waiter = null; reject(new Error('Hết thời gian chờ trả lời lệnh ' + cmd)); }, timeout || 4000);
+        const timer = setTimeout(() => { this.waiter = null; this.dirty = true; reject(new Error('Hết thời gian chờ trả lời lệnh ' + cmd)); }, timeout || 4000);
         this.waiter = { resolve: txt => { this.log('<', txt.trim()); resolve(txt); }, timer };
         this.log('>', cmd);
         Promise.resolve(this.t.write(cmd + '\r')).catch(e => { clearTimeout(timer); this.waiter = null; reject(e); });
@@ -481,7 +485,13 @@
       if (can && this.multiOk) { for (let i = 0; i < pids.length; i += 6) groups.push(pids.slice(i, i + 6)); }
       else pids.forEach(p => groups.push([p]));
       for (const g of groups) {
-        const res = await this.query('01' + g.map(hex2).join(''));
+        let res;
+        try { res = await this.query('01' + g.map(hex2).join(''), g.length > 1 ? 2500 : 4000); }
+        catch (e) {
+          if (g.length > 1) { this.multiOk = false; this.log('!', 'ELM không đọc gộp được, chuyển sang đọc từng thông số'); Object.assign(out, await this.readPids(g)); continue; }
+          this.lastError = e.message; continue;
+        }
+        if (res.error) this.lastError = res.error;
         let got = false;
         const hdrs = Object.keys(res.ecus).sort();
         for (const h of hdrs) for (const p of res.ecus[h]) {
