@@ -200,7 +200,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 'use strict';
-var PHIEN_BAN = '1.1.0', HOTLINE = '0911337373', KEY = 'banhang_v1';
+var PHIEN_BAN = '1.2.0', HOTLINE = '0911337373', KEY = 'banhang_v1';
 /* ================= Tiện ích ================= */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -681,9 +681,18 @@ function anhHoaDon(d, W) {
 }
 
 /* ================= Phiếu gửi hàng (dán lên kiện hàng) ================= */
-function anhPhieuGui(d, g, W) {
+function temCfg() { var m = db.cfg.mayIn; if (!m.tem) m.tem = { loai: 'tem', w: 40, h: 60, lenh: 'tspl', gap: 2 }; return m.tem; }
+/* Tem nhãn: vẽ thử với cỡ chữ giảm dần cho tới khi vừa chiều cao tem */
+function anhPhieuGui(d, g, W, H) {
+  if (!H) return anhPhieuGui0(d, g, W, 1);
+  var c, k;
+  for (k = 1; k >= 0.4; k -= 0.05) { c = anhPhieuGui0(d, g, W, k, 1); if (c.height <= H) break; }
+  var ra = document.createElement('canvas'); ra.width = W; ra.height = H; var x = ra.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(c, 0, 0, W, Math.min(c.height, H)); return ra;
+}
+function anhPhieuGui0(d, g, W, k, tem) {
   W = W || 576;
-  var s = W / 384, F = '-apple-system,"Segoe UI",Roboto,Arial,sans-serif', le = Math.round(8 * s), w = W - 2 * le;
+  var s = W / 384 * (k || 1), F = '-apple-system,"Segoe UI",Roboto,Arial,sans-serif', le = Math.round(8 * s), w = W - 2 * le;
   var cv = document.createElement('canvas'); cv.width = W; cv.height = 5000; var x = cv.getContext('2d'), y = Math.round(10 * s);
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.fillStyle = '#000'; x.textBaseline = 'top';
   var font = function (px, dam) { x.font = (dam ? 'bold ' : '') + Math.round(px * s) + 'px ' + F; return Math.round(px * s * 1.28); };
@@ -705,8 +714,8 @@ function anhPhieuGui(d, g, W) {
   gach();
   nhan('NGƯỜI GỬI'); viet(db.cfg.ten + (db.cfg.sdt ? ' · ' + db.cfg.sdt : ''), 18, 1); if (db.cfg.diaChi) viet(db.cfg.diaChi, 16);
   y += Math.round(10 * s);
-  x.lineWidth = Math.round(2 * s); x.strokeRect(Math.round(3 * s), y0 - Math.round(6 * s), W - Math.round(6 * s), y - y0 + Math.round(2 * s));
-  y += Math.round(14 * s);
+  x.lineWidth = Math.max(2, Math.round(2 * s)); x.strokeRect(2, Math.max(1, y0 - Math.round(6 * s)), W - 4, y - y0 + Math.round(2 * s));
+  y += tem ? 4 : Math.round(14 * s);
   var ra = document.createElement('canvas'); ra.width = W; ra.height = y; ra.getContext('2d').drawImage(cv, 0, 0); return ra;
 }
 /* Đọc số tiền bằng chữ (để shipper đối chiếu) */
@@ -745,8 +754,8 @@ function phieuGui(id) {
         if (c && $('#pgLuu', m).checked) { if (!c.sdt) c.sdt = g.sdt; if (g.dc) c.diaChi = g.dc; }
         luu(); return g;
       };
-      $('#pgIn', m).onclick = function () { if (!lay()) return; var cv = anhPhieuGui(d, g, MAYIN.dots()), n = g.kien, p = Promise.resolve(); for (var i = 0; i < Math.min(n, 5); i++) p = p.then(function () { return MAYIN.inAnhRaw(cv); }); p.then(function () { toast('Đã gửi lệnh in phiếu'); }, function (e) { toast((e && e.message) || 'In lỗi'); }); };
-      $('#pgAnh', m).onclick = function () { if (lay()) chiaSeAnh(anhPhieuGui(d, g, 576), 'phieu-gui-' + d.so + '.png'); };
+      $('#pgIn', m).onclick = function () { if (!lay()) return; var t = temCfg(), laTem = t.loai === 'tem', cv = laTem ? anhPhieuGui(d, g, t.w * 8, t.h * 8) : anhPhieuGui(d, g, MAYIN.dots()), n = g.kien, p = Promise.resolve(); for (var i = 0; i < Math.min(n, 9); i++) p = p.then(function () { return MAYIN.inAnhRaw(cv, laTem ? t : null); }); p.then(function () { toast('Đã gửi lệnh in phiếu'); }, function (e) { toast((e && e.message) || 'In lỗi'); }); };
+      $('#pgAnh', m).onclick = function () { if (lay()) chiaSeAnh(temCfg().loai === 'tem' ? anhPhieuGui(d, g, temCfg().w * 12, temCfg().h * 12) : anhPhieuGui(d, g, 576), 'phieu-gui-' + d.so + '.png'); };
     });
 }
 /* ================= Máy in: Bluetooth (BLE, lệnh ESC/POS ảnh) · hệ thống (AirPrint/Android) · RawBT (Android, BT/WiFi/USB) ================= */
@@ -790,7 +799,7 @@ var MAYIN = (function () {
     return mot();
   }
   /* Ảnh -> lệnh ESC/POS GS v 0 (chia dải 64 dòng để máy in rẻ không tràn bộ đệm) */
-  function escpos(cv) {
+  function escpos(cv, tem) {
     var W = cv.width, H = cv.height, bw = Math.ceil(W / 8), px = cv.getContext('2d').getImageData(0, 0, W, H).data, out = [0x1B, 0x40];
     for (var y0 = 0; y0 < H; y0 += 64) {
       var h = Math.min(64, H - y0);
@@ -801,20 +810,33 @@ var MAYIN = (function () {
         out.push(v);
       }
     }
-    out.push(0x1B, 0x64, 4); if (cfg().cat) out.push(0x1D, 0x56, 0x42, 0x00);
+    if (tem) out.push(0x1D, 0x0C); else { out.push(0x1B, 0x64, 4); if (cfg().cat) out.push(0x1D, 0x56, 0x42, 0x00); }
+    return new Uint8Array(out);
+  }
+  /* Máy in tem lệnh TSPL (Xprinter, Gprinter…): bit 1 = trắng */
+  function tspl(cv, t) {
+    var W = cv.width, H = cv.height, bw = Math.ceil(W / 8), px = cv.getContext('2d').getImageData(0, 0, W, H).data;
+    var dau = 'SIZE ' + t.w + ' mm,' + t.h + ' mm\r\nGAP ' + (t.gap == null ? 2 : t.gap) + ' mm,0 mm\r\nDIRECTION 1\r\nREFERENCE 0,0\r\nCLS\r\nBITMAP 0,0,' + bw + ',' + H + ',0,';
+    var out = []; for (var i = 0; i < dau.length; i++) out.push(dau.charCodeAt(i));
+    for (var y = 0; y < H; y++) for (var b = 0; b < bw; b++) {
+      var v = 0xFF;
+      for (var q = 0; q < 8; q++) { var xx = b * 8 + q; if (xx < W) { var j = (y * W + xx) * 4, l = px[j] * .299 + px[j + 1] * .587 + px[j + 2] * .114; if (l < 160) v &= ~(0x80 >> q); } }
+      out.push(v & 255);
+    }
+    '\r\nPRINT 1,1\r\n'.split('').forEach(function (ch) { out.push(ch.charCodeAt(0)); });
     return new Uint8Array(out);
   }
   function dots() { return cfg().kho === 80 ? 576 : 384; }
-  function inAnh(cv) {
-    var k = cfg().kieu;
-    if (k === 'ble') return noi(false).then(function (c) { return ghi(c, escpos(cv)); });
+  function inAnh(cv, tem) {
+    var k = cfg().kieu, lam = function () { return tem && tem.lenh === 'tspl' ? tspl(cv, tem) : escpos(cv, tem); };
+    if (k === 'ble') return noi(false).then(function (c) { return ghi(c, lam()); });
     if (k === 'rawbt') {
-      var du = escpos(cv), s = ''; for (var i = 0; i < du.length; i++) s += String.fromCharCode(du[i]);
+      var du = lam(), s = ''; for (var i = 0; i < du.length; i++) s += String.fromCharCode(du[i]);
       location.href = 'intent:base64,' + btoa(s) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
       return Promise.resolve();
     }
     var o = $('#inAnh') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'inAnh' }));
-    o.innerHTML = '<img src="' + cv.toDataURL('image/png') + '" style="width:' + (cfg().kho === 80 ? 72 : 48) + 'mm">';
+    o.innerHTML = (tem ? '<style>@page{size:' + tem.w + 'mm ' + tem.h + 'mm;margin:0}</style>' : '') + '<img src="' + cv.toDataURL('image/png') + '" style="width:' + (tem ? tem.w : cfg().kho === 80 ? 72 : 48) + 'mm' + (tem ? ';height:' + tem.h + 'mm' : '') + '">';
     return new Promise(function (r) { setTimeout(function () { print(); r(); }, 300); });
   }
   function inDon(d) {
@@ -828,8 +850,13 @@ var MAYIN = (function () {
   }
   return { inDon: inDon, inThu: inThu, inAnhRaw: inAnh, noi: noi, coBLE: coBLE, daNoi: function () { return !!(dacTinh && thietBi && thietBi.gatt.connected); }, dots: dots };
 })();
+function inTemThu() {
+  var t = temCfg(), d = { so: 0, t: Date.now(), ds: [{ ten: 'Áo thun', sl: 2 }, { ten: 'Quần jean', sl: 1 }] }, g = { ten: 'Nguyễn Văn A', sdt: '0901234567', dc: '12 Lê Lợi, Phường 1, TP Đồng Hới, Quảng Bình', cod: 350000, kien: 1, xem: true, ghiChu: '' };
+  var laTem = t.loai === 'tem', cv = laTem ? anhPhieuGui(d, g, t.w * 8, t.h * 8) : anhPhieuGui(d, g, MAYIN.dots());
+  MAYIN.inAnhRaw(cv, laTem ? t : null).then(function () { toast('Đã gửi lệnh in phiếu'); }, function (e) { toast((e && e.message) || 'In lỗi'); });
+}
 function veMayIn() {
-  var c = db.cfg.mayIn, ble = MAYIN.coBLE(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+  var c = db.cfg.mayIn, t = temCfg(), ble = MAYIN.coBLE(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
   var KIEU = [['ble', 'Bluetooth (BLE)', 'Máy in nhiệt Bluetooth đời mới (BLE). Chạy trên Chrome Android hoặc máy tính. iPhone chưa hỗ trợ trong bản web.'],
     ['rawbt', 'Qua app RawBT (Android)', 'Android: cài app RawBT miễn phí, trong RawBT chọn máy in Bluetooth thường, WiFi (LAN) hoặc USB. App bán hàng gửi hóa đơn sang RawBT để in.'],
     ['he', 'In qua hệ thống (WiFi/AirPrint)', 'Dùng hộp thoại in của điện thoại/máy tính: AirPrint trên iPhone, dịch vụ in trên Android, hoặc máy in đã cài trên máy tính.']];
@@ -846,13 +873,24 @@ function veMayIn() {
     '<label class="sw"><span>In mã QR khi khách chuyển khoản ' + tip('Mã QR luôn được in khi đơn còn nợ. Bật thêm mục này để in QR cả khi khách chọn chuyển khoản.') + '</span><input type="checkbox" id="miQR"' + (c.qr ? ' checked' : '') + '></label>' +
     '<label class="sw"><span>Cắt giấy tự động ' + tip('Chỉ bật nếu máy in có dao cắt (thường là máy 80mm).') + '</span><input type="checkbox" id="miCat"' + (c.cat ? ' checked' : '') + '></label>' +
     '<label class="f" style="margin:0"><span>Lời cảm ơn cuối hóa đơn</span><input id="miCam" value="' + esc(c.loiCam || 'Cảm ơn quý khách!') + '"></label></div>' +
-    '<button class="btn full" id="miThu" style="margin-top:14px">' + ic('print') + 'In thử</button>' +
+    '<div class="sec"><h3>Phiếu gửi hàng</h3></div><div class="card pad">' +
+    '<div class="seg" style="margin-top:0"><button data-tl="tem" class="' + (t.loai === 'tem' ? 'on' : '') + '">Tem nhãn</button><button data-tl="cuon" class="' + (t.loai !== 'tem' ? 'on' : '') + '">Giấy cuộn hóa đơn</button></div>' +
+    (t.loai === 'tem' ? '<div class="row"><label class="f"><span>Rộng (mm)</span><input id="tmW" inputmode="numeric" value="' + t.w + '"></label><label class="f"><span>Cao (mm)</span><input id="tmH" inputmode="numeric" value="' + t.h + '"></label><label class="f"><span>Khe hở ' + tip('Khoảng trống giữa 2 tem, thường 2mm.') + '</span><input id="tmG" inputmode="decimal" value="' + t.gap + '"></label></div>' +
+      '<div class="chips">' + [[40, 60], [50, 30], [60, 40], [75, 100], [100, 150]].map(function (z) { return '<button class="chip' + (t.w === z[0] && t.h === z[1] ? ' on' : '') + '" data-tz="' + z[0] + 'x' + z[1] + '">' + z[0] + '×' + z[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="f" style="margin:0"><span>Lệnh máy in ' + tip('Máy in tem (Xprinter, Gprinter, HPRT…) thường dùng TSPL. Nếu in ra ký tự lạ thì đổi sang ESC/POS.') + '</span><select id="tmL"><option value="tspl"' + (t.lenh === 'tspl' ? ' selected' : '') + '>TSPL (máy in tem)</option><option value="escpos"' + (t.lenh !== 'tspl' ? ' selected' : '') + '>ESC/POS</option></select></label>' : '') +
+    '</div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn" id="miThu">' + ic('print') + 'Thử hóa đơn</button><button class="btn line" id="miTem">' + ic('truck') + 'Thử phiếu gửi</button></div>' +
     (ios ? '<p class="muted small">iPhone: bản web chỉ in được qua AirPrint. Muốn in Bluetooth hoặc máy in nhiệt WiFi trực tiếp từ iPhone cần bản app cài từ App Store.</p>' : '') + '</div>',
     sau: function () {
       $$('[data-kieu]').forEach(function (b) { b.onclick = function (e) { if (e.target.closest('.tip')) return; c.kieu = b.dataset.kieu; luu(); ve(); }; });
       $$('[data-kho]').forEach(function (b) { b.onclick = function () { c.kho = +b.dataset.kho; luu(); ve(); }; });
       [['miTu', 'tuIn'], ['miQR', 'qr'], ['miCat', 'cat']].forEach(function (p) { $('#' + p[0]).onchange = function () { c[p[1]] = this.checked; luu(); }; });
       $('#miCam').onchange = function () { c.loiCam = this.value.trim(); luu(); };
+      $$('[data-tl]').forEach(function (b) { b.onclick = function () { t.loai = b.dataset.tl; luu(); ve(); }; });
+      $$('[data-tz]').forEach(function (b) { b.onclick = function () { var z = b.dataset.tz.split('x'); t.w = +z[0]; t.h = +z[1]; luu(); ve(); }; });
+      if ($('#tmW')) { $('#tmW').onchange = function () { t.w = Math.max(20, so(this.value)); luu(); ve(); }; $('#tmH').onchange = function () { t.h = Math.max(15, so(this.value)); luu(); ve(); };
+        $('#tmG').onchange = function () { t.gap = Math.max(0, parseFloat(this.value.replace(',', '.')) || 0); luu(); }; $('#tmL').onchange = function () { t.lenh = this.value; luu(); }; }
+      $('#miTem').onclick = function () { inTemThu(); };
       var ch = $('#miChon'); if (ch) ch.onclick = function () { MAYIN.noi(true).then(function () { toast('Đã kết nối ' + c.ten); ve(); }, function (e) { if (!e || e.name !== 'NotFoundError') toast((e && e.message) || 'Không kết nối được'); }); };
       $('#miThu').onclick = function () { MAYIN.inThu().then(function () { ve(); }); };
     } };
