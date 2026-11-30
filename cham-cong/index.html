@@ -523,8 +523,91 @@ function veTab(on) {
   }).join('');
 }
 /* ---------- Tab Nhân viên: quản lý tất cả nhân viên ---------- */
-var DSNV = { loc: 'lam', nhom: '', tim: '' };
+var DSNV = { loc: 'lam', nhom: '', tim: '', xem: 'ds', th: '' };
+/* Đầu trang tab Nhân viên: Danh sách / Tạm ứng / Bảng công tháng */
+function dsnvDau(dem) {
+  return '<div class="hdr"><h1>Nhân viên</h1>' + nutMat() + '</div>' +
+    '<div class="seg" style="margin:0 0 10px;max-width:none">' + [['ds', '👷 Danh sách'], ['ung', '💵 Tạm ứng'], ['cong', '📅 Bảng công']].map(function (x) { return '<button class="' + (DSNV.xem === x[0] ? 'on' : '') + '" onclick="DSNV.xem=\'' + x[0] + '\';ve()">' + x[1] + '</button>'; }).join('') + '</div>';
+}
+function dsnvThang() {
+  var th = DSNV.th || thangNay();
+  return '<div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><button class="ic" onclick="DSNV.th=themThang(\'' + th + '\',-1);ve()">‹‹</button><b style="flex:1;text-align:center;font-size:18px">Tháng ' + (+th.slice(5)) + '/' + th.slice(0, 4) + '</b><button class="ic" onclick="DSNV.th=themThang(\'' + th + '\',1);ve()">››</button></div>';
+}
+function dsnvNhom(nds) {
+  return nds.length > 1 ? '<select id="dsNhom" class="ip"><option value="">Tất cả công trình</option>' + nds.map(function (g) { return '<option value="' + g.id + '"' + (DSNV.nhom === g.id ? ' selected' : '') + '>' + esc(g.ten) + '</option>'; }).join('') + '</select>' : '';
+}
+function dsnvCuoi(nds) { var $n = document.getElementById('dsNhom'); if ($n) $n.onchange = function () { DSNV.nhom = $n.value; ve(); }; }
+var tienM = function (v) { return db.cfg.an ? '***' : tienGon(v); };
+/* Theo dõi tạm ứng theo tháng: tổng ứng, ai ứng bao nhiêu so với lương, từng lần ứng */
+function veDSUng() {
+  var th = DSNV.th || thangNay(), nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
+  var nvs = db.nv.filter(function (n) { return !n.xoa && ids[n.nhomId] && (!DSNV.nhom || n.nhomId === DSNV.nhom); });
+  var map = {}; nvs.forEach(function (n) { map[n.id] = n; });
+  var lan = db.gd.filter(function (g) { return !g.xoa && g.loai === 'ung' && map[g.nvId] && kyGD(g) === th; }).sort(function (a, b) { return a.ngay < b.ngay ? 1 : -1; });
+  var T = { ung: 0, luong: 0 }, nguoi = [];
+  nvs.forEach(function (n) {
+    var r = tinh(n, th), all = tinh(n, null);
+    if (!r.ung && all.conLai >= 0) return;
+    T.ung += r.ung; T.luong += r.tong;
+    nguoi.push({ n: n, r: r, all: all });
+  });
+  nguoi.sort(function (a, b) { return b.r.ung - a.r.ung; });
+  var vuot = nguoi.filter(function (x) { return x.all.conLai < 0; });
+  var h = dsnvDau() + dsnvThang() + dsnvNhom(nds) +
+    '<div class="card" style="display:flex;text-align:center">' + [['Đã ứng tháng này', tienM(T.ung), 'red'], ['Số lần ứng', lan.length, ''], ['Ứng vượt lương', vuot.length + ' người', vuot.length ? 'red' : '']].map(function (x) { return '<div style="flex:1;padding:12px 4px"><b style="font-size:19px" class="' + x[2] + '">' + x[1] + '</b><div class="muted" style="font-size:12px">' + x[0] + '</div></div>'; }).join('') + '</div>' +
+    '<button class="btn p" style="width:100%;margin-bottom:10px" onclick="chonNVUng()">＋ Ghi ứng lương</button>' +
+    '<div class="sec"><h3>THEO NHÂN VIÊN</h3></div><div class="card list" style="padding:4px 0">' + (nguoi.length ? nguoi.map(function (x) {
+      var pt = x.r.tong > 0 ? Math.min(100, Math.round(x.r.ung / x.r.tong * 100)) : (x.r.ung ? 100 : 0);
+      return '<button class="nvr" onclick="di(\'nv/' + x.n.id + '\')"><div class="t" style="padding-left:6px"><b>' + esc(x.n.ten) + '</b><small>Lương tháng ' + tienM(x.r.tong) + ' · ứng ' + pt + '%' +
+        (x.all.conLai < 0 ? ' · <span class="red">đang nợ ' + tienM(-x.all.conLai) + '</span>' : ' · còn nhận ' + tienM(x.all.conLai)) + '</small>' +
+        '<div style="height:5px;border-radius:3px;background:#eef1f5;margin-top:5px"><div style="height:5px;border-radius:3px;width:' + pt + '%;background:' + (pt >= 100 ? 'var(--red)' : pt > 70 ? 'var(--orange)' : 'var(--green2)') + '"></div></div></div>' +
+        '<div style="text-align:right;flex:none;padding-left:8px"><b class="red">' + tienM(x.r.ung) + '</b><br><small class="muted">đã ứng</small></div></button>';
+    }).join('<div class="dash"></div>') : '<div class="empty">Tháng này chưa ai ứng lương.</div>') + '</div>' +
+    (lan.length ? '<div class="sec"><h3>CÁC LẦN ỨNG</h3></div><div class="card list">' + lan.map(function (g) {
+      return '<div class="it" onclick="moGD(\'' + g.nvId + '\',\'ung\',\'' + g.id + '\')"><span style="font-size:20px">💵</span><div class="t">' + esc(map[g.nvId].ten) + (g.anh && g.anh.length ? ' 📎' : '') + '<small>' + dmy(g.ngay) + (g.gc ? ' · ' + esc(g.gc) : '') + (g.nguon && ntTen(g.nguon) ? ' · ' + ntTen(g.nguon) : '') + '</small></div><b class="red">−' + tienM(g.tien) + '</b></div>';
+    }).join('') + '</div>' : '');
+  $app(h); dsnvCuoi(nds); $bottom('', true);
+}
+function chonNVUng() {
+  var nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
+  var nvs = db.nv.filter(function (n) { return !n.xoa && !n.tamNgung && ids[n.nhomId] && (!DSNV.nhom || n.nhomId === DSNV.nhom); }).sort(function (a, b) { return a.ten.localeCompare(b.ten); });
+  sheet('<h2>💵 Ứng lương cho ai?</h2><input id="cnTim" placeholder="🔍 Tìm tên"><div class="list" id="cnDS" style="margin-top:8px"></div><div class="btns"><button class="btn gray" onclick="dongSheet()">Hủy</button></div>');
+  var veDS = function (q) {
+    q = (q || '').toLowerCase();
+    document.getElementById('cnDS').innerHTML = nvs.filter(function (n) { return !q || n.ten.toLowerCase().indexOf(q) >= 0; }).map(function (n) {
+      return '<div class="it" onclick="dongSheet();moGD(\'' + n.id + '\',\'ung\')"><span>👷</span><div class="t">' + esc(n.ten) + '<small>' + esc(ids[n.nhomId].ten) + '</small></div><span class="muted">›</span></div>';
+    }).join('') || '<div class="empty">Không có nhân viên.</div>';
+  };
+  veDS(''); document.getElementById('cnTim').oninput = function () { veDS(this.value); };
+}
+/* Bảng tổng hợp công từng tháng của mọi nhân viên */
+function veDSCong() {
+  var th = DSNV.th || thangNay(), nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
+  var nvs = db.nv.filter(function (n) { return !n.xoa && ids[n.nhomId] && (!DSNV.nhom || n.nhomId === DSNV.nhom); })
+    .map(function (n) { return { n: n, r: tinh(n, th) }; }).filter(function (x) { return !x.n.tamNgung || x.r.cong || x.r.ung || x.r.thanhtoan; })
+    .sort(function (a, b) { return ids[a.n.nhomId].ten.localeCompare(ids[b.n.nhomId].ten) || a.n.ten.localeCompare(b.n.ten); });
+  var T = { cong: 0, nLam: 0, nNua: 0, nghi: 0, tong: 0, ung: 0, thanhtoan: 0, conLai: 0, tangca: 0 };
+  nvs.forEach(function (x) { Object.keys(T).forEach(function (k) { T[k] += x.r[k] || 0; }); });
+  var td = function (v, cls) { return '<td style="padding:8px 6px;text-align:right;white-space:nowrap" class="' + (cls || '') + '">' + v + '</td>'; };
+  var cot = ['Công', 'Đi làm', '½', 'Nghỉ', 'Tổng lương', 'Đã ứng', 'Đã trả', 'Còn lại'];
+  var h = dsnvDau() + dsnvThang() + dsnvNhom(nds) +
+    '<div class="card" style="display:flex;text-align:center">' + [['Tổng công', soCong(T.cong), 'blue'], ['Tổng lương', tienM(T.tong), ''], ['Còn phải trả', tienM(T.conLai), 'green']].map(function (x) { return '<div style="flex:1;padding:12px 4px"><b style="font-size:19px" class="' + x[2] + '">' + x[1] + '</b><div class="muted" style="font-size:12px">' + x[0] + '</div></div>'; }).join('') + '</div>' +
+    '<div class="card" style="overflow-x:auto;padding:0"><table style="border-collapse:collapse;font-size:14px;min-width:100%"><tr style="background:#f3f5f9">' +
+    '<th style="text-align:left;padding:8px;position:sticky;left:0;background:#f3f5f9">Nhân viên</th>' + cot.map(function (c) { return '<th style="padding:8px 6px;text-align:right;white-space:nowrap;font-weight:600">' + c + '</th>'; }).join('') + '</tr>' +
+    (nvs.length ? nvs.map(function (x) {
+      var r = x.r;
+      return '<tr style="border-top:1px solid var(--line)" onclick="di(\'nv/' + x.n.id + '\')"><td style="padding:8px;position:sticky;left:0;background:#fff;min-width:118px;max-width:150px;box-shadow:1px 0 0 var(--line)"><b style="font-weight:600">' + esc(x.n.ten) + '</b>' + (DSNV.nhom ? '' : '<br><small class="muted">' + esc(ids[x.n.nhomId].ten) + '</small>') + '</td>' +
+        td('<b>' + soCong(r.cong) + '</b>', 'blue') + td(r.nLam) + td(r.nNua) + td(r.nghi, r.nK ? 'red' : '') + td(tienM(r.tong)) + td(r.ung ? tienM(r.ung) : '–', r.ung ? 'red' : 'muted') + td(r.thanhtoan ? tienM(r.thanhtoan) : '–', 'muted') + td('<b>' + tienM(r.conLai) + '</b>', r.conLai < 0 ? 'red' : 'green') + '</tr>';
+    }).join('') + '<tr style="border-top:2px solid var(--line);background:#f7f8fb;font-weight:700"><td style="padding:8px;position:sticky;left:0;background:#f7f8fb">Tổng ' + nvs.length + ' người</td>' +
+      td(soCong(T.cong), 'blue') + td(T.nLam) + td(T.nNua) + td(T.nghi) + td(tienM(T.tong)) + td(tienM(T.ung), 'red') + td(tienM(T.thanhtoan)) + td(tienM(T.conLai), T.conLai < 0 ? 'red' : 'green') + '</tr>'
+      : '<tr><td colspan="9" class="empty">Chưa có nhân viên.</td></tr>') + '</table></div>' +
+    '<p class="muted" style="font-size:13px;margin-top:-4px">Nghỉ = nghỉ có lý do + không lý do + ngày chưa chấm. Bấm tên để xem chi tiết. Vuốt ngang để xem hết cột.</p>' +
+    (DSNV.nhom || nds.length === 1 ? '<button class="btn gray" style="width:100%" onclick="S.th=\'' + th + '\';xuatExcel(\'' + (DSNV.nhom || nds[0].id) + '\')">📊 Xuất Excel bảng công ' + esc(ids[DSNV.nhom || nds[0].id].ten) + '</button>' : nds.length ? '<p class="muted" style="font-size:13px">Chọn 1 công trình ở ô trên để xuất Excel.</p>' : '');
+  $app(h); dsnvCuoi(nds); $bottom('', true);
+}
 function veDSNV() {
+  if (DSNV.xem === 'ung') return veDSUng();
+  if (DSNV.xem === 'cong') return veDSCong();
   var hn = homNay(), nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
   var tat = db.nv.filter(function (n) { return !n.xoa && ids[n.nhomId]; });
   var lam = tat.filter(function (n) { return !n.tamNgung; }), daCham = lam.filter(function (n) { return getCong(n.id, hn); }).length, tongCon = 0;
@@ -545,7 +628,7 @@ function veDSNV() {
       '<div class="t"><b>' + esc(n.ten) + '</b><small>' + bd.replace('margin-left:4px', 'margin:0 4px 0 0') + esc([n.chucVu, ids[n.nhomId].ten].filter(Boolean).join(' · ')) + '</small></div>' +
       '<div style="text-align:right;flex:none"><b style="font-size:15px" class="' + (con > 0 ? 'green' : 'muted') + '">' + (db.cfg.an ? '***' : tienGon(con)) + '</b><br><small class="muted">chưa nhận</small></div></button>';
   });
-  $app('<div class="hdr"><h1>Nhân viên</h1>' + nutMat() + '</div>' +
+  $app(dsnvDau() +
     '<div class="card" style="display:flex;text-align:center">' + [['Đang làm', dem.lam, ''], ['Đã chấm hôm nay', daCham + '/' + dem.lam, daCham === dem.lam && dem.lam ? 'green' : ''], ['Chưa thanh toán', db.cfg.an ? '***' : tienGon(tongCon), 'green']].map(function (x) { return '<div style="flex:1;padding:12px 4px"><b style="font-size:20px" class="' + x[2] + '">' + x[1] + '</b><div class="muted" style="font-size:12px">' + x[0] + '</div></div>'; }).join('') + '</div>' +
     '<input id="dsTim" class="ip" placeholder="🔍 Tìm tên, mã NV, số điện thoại" value="' + esc(DSNV.tim) + '">' +
     '<div class="seg nho" style="margin:0 0 8px;max-width:none">' + [['lam', 'Đang làm'], ['chua', 'Chưa chấm'], ['ngung', 'Nghỉ'], ['tat', 'Tất cả']].map(function (x) { return '<button class="' + (DSNV.loc === x[0] ? 'on' : '') + '" onclick="DSNV.loc=\'' + x[0] + '\';ve()">' + x[1] + ' ' + dem[x[0]] + '</button>'; }).join('') + '</div>' +
@@ -1855,7 +1938,7 @@ var KHOA = (function () {
 })();
 
 /* ======================= THÔNG TIN PHẦN MỀM ======================= */
-var PHIEN_BAN = '1.0.16', NGAY_PB = '30/11/2026', HOTLINE = '0911337373';
+var PHIEN_BAN = '1.0.17', NGAY_PB = '30/11/2026', HOTLINE = '0911337373';
 function moThongTin() {
   var la = VAI === 'nv', kb = 0;
   try { kb = ((lsGet(KEY) || '').length / 1024).toFixed(1).replace('.', ','); } catch (e) {}
