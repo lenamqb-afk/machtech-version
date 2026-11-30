@@ -39,7 +39,7 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--muted);font-weight:600}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.kv b{color:var(--muted);font-weight:500}
 .warnbox{background:#3a2c10;border:1px solid #6b5216;color:#ffd77a;border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px}
 .warnbox a{color:#ffb44d}
-.steps div{padding:3px 0;font-size:14px}.steps .ok::before{content:"✓ ";color:var(--ok)}.steps .run::before{content:"… ";color:var(--warn)}.steps .err{color:var(--bad)}
+.steps div{padding:3px 0;font-size:14px}.steps .ok::before{content:"✓ ";color:var(--ok)}.steps .run::before{content:"… ";color:var(--warn)}.steps .err{color:var(--bad)}.steps .info{color:var(--muted);font-size:12px;padding-left:16px}
 .dtc{border-left:4px solid var(--bad);background:var(--card2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .dtc.pending{border-color:var(--warn)}.dtc.permanent{border-color:#b04aff}
 .dtc .c{font-weight:800;font-size:18px;letter-spacing:.5px}.dtc .t{font-size:12px;padding:2px 8px;border-radius:10px;background:#0006;margin-left:8px;vertical-align:middle}
@@ -195,7 +195,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <script src="obd-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.0.0';
+const PHIEN_BAN = '1.0.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem('mtauto_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -238,7 +238,7 @@ const elmLog = (dir, txt) => { if (!liveOn || dir === '!' ) termAdd(dir === '>' 
 // ---------- kết nối
 if (!navigator.bluetooth) { $('noBle').style.display = 'block'; }
 if (!navigator.serial) $('bSerial').style.display = 'none';
-$('bBle').onclick = () => connect(new OBD.BleTransport());
+$('bBle').onclick = () => connect(new OBD.BleTransport(s => { step(s, 'info'); termAdd('i', s); }));
 $('bSerial').onclick = () => connect(new OBD.SerialTransport(38400));
 $('bSim').onclick = () => connect(new OBD.SimCar());
 $('bDisc').onclick = () => disconnect();
@@ -252,7 +252,7 @@ function setStat() {
 }
 function step(txt, cls) {
   const st = $('steps'); const last = st.lastElementChild;
-  if (last && last.className === 'run') last.className = 'ok';
+  if (cls !== 'info') { const runs = st.querySelectorAll('.run'); runs.forEach(r => r.className = 'ok'); }
   const d = document.createElement('div'); d.className = cls || 'run'; d.textContent = txt; st.appendChild(d);
 }
 async function connect(t) {
@@ -276,8 +276,9 @@ async function connect(t) {
     buildGauges(); setStat();
     toast('Đã kết nối xe');
   } catch (e) {
-    step(e.message || String(e), 'err');
-    termAdd('e', e.message || String(e));
+    const m = OBD.errText(e);
+    step('Lỗi: ' + m, 'err');
+    termAdd('e', m);
     await disconnect(true);
   }
 }

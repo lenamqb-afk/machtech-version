@@ -694,42 +694,85 @@
   }
 
   // ---------------------------------------------------------------- kết nối BLE (Web Bluetooth)
-  const BLE_SERVICES = [
-    0xfff0, 0xffe0, 0x18f0, 0xffb0, 0xae30,
-    'e7810a71-73ae-499d-8c15-faa9aef0c3f2', // Vgate iCar Pro BLE
-    '0000fff0-0000-1000-8000-00805f9b34fb',
-    '00001101-0000-1000-8000-00805f9b34fb',
-    '6e400001-b5a3-f393-e0a9-e50e24dcca9e', // Nordic UART
+  // các cặp kênh đã biết của ELM327 BLE: [service, notify, write]
+  const BLE_KNOWN = [
+    ['e7810a71-73ae-499d-8c15-faa9aef0c3f2', 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f', 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'], // Vgate / IOS-Vlink
+    ['0000fff0-0000-1000-8000-00805f9b34fb', '0000fff1-0000-1000-8000-00805f9b34fb', '0000fff2-0000-1000-8000-00805f9b34fb'],
+    ['0000ffe0-0000-1000-8000-00805f9b34fb', '0000ffe1-0000-1000-8000-00805f9b34fb', '0000ffe1-0000-1000-8000-00805f9b34fb'],
+    ['000018f0-0000-1000-8000-00805f9b34fb', '00002af0-0000-1000-8000-00805f9b34fb', '00002af1-0000-1000-8000-00805f9b34fb'],
+    ['0000ffb0-0000-1000-8000-00805f9b34fb', '0000ffb2-0000-1000-8000-00805f9b34fb', '0000ffb2-0000-1000-8000-00805f9b34fb'],
+    ['0000ae30-0000-1000-8000-00805f9b34fb', '0000ae02-0000-1000-8000-00805f9b34fb', '0000ae01-0000-1000-8000-00805f9b34fb'],
+    ['6e400001-b5a3-f393-e0a9-e50e24dcca9e', '6e400003-b5a3-f393-e0a9-e50e24dcca9e', '6e400002-b5a3-f393-e0a9-e50e24dcca9e'], // Nordic UART
   ];
+  const BLE_SERVICES = BLE_KNOWN.map(k => k[0]);
+  const errText = e => { if (!e) return 'lỗi không rõ'; const n = e.name && e.name !== 'Error' ? e.name + ': ' : ''; return n + (e.message || String(e)) + (e.code !== undefined && !String(e.message).includes(String(e.code)) ? ' (mã ' + e.code + ')' : ''); };
+  const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]);
   class BleTransport {
-    constructor() { this.onData = null; this.dev = null; this.tx = null; this.rx = null; this.label = 'Bluetooth BLE'; }
+    constructor(log) { this.onData = null; this.dev = null; this.tx = null; this.rx = null; this.label = 'Bluetooth BLE'; this.log = log || (() => {}); }
     name() { return this.dev ? (this.dev.name || 'ELM327 BLE') : 'Bluetooth BLE'; }
     async connect(onDisconnect) {
       if (!root.navigator || !navigator.bluetooth) throw new Error('Trình duyệt này không hỗ trợ Bluetooth. Trên iPhone hãy mở bằng app Bluefy; trên Android/máy tính dùng Chrome.');
-      this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+      const L = this.log;
+      try { this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES }); }
+      catch (e) { throw new Error('Chọn thiết bị: ' + errText(e)); }
+      L('Thiết bị: ' + (this.dev.name || '(không tên)') + ' · id ' + (this.dev.id || ''));
       if (onDisconnect) this.dev.addEventListener('gattserverdisconnected', onDisconnect);
-      const server = await this.dev.gatt.connect();
-      let services = [];
-      try { services = await server.getPrimaryServices(); } catch (e) {
-        for (const u of BLE_SERVICES) { try { services.push(await server.getPrimaryService(u)); } catch (e2) {} }
+      let server;
+      try { server = await withTimeout(this.dev.gatt.connect(), 15000, 'kết nối GATT'); }
+      catch (e) { throw new Error('Kết nối GATT: ' + errText(e)); }
+      // gom các cặp (notify, write) ứng viên: kênh đã biết trước, sau đó dò tổng quát
+      const cands = [];
+      const svcs = [];
+      for (const u of BLE_SERVICES) {
+        try { svcs.push(await withTimeout(server.getPrimaryService(u), 5000, 'service ' + u)); L('Có service ' + u.substr(0, 8)); } catch (e) { /* không có */ }
       }
-      for (const svc of services) {
+      if (!svcs.length) {
+        try { (await server.getPrimaryServices()).forEach(s => svcs.push(s)); } catch (e) { L('Không liệt kê được service: ' + errText(e)); }
+      }
+      for (const svc of svcs) {
         let chars = [];
-        try { chars = await svc.getCharacteristics(); } catch (e) { continue; }
-        const rx = chars.find(c => c.properties.notify || c.properties.indicate);
-        const tx = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-        if (rx && tx) { this.rx = rx; this.tx = tx; this.service = svc.uuid; break; }
+        try { chars = await withTimeout(svc.getCharacteristics(), 5000, 'characteristics'); } catch (e) { L('Service ' + svc.uuid.substr(0, 8) + ': ' + errText(e)); continue; }
+        L('Service ' + svc.uuid.substr(0, 8) + ': ' + chars.map(c => c.uuid.substr(0, 8) + '[' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(p => c.properties[p]).map(p => ({ read: 'r', write: 'w', writeWithoutResponse: 'W', notify: 'n', indicate: 'i' })[p]).join('') + ']').join(' '));
+        const known = BLE_KNOWN.find(k => k[0] === svc.uuid);
+        if (known) {
+          const rx = chars.find(c => c.uuid === known[1]), tx = chars.find(c => c.uuid === known[2]);
+          if (rx && tx) cands.push([svc, rx, tx]);
+        }
+        const rxs = chars.filter(c => c.properties.notify || c.properties.indicate);
+        const txs = chars.filter(c => c.properties.write || c.properties.writeWithoutResponse);
+        for (const rx of rxs) for (const tx of txs) if (!cands.some(c => c[1] === rx && c[2] === tx)) cands.push([svc, rx, tx]);
       }
-      if (!this.rx) throw new Error('Không tìm thấy kênh dữ liệu ELM327 trên thiết bị này. Có thể đã chọn nhầm thiết bị.');
-      await this.rx.startNotifications();
+      if (!cands.length) throw new Error('Không tìm thấy kênh dữ liệu ELM327 trên thiết bị "' + (this.dev.name || '') + '". Có thể đã chọn nhầm thiết bị.');
       const dec = new TextDecoder();
-      this.rx.addEventListener('characteristicvaluechanged', ev => { if (this.onData) this.onData(dec.decode(ev.target.value)); });
+      const handler = ev => { const v = ev.target.value; this._emit(); if (this.onData) this.onData(dec.decode(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))); };
+      let lastErr = null;
+      for (const [svc, rx, tx] of cands) {
+        try {
+          await withTimeout(rx.startNotifications(), 6000, 'bật nhận dữ liệu');
+          rx.addEventListener('characteristicvaluechanged', handler);
+          this.rx = rx; this.tx = tx; this.service = svc.uuid;
+          L('Dùng kênh ' + svc.uuid.substr(0, 8) + ' nhận ' + rx.uuid.substr(0, 8) + ' gửi ' + tx.uuid.substr(0, 8));
+          // thử gửi để chắc kênh đúng
+          this.buf = ''; const got = new Promise(r => { this._probe = r; });
+          await this.write('ATI\r');
+          const ok = await Promise.race([got.then(() => true), new Promise(r => setTimeout(() => r(false), 2500))]);
+          this._probe = null;
+          if (ok) { L('ELM327 trả lời trên kênh này'); return; }
+          L('Kênh này không trả lời, thử kênh khác');
+          rx.removeEventListener('characteristicvaluechanged', handler);
+          try { await rx.stopNotifications(); } catch (e) {}
+        } catch (e) { lastErr = e; L('Kênh ' + rx.uuid.substr(0, 8) + '/' + tx.uuid.substr(0, 8) + ' lỗi: ' + errText(e)); }
+      }
+      if (this.rx && !lastErr) { L('Không kênh nào trả lời ATI, vẫn dùng kênh đầu'); const [svc, rx, tx] = cands[0]; this.rx = rx; this.tx = tx; try { await rx.startNotifications(); rx.addEventListener('characteristicvaluechanged', handler); } catch (e) {} return; }
+      throw new Error('Không mở được kênh dữ liệu: ' + errText(lastErr));
     }
+    _emit(s) { if (this._probe) { const p = this._probe; this._probe = null; p(); } }
     async write(str) {
       const enc = new TextEncoder().encode(str);
       for (let i = 0; i < enc.length; i += 20) {
         const chunk = enc.slice(i, i + 20);
-        if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(chunk);
+        if (this.tx.properties.write && this.tx.writeValueWithResponse) await this.tx.writeValueWithResponse(chunk);
+        else if (this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(chunk);
         else await this.tx.writeValue(chunk);
       }
     }
@@ -755,6 +798,6 @@
 
   const api = { PIDS, PROTOCOLS, OBD_STD, FUEL, DTC_VI, hex2, hexToBytes, parseResponse, ecuName, dtcFromBytes, dtcToBytes, decodeDtcs,
     dtcDescribe, decodeVinPayloads, decodeAsciiPayloads, vinCheckDigit, vinInfo, decodeMonitorStatus, decodeSupported, splitMulti, decodePid,
-    Elm327, SimCar, BleTransport, SerialTransport, isCan };
+    errText, Elm327, SimCar, BleTransport, SerialTransport, isCan };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBD = api;
 })(typeof window !== 'undefined' ? window : globalThis);
