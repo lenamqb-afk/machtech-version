@@ -451,7 +451,8 @@
       }
       if (!raw) throw new Error('Xe không trả lời ở giao thức nào. Kiểm tra: chìa khóa đã bật ON (đèn táp-lô sáng), ELM327 cắm chặt, xe có cổng OBD-II (xe xăng từ khoảng 2001, dầu từ 2004).');
       const dpn = (await this.send('ATDPN', 3000).catch(() => '')).trim().toUpperCase();
-      this.proto = dpn.replace(/^A/, '').substr(0, 1) || '6';
+      const pm = dpn.match(/A?([0-9A-C])\s*$/);
+      this.proto = pm ? pm[1] : (raw.match(/^\s*(7E[89A-F]|18DA)/m) ? (/18DA/.test(raw) ? '7' : '6') : '6');
       note('Giao thức: ' + this.proto + ' ' + (PROTOCOLS[this.proto] || ''));
       const res = parseResponse(raw, this.proto);
       this.ecus = Object.keys(res.ecus);
@@ -492,6 +493,7 @@
           this.lastError = e.message; continue;
         }
         if (res.error) this.lastError = res.error;
+        else if (!Object.keys(res.ecus).length) this.lastError = 'không hiểu câu trả lời: ' + res.lines.join(' | ').slice(0, 60);
         let got = false;
         const hdrs = Object.keys(res.ecus).sort();
         for (const h of hdrs) for (const p of res.ecus[h]) {
