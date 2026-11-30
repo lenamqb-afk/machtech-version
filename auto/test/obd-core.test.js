@@ -176,3 +176,31 @@ test('ELM treo khi đọc gộp thì chuyển sang đọc từng PID', async () 
   assert.strictEqual(elm.multiOk, false);
   assert.ok(v[0x0C] > 0 && v[0x05] !== undefined);
 });
+
+test('BUS INIT: ERROR là lỗi, không coi là kết nối được', () => {
+  const r = O.parseResponse('BUS INIT: ...ERROR', '5');
+  assert.ok(r.error);
+  assert.strictEqual(Object.keys(r.ecus).length, 0);
+});
+
+test('dò lần lượt tới ISO 9141 khi CAN lỗi và KWP lỗi', async () => {
+  const sim = new O.SimCar();
+  const orig = sim.respond.bind(sim);
+  let p = '0';
+  sim.respond = cmd => {
+    const c = cmd.trim().toUpperCase();
+    if (/^ATSP/.test(c)) { p = c[4]; return 'OK'; }
+    if (c === 'ATDPN') return p;
+    if (c === '0100') {
+      if (p === '0') return 'SEARCHING...\rUNABLE TO CONNECT';
+      if (/[6-9]/.test(p)) return 'CAN ERROR';
+      if (p === '5' || p === '4') return 'BUS INIT: ...ERROR';
+      if (p === '3') return 'BUS INIT: ...OK\r48 6B 10 41 00 BE 3E B8 11 C9';
+    }
+    return orig(cmd);
+  };
+  const elm = new O.Elm327(sim);
+  const info = await elm.init();
+  assert.strictEqual(info.proto, '3');
+  assert.ok(elm.supported.has(0x0C));
+});

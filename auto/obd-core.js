@@ -119,6 +119,7 @@
   function parseResponse(raw, proto) {
     proto = (proto || '6').toUpperCase().replace(/^A(?=.)/, '');
     const res = { ecus: {}, error: null, lines: [] };
+    if (/BUS INIT[^\r\n]*ERROR/i.test(raw)) res.error = 'Khởi tạo đường K (KWP/ISO 9141) thất bại';
     const lines = String(raw).split(/[\r\n]+/).map(s => s.trim()).filter(Boolean)
       .filter(s => !/^SEARCHING/.test(s) && !/^BUS INIT/.test(s) && s !== '>');
     res.lines = lines;
@@ -164,7 +165,7 @@
     for (const hdr in pending) { // khung thiếu: vẫn trả phần đã nhận
       (res.ecus[hdr] = res.ecus[hdr] || []).push(pending[hdr].data);
     }
-    if (Object.keys(res.ecus).length) res.error = null;
+    if (Object.keys(res.ecus).length && !/BUS INIT[^\r\n]*ERROR/i.test(raw)) res.error = null;
     return res;
   }
 
@@ -440,14 +441,14 @@
         try { raw = await this.send('0100', timeout); } catch (e) { note('ATSP' + sp + ' 0100 → không trả lời sau ' + Math.round((Date.now() - t0) / 1000) + ' giây'); return null; }
         const res = parseResponse(raw, sp === '0' ? '6' : sp);
         note((sp === '0' ? 'Tự dò' : PROTOCOLS[sp]) + ' → ' + short(raw));
-        if (res.error) return null;
+        if (res.error || !Object.keys(res.ecus).length) return null;
         return raw;
       };
       step('Dò giao thức với xe (có thể mất 15 giây)');
       let raw = await tryProto('0', 15000);
       if (!raw) {
         step('Thử từng giao thức');
-        for (const p of ['6', '8', '7', '9', '5', '4', '3', '1', '2']) { raw = await tryProto(p, p === '4' || p === '3' ? 9000 : 5000); if (raw) break; }
+        for (const p of ['6', '8', '7', '9', '5', '4', '3', '1', '2']) { raw = await tryProto(p, p === '4' || p === '3' ? 12000 : 6000); if (raw) break; }
       }
       if (!raw) throw new Error('Xe không trả lời ở giao thức nào. Kiểm tra: chìa khóa đã bật ON (đèn táp-lô sáng), ELM327 cắm chặt, xe có cổng OBD-II (xe xăng từ khoảng 2001, dầu từ 2004).');
       const dpn = (await this.send('ATDPN', 3000).catch(() => '')).trim().toUpperCase();
