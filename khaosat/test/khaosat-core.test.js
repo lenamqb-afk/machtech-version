@@ -127,4 +127,41 @@ t('mặt bằng xuất DXF có tường, cửa (ARC), tên phòng', () => {
   require('fs').writeFileSync(require('path').join(__dirname, 'mat-bang.dxf'), dxf);
 });
 
+t('mô hình 3D: tường có lỗ cửa, kính, sàn', () => {
+  const room = { id: 'p1', ten: 'Khách', x: 0, y: 0, cao: 3000, walls: KS.roomRect(4000, 3000), mo: [{ wall: 0, loai: 'cua', cach: 500, rong: 900, cao: 2100 }, { wall: 2, loai: 'cuaso', cach: 1000, rong: 1200, cao: 1400, ngach: 900 }] };
+  const M = KS.plan3D([room], { day: 100 });
+  assert.ok(M.faces.length > 30);
+  const zs = M.faces.flatMap(f => f.p.map(q => q[2]));
+  near(Math.max(...zs), 3000, 1e-6); near(Math.min(...zs), 0, 1e-6);
+  assert.strictEqual(M.faces.filter(f => f.k === 'kinh').length, 1);
+  const san = M.faces.filter(f => f.k === 'san'); near(san.reduce((t, f) => t + Math.abs(KS.polyArea(f.p.map(q => ({ x: q[0], y: q[1] })))), 0) / 1e6, 12, 1e-6);
+  // lỗ cửa đi: không có mặt tường nào chạm vùng x 600..1300 ở z < 2100 trên tường đáy
+  const chan = M.faces.filter(f => f.k !== 'san' && f.p.every(q => q[1] <= 0 && q[2] < 2099 && q[0] > 510 && q[0] < 1390));
+  assert.strictEqual(chan.length, 0);
+  const cat = KS.plan3D([room], { day: 100, catCao: 1200 });
+  near(Math.max(...cat.faces.flatMap(f => f.p.map(q => q[2]))), 1200, 1e-6);
+  const L = KS.triangulate(KS.roomWorld({ walls: KS.roomL(5000, 4000, 2000, 1500) }).pts);
+  near(L.reduce((t, tr) => t + Math.abs(KS.polyArea(tr)), 0) / 1e6, 17, 1e-6);
+  const dxf = KS.plan3DDxf([room]);
+  assert.ok(dxf.includes('3DFACE') && dxf.includes('TUONG_3D'));
+  require('fs').writeFileSync(require('path').join(__dirname, 'mat-bang-3d.dxf'), dxf);
+});
+
+t('đọc số kiểu bàn phím (Reekon…)', () => {
+  near(KS.parseKeyed('1234'), 1234); near(KS.parseKeyed('1234 mm'), 1234); near(KS.parseKeyed('123,4cm'), 1234);
+  near(KS.parseKeyed('1.234 m'), 1234); near(KS.parseKeyed('1.234', 'm'), 1234);
+  near(KS.parseKeyed('51 1/2"'), 51.5 * 25.4, 0.01); near(KS.parseKeyed("4' 3 1/2\""), 51.5 * 25.4, 0.01);
+  near(KS.parseKeyed("4'-3 1/2\""), 51.5 * 25.4, 0.01); near(KS.parseKeyed('5 3/8'), 5.375 * 25.4, 0.01);
+  near(KS.parseKeyed('4.25 ft'), 4.25 * 304.8, 0.01); near(KS.parseKeyed('51.5 in'), 51.5 * 25.4, 0.01);
+  assert.strictEqual(KS.parseKeyed('abc'), null); assert.strictEqual(KS.parseKeyed(''), null);
+});
+
+t('lệch thiết kế quá dung sai → lớp LECH', () => {
+  const pg = { cad: { k: 1, x0: 0, y1: 0 }, pts: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 6000, y: 0 }, { id: 'c', x: 6000, y: -4000 }], segs: [{ id: 's1', a: 'a', b: 'b', type: 'dim', val: 6020 }, { id: 's2', a: 'b', b: 'c', type: 'dim', val: 4005 }] };
+  const D = KS.drawingFromPages([pg], { dungSai: 10 });
+  const red = D.texts.filter(x => x.layer === 'LECH').map(x => x.s);
+  assert.ok(red.some(x => x.startsWith('6020')), JSON.stringify(D.texts.map(x => [x.layer, x.s])));
+  assert.ok(!red.some(x => x.startsWith('4005')));
+});
+
 console.log(n + ' bài kiểm tra đạt');

@@ -84,6 +84,15 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 .brands{font-size:13px;color:var(--muted);margin:6px 0 0 18px;padding:0}
 .reading{font-size:28px;font-weight:800;color:var(--ok)}
+#v3d{position:fixed;inset:0;z-index:20;background:#1a222c;display:none}
+#v3d.on{display:block}
+#c3{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#v3d .bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:linear-gradient(#000a,#0000)}
+#v3d .bar .btn{padding:7px 10px;font-size:13px}
+#v3d .bar .btn.act{background:var(--acc);color:#111}
+#v3d .goiY{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;color:#9fb0c2;font-size:12px;pointer-events:none}
+#kbDot{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:30;background:#0b3d24;color:#7ff0b0;border:1px solid #2fc477;border-radius:14px;padding:4px 10px;font-size:12px;display:none}
+.lech{color:#ff6b5b;font-weight:700}
 </style>
 </head>
 <body>
@@ -116,6 +125,14 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
   <div class="tools" id="tools"></div>
 </div>
 
+<div id="v3d"><canvas id="c3"></canvas>
+  <div class="bar"><button class="btn" onclick="dong3D()">✕ Đóng</button><span style="flex:1"></span>
+    <button class="btn" id="v3Cat" onclick="V3.cat=!V3.cat;dung3D();ve3D()">✂ Cắt ngang</button>
+    <button class="btn" onclick="V3.yaw=-0.75;V3.pitch=0.75;dung3D(true);ve3D()">⤢</button>
+    <button class="btn" onclick="xuat3D()">📐 DXF 3D</button>
+    <button class="btn" onclick="anh3D()">🖼</button></div>
+  <div class="goiY">1 ngón: xoay · 2 ngón: phóng to / kéo</div></div>
+<div id="kbDot">⌨ Thước bàn phím</div>
 <div class="modal" id="mdl" onclick="if(event.target===this)dongModal()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
@@ -125,7 +142,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.2.0';
+const PHIEN_BAN = '1.3.0';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -135,7 +152,7 @@ const info = t => '<i class="info" title="' + esc(t) + '" onclick="event.stopPro
 
 // ------------------------------------------------------------ lưu trữ
 const KEY = 'ks_v1';
-let DB = { cts: [], cfg: { hoiNet: true, tuXacNhan: true, donVi: 'mm', bat45: false } };
+let DB = { cts: [], cfg: { hoiNet: true, tuXacNhan: true, donVi: 'mm', bat45: false, dungSai: 10, kbDv: 'mm' } };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.cts) DB = Object.assign(DB, s, { cfg: Object.assign(DB.cfg, s.cfg || {}) }); } catch (e) { }
 function luu() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('Không lưu được: bộ nhớ đầy?'); } }
 
@@ -299,7 +316,7 @@ const toImg = (x, y) => ({ x: (x - V.tx) / V.s, y: (y - V.ty) / V.s });
 const P = id => PG.pts.find(p => p.id === id);
 
 const TOOLS_ANH = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn</span></button><button data-t="dim" onclick="chonCong(\'dim\')">📏<span>Kích thước</span></button><button data-t="net" onclick="chonCong(\'net\')">✏️<span>Nét</span></button><button data-t="chu" onclick="chonCong(\'chu\')">🔤<span>Chữ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button data-t="cad" onclick="batCad()">📐<span>Bản vẽ</span></button>';
-const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button>';
+const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button><button onclick="mo3D()">🧊<span>3D</span></button>';
 function chonCong(t) {
   if (t !== 'net') ketThucChuoi(true);
   if (CAD) { CAD = false; if (VS) V = VS; }
@@ -417,7 +434,7 @@ function nhan(g, a, b, s, px, sel, isDim, C) {
   g.save(); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2); g.rotate(ang);
   g.font = '700 ' + (C.chu * px) + 'px -apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = g.measureText(t).width + 8 * px, h = (C.chu + 5) * px, oy = isDim ? -(C.chu * 0.5 + 5) * px : 0;
-  g.fillStyle = sel ? '#fff' : s.val ? (PG.cad && Math.abs(s.val - daiTK(s)) >= 1 ? 'rgba(170,40,30,.95)' : isDim ? 'rgba(6,40,52,.88)' : 'rgba(60,32,6,.88)') : PG.cad ? 'rgba(70,80,92,.9)' : 'rgba(192,57,43,.95)';
+  g.fillStyle = sel ? '#fff' : s.val ? (PG.cad && Math.abs(s.val - daiTK(s)) > dungSai() ? 'rgba(170,40,30,.95)' : PG.cad ? 'rgba(20,100,55,.92)' : isDim ? 'rgba(6,40,52,.88)' : 'rgba(60,32,6,.88)') : PG.cad ? 'rgba(70,80,92,.9)' : 'rgba(192,57,43,.95)';
   rr(g, -w / 2, oy - h / 2, w, h, 3.5 * px); g.fill();
   g.fillStyle = sel ? '#111' : '#fff'; g.fillText(t, 0, oy + 0.5 * px);
   g.restore();
@@ -691,7 +708,7 @@ function veCad(fit) {
   const d = window.devicePixelRatio || 1;
   if (!cadCache) {
     const bg = {}; if (CADBG) bg[PG.id] = CADBG.D;
-    const D = KS.drawingFromPages([Object.assign({}, PG, { name: PG.ten })], { step45: DB.cfg.bat45, bg });
+    const D = KS.drawingFromPages([Object.assign({}, PG, { name: PG.ten })], { step45: DB.cfg.bat45, bg, dungSai: dungSai() });
     const sol = PG.cad ? KS.cadSolve(PG) : KS.solvePage(PG, { step45: DB.cfg.bat45 });
     const bx = KS.boxOf(D);
     cadCache = { D, sol, box: [bx.x0, bx.y0, bx.x1, bx.y1] }; fit = true;
@@ -716,9 +733,11 @@ function veCad(fit) {
 function moMenuTrang() {
   if (PG.kind === 'mb') {
     moModal('<h2>' + esc(PG.ten) + '<button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
+      '<button onclick="dongModal();mo3D()">🧊 Xem 3D</button>' +
       '<button onclick="moBangPhong()">📋 Bảng diện tích</button>' +
       '<button onclick="dongModal();xuatDxf([PG])">📐 Xuất AutoCAD mặt bằng (.dxf)</button>' +
       '<button onclick="dongModal();xuatAnh()">🖼 Lưu ảnh mặt bằng (.png)</button>' +
+      '<button onclick="dongModal();xuat3D()">🧊 Xuất AutoCAD 3D (.dxf)</button>' +
       '<button onclick="doiDayTuong()">🧱 Độ dày tường: ' + (PG.day || 100) + ' mm</button>' +
       '<button onclick="doiTenTrang()">✏️ Đổi tên trang</button>' +
       '<button onclick="xoaTrang()" style="color:#ff8d8d">🗑 Xóa trang</button></div>');
@@ -739,6 +758,13 @@ function moBangSo() {
   const sol = PG.cad ? KS.cadSolve(PG) : KS.solvePage(PG, { step45: DB.cfg.bat45 });
   let h = '<h2>📋 Bảng số đo <button class="ib x" onclick="dongModal()">✕</button></h2>';
   if (!ds.length) h += '<div class="empty">Chưa có nét nào.</div>';
+  if (PG.cad) {
+    const ds2 = ds.filter(x => x.val), lech = ds2.filter(x => Math.abs(x.val - daiTK(x)) > dungSai()).length;
+    h += '<div class="muted" style="margin-bottom:6px">Dung sai ±' + dungSai() + ' mm · ' + ds2.length + ' nét đã đo · <span class="' + (lech ? 'lech' : '') + '">' + lech + ' nét lệch quá dung sai</span></div>';
+    h += '<table class="bd"><tr><td class="muted">Tên</td><td class="muted">Thiết kế</td><td class="muted">Thực tế</td><td class="muted">Lệch</td></tr>' + ds.map(s => { const tk = daiTK(s), d = s.val ? s.val - tk : null; return '<tr onclick="SEL={k:\'seg\',id:\'' + s.id + '\'};moSoDo(PG.segs.find(x=>x.id===\'' + s.id + '\'),false);ve()"><td>' + esc(s.name || '') + (s.src === 'laser' ? ' 📡' : '') + '</td><td class="v">' + soHien(tk) + '</td><td class="v ' + (s.val ? '' : 'q') + '">' + (s.val ? soHien(s.val) : 'chưa đo') + '</td><td class="v ' + (d != null && Math.abs(d) > dungSai() ? 'lech' : '') + '">' + (d == null ? '' : (d > 0 ? '+' : '') + Math.round(d)) + '</td></tr>'; }).join('') + '</table>';
+    h += '<div class="row" style="margin-top:10px"><button class="btn" onclick="xuatCsvSoSanh()">📊 Xuất bảng so sánh (Excel)</button><button class="btn" onclick="doiDungSai()">± Dung sai</button></div>';
+    moModal(h); return;
+  }
   h += '<table class="bd">' + ds.map(s => '<tr onclick="SEL={k:\'seg\',id:\'' + s.id + '\'};moSoDo(PG.segs.find(x=>x.id===\'' + s.id + '\'),false);ve()"><td>' + (s.type === 'dim' ? '📏 ' : '✏️ ') + esc(s.name || '') + (s.src === 'laser' ? ' <span class="muted">📡</span>' : '') + '</td><td class="v ' + (s.val ? '' : 'q') + '">' + (s.val || PG.cad ? nhanSo(s) : 'chưa đo') + '</td></tr>').join('') + '</table>';
   sol.areas.forEach((ar, i) => { h += '<div class="lz on" style="margin-top:10px"><span class="dot"></span>Diện tích vùng ' + (i + 1) + ': <b>' + (ar.area / 1e6).toFixed(2) + ' m²</b></div>'; });
   if (sol.warn.length) h += '<div class="lz" style="color:#ffd77a">' + sol.warn.map(esc).join('<br>') + '</div>';
@@ -756,12 +782,13 @@ function moCaiDat() {
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.tuXacNhan ? 'checked' : '') + ' onchange="DB.cfg.tuXacNhan=this.checked;luu()"> Tự lưu khi thước gửi số ' + info('Số từ thước laser được điền và lưu ngay, không cần bấm Lưu.') + '</label>' +
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.bat45 ? 'checked' : '') + ' onchange="DB.cfg.bat45=this.checked;cadCache=null;luu()"> Bắt cả góc 45° ' + info('Nét gần 45° được dựng đúng 45°. Mặc định chỉ bắt ngang/dọc.') + '</label>' +
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.dienTich !== false ? 'checked' : '') + ' onchange="DB.cfg.dienTich=this.checked;luu();ve()"> Tô màu vùng khép kín ' + info('Nét khép kín thành vòng sẽ được tô nhạt; bản vẽ CAD ghi diện tích S = … m2.') + '</label>' +
+    '<label class="f">Dung sai so với bản vẽ CAD (mm) ' + info('Trang có nền file CAD: số đo lệch thiết kế quá số này được tô đỏ, và nằm ở lớp LECH (màu đỏ) trong file AutoCAD.') + '</label><input type="number" inputmode="decimal" value="' + dungSai() + '" onchange="DB.cfg.dungSai=+this.value||0;luu();cadCache=null;ve()">' +
     '<label class="f">Cỡ chữ số đo</label><div class="seg">' + [['nho', 'Nhỏ'], ['vua', 'Vừa'], ['lon', 'Lớn']].map(([k, t]) => '<button class="' + ((DB.cfg.coChu || 'vua') === k ? 'act' : '') + '" onclick="DB.cfg.coChu=\'' + k + '\';luu();moCaiDat();ve()">' + t + '</button>').join('') + '</div>' +
     '<label class="f">Đơn vị nhập</label><div class="seg"><button class="' + (DB.cfg.donVi === 'mm' ? 'act' : '') + '" onclick="DB.cfg.donVi=\'mm\';luu();moCaiDat();ve()">mm</button><button class="' + (DB.cfg.donVi === 'm' ? 'act' : '') + '" onclick="DB.cfg.donVi=\'m\';luu();moCaiDat();ve()">m</button></div>');
 }
 
 // ============================================================ vẽ bản vẽ vector (dùng chung: xem CAD, mặt bằng, nền AutoCAD)
-const MAU_LOP = { NET: '#ffffff', KICH_THUOC: '#3ddc84', GHI_CHU: '#ffe27a', TIEU_DE: '#6fd3ff', DIEN_TICH: '#ff7ad9', TUONG: '#ffffff', CUA: '#ff8a7a', PHONG: '#ffe27a' };
+const MAU_LOP = { NET: '#ffffff', KICH_THUOC: '#3ddc84', GHI_CHU: '#ffe27a', TIEU_DE: '#6fd3ff', DIEN_TICH: '#ff7ad9', TUONG: '#ffffff', CUA: '#ff8a7a', PHONG: '#ffe27a', LECH: '#ff5b4b' };
 // vẽ D (toạ độ mm, y lên) lên g với khung nhìn v: màn = (X*s+tx, ty-Y*s)
 function veD(g, D, v, mau, lw) {
   const X = x => x * v.s + v.tx, Y = y => v.ty - y * v.s;
@@ -832,6 +859,7 @@ function veNenCad(g, v) {
   }
 }
 // chiều dài thiết kế (mm) của một nét trên nền CAD
+function dungSai() { return DB.cfg.dungSai == null ? 10 : +DB.cfg.dungSai; }
 function daiTK(s) { const a = P(s.a), b = P(s.b); return a && b && PG.cad ? Math.hypot(b.x - a.x, b.y - a.y) / PG.cad.k : 0; }
 
 // ============================================================ MẶT BẰNG (kiểu MagicPlan): vẽ từng phòng bằng số đo tường
@@ -940,7 +968,7 @@ const chupMB = () => { undo.push(JSON.stringify({ rooms: PG.rooms })); if (undo.
 // ---- nhập số (ô đang chọn nhận số từ thước laser, rồi nhảy sang ô kế)
 let O_LZ = null; // ô input đang nhận số laser
 function oSo(id, nhan, giaTri, ghiChu) {
-  return '<label class="f">' + nhan + (ghiChu ? ' ' + info(ghiChu) : '') + '</label><input type="text" class="oLz" inputmode="decimal" id="' + id + '" value="' + (giaTri != null && giaTri !== '' ? soHien(giaTri) : '') + '" onfocus="O_LZ=this" placeholder="' + (DB.cfg.donVi === 'm' ? 'm' : 'mm') + '">';
+  return '<label class="f">' + nhan + (ghiChu ? ' ' + info(ghiChu) : '') + '</label><input type="text" class="oLz" inputmode="decimal" id="' + id + '" value="' + (giaTri != null && giaTri !== '' ? soHien(giaTri) : '') + '" onfocus="O_LZ=this;if(LZ.kb)this.select()" placeholder="' + (DB.cfg.donVi === 'm' ? 'm' : 'mm') + '">';
 }
 function laySo(id) { const el = $(id); if (!el) return null; const v = docSo(el.value); return Number.isNaN(v) ? null : v; }
 function lzVaoO(mm) { // trả về true nếu đã điền vào ô
@@ -1098,6 +1126,13 @@ function moBangPhong() {
     '<div style="height:10px"></div><button class="btn full" onclick="xuatCsvPhong()">⬇ Xuất Excel (.csv)</button>';
   moModal(h);
 }
+function doiDungSai() { const v = prompt('Dung sai cho phép (mm). Lệch quá số này sẽ tô đỏ.', dungSai()); if (v != null && +v >= 0) { DB.cfg.dungSai = +v; luu(); cadCache = null; ve(); moBangSo(); } }
+function xuatCsvSoSanh() {
+  const rows = [['Tên', 'Thiết kế (mm)', 'Thực tế (mm)', 'Lệch (mm)', 'Đạt (±' + dungSai() + ')', 'Nguồn']];
+  PG.segs.forEach(s => { const tk = Math.round(daiTK(s)), d = s.val ? Math.round(s.val - tk) : ''; rows.push([s.name || '', tk, s.val || '', d, s.val ? (Math.abs(d) <= dungSai() ? 'Đạt' : 'LỆCH') : '', s.src === 'laser' ? 'thước' : s.val ? 'nhập tay' : '']); });
+  const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  guiFile(new Blob([csv], { type: 'text/csv' }), tenFile(CT.ten + '-' + PG.ten) + '-so-sanh.csv');
+}
 function xuatCsvPhong() {
   const rows = [['Phòng', 'Diện tích sàn (m2)', 'Chu vi (m)', 'Cao trần (mm)', 'Diện tích tường trừ cửa (m2)', 'Thể tích (m3)', 'Số cửa đi', 'Số cửa sổ']];
   PG.rooms.forEach(r => { const s = KS.roomStats(r); rows.push([r.ten, s.dienTich.toFixed(2), s.chuVi.toFixed(2), r.cao || '', s.tuong.toFixed(2), s.theTich.toFixed(2), (r.mo || []).filter(m => m.loai === 'cua').length, (r.mo || []).filter(m => m.loai === 'cuaso').length]); });
@@ -1118,7 +1153,7 @@ async function xuatDxf(pages) {
   if (!pages.some(p => p.segs.length || (p.rooms || []).length || p.kind === 'cad')) { toast('Chưa có nét nào để xuất'); return; }
   const bg = {};
   for (const p of pages) if (p.kind === 'cad') { try { bg[p.id] = (CADBG && PG === p) ? CADBG.D : await napNenCad(p); } catch (e) { } }
-  const dxf = KS.pagesToDxf(pages.map(p => Object.assign({}, p, { name: p.ten })), { step45: DB.cfg.bat45, bg });
+  const dxf = KS.pagesToDxf(pages.map(p => Object.assign({}, p, { name: p.ten })), { step45: DB.cfg.bat45, bg, dungSai: dungSai() });
   guiFile(new Blob([dxf], { type: 'application/dxf' }), tenFile(CT.ten + (pages.length === 1 ? '-' + pages[0].ten : '')) + '.dxf');
 }
 function xuatAnh() {
@@ -1152,6 +1187,115 @@ $('fBk').onchange = async e => {
   } catch (err) { toast('Lỗi: ' + err.message); }
 };
 
+
+// ============================================================ XEM 3D MẶT BẰNG
+const V3 = { yaw: -0.75, pitch: 0.75, dist: 10000, t: [0, 0, 0], cat: false, M: null, F: null, ptr: new Map() };
+const MAU3 = { tuong: [236, 231, 222], cat: [70, 74, 80], san: [201, 170, 128], kinh: [120, 190, 255] };
+function mo3D() {
+  if (!PG || PG.kind !== 'mb' || !PG.rooms.length) { toast('Chưa có phòng nào để xem 3D'); return; }
+  $('v3d').classList.add('on'); $('toast').style.display = 'none'; dung3D(true); ve3D();
+}
+function dong3D() { $('v3d').classList.remove('on'); }
+function dung3D(khung) {
+  V3.M = KS.plan3D(PG.rooms, { day: PG.day || 100, catCao: V3.cat ? 1200 : 0 });
+  $('v3Cat').classList.toggle('act', V3.cat);
+  // chia mặt dài thành đoạn ngắn để vẽ chồng đúng thứ tự
+  const F = [];
+  for (const f of V3.M.faces) {
+    const p = f.p;
+    if (p.length === 4) {
+      const L = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), n = Math.min(12, Math.ceil(L / 700));
+      if (n > 1) {
+        const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+        for (let i = 0; i < n; i++) F.push({ k: f.k, p: [lerp(p[0], p[1], i / n), lerp(p[0], p[1], (i + 1) / n), lerp(p[3], p[2], (i + 1) / n), lerp(p[3], p[2], i / n)], e: [1, i === n - 1, 1, i === 0] });
+        continue;
+      }
+    }
+    F.push({ k: f.k, p, e: p.map(() => 1) });
+  }
+  F.forEach(f => { // pháp tuyến cho đổ bóng
+    const [a, b, c] = f.p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+    f.sh = 0.62 + 0.38 * Math.abs((n[0] * 0.35 + n[1] * 0.55 + n[2] * 0.76) / l);
+  });
+  V3.F = F;
+  if (khung) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = 0;
+    V3.M.faces.forEach(f => f.p.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); z1 = Math.max(z1, q[2]); }));
+    V3.t = [(x0 + x1) / 2, (y0 + y1) / 2, z1 * 0.2]; V3.dist = Math.max(x1 - x0, y1 - y0, 3000) * 1.7;
+  }
+}
+function cam3D(W, H) {
+  const cp = Math.cos(V3.pitch), e = [V3.t[0] + V3.dist * cp * Math.cos(V3.yaw), V3.t[1] + V3.dist * cp * Math.sin(V3.yaw), V3.t[2] + V3.dist * Math.sin(V3.pitch)];
+  const f = [V3.t[0] - e[0], V3.t[1] - e[1], V3.t[2] - e[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl);
+  let r = [f[1], -f[0], 0]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const foc = Math.min(W, H) * 1.1;
+  return { e, f, r, u, foc, W, H, P: q => { const d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 50) return null; return [W / 2 + (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z * foc, H / 2 - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z * foc, z]; } };
+}
+function ve3D(cv, nen, sc) {
+  cv = cv || $('c3');
+  const dpr = cv === $('c3') ? (window.devicePixelRatio || 1) : sc, R = cv === $('c3') ? cv.getBoundingClientRect() : { width: cv.width / sc, height: cv.height / sc };
+  if (cv === $('c3')) { cv.width = R.width * dpr; cv.height = R.height * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = R.width, H = R.height, C = cam3D(W, H);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, nen || '#2a3543'); bg.addColorStop(1, nen || '#141a21'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const ds = [];
+  for (const f of V3.F) { const q = f.p.map(C.P); if (q.some(x => !x)) continue; ds.push({ f, q, z: q.reduce((t, x) => t + x[2], 0) / q.length }); }
+  const san = ds.filter(d => d.f.k === 'san'), khac = ds.filter(d => d.f.k !== 'san').sort((a, b) => b.z - a.z);
+  g.lineJoin = 'round';
+  for (const d of san.concat(khac)) {
+    const c = MAU3[d.f.k], k = d.f.sh;
+    g.beginPath(); d.q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+    g.fillStyle = d.f.k === 'kinh' ? 'rgba(120,190,255,.38)' : 'rgb(' + c.map(v => Math.round(v * k)).join(',') + ')';
+    g.fill();
+    if (d.f.k === 'san' || d.f.k === 'kinh') continue;
+    g.strokeStyle = g.fillStyle; g.lineWidth = 0.8; g.stroke(); // che đường nối giữa các mảnh
+    g.strokeStyle = 'rgba(45,45,45,.75)'; g.lineWidth = 1; g.beginPath();
+    d.q.forEach((p, i) => { if (!d.f.e[i]) return; const q = d.q[(i + 1) % d.q.length]; g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); });
+    g.stroke();
+  }
+  g.font = '600 13px -apple-system,sans-serif'; g.textAlign = 'center';
+  for (const l of V3.M.labels) {
+    const p = C.P([l.x, l.y, l.z]); if (!p) continue;
+    const w = g.measureText(l.s).width + 12;
+    g.fillStyle = 'rgba(20,26,33,.78)'; g.fillRect(p[0] - w / 2, p[1] - 11, w, 20);
+    g.fillStyle = '#ffe27a'; g.fillText(l.s, p[0], p[1] + 4);
+  }
+}
+(function () {
+  const c = $('c3');
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); V3.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  c.addEventListener('pointermove', e => {
+    const o = V3.ptr.get(e.pointerId); if (!o) return;
+    const pts = [...V3.ptr.values()];
+    if (V3.ptr.size === 1) {
+      V3.yaw -= (e.clientX - o.x) * 0.008; V3.pitch = Math.max(0.06, Math.min(1.53, V3.pitch + (e.clientY - o.y) * 0.008));
+    } else if (V3.ptr.size === 2) {
+      const other = pts.find(p => p !== o), d0 = Math.hypot(o.x - other.x, o.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+      if (d0 > 10 && d1 > 10) V3.dist = Math.max(800, Math.min(2e5, V3.dist * d0 / d1));
+      const R = c.getBoundingClientRect(), C = cam3D(R.width, R.height), k = V3.dist / C.foc / 2, dx = (e.clientX - o.x) * k, dy = (e.clientY - o.y) * k;
+      for (let i = 0; i < 3; i++) V3.t[i] += -C.r[i] * dx + C.u[i] * dy;
+    }
+    o.x = e.clientX; o.y = e.clientY; ve3D();
+  });
+  const het = e => V3.ptr.delete(e.pointerId);
+  c.addEventListener('pointerup', het); c.addEventListener('pointercancel', het);
+  c.addEventListener('wheel', e => { e.preventDefault(); V3.dist = Math.max(800, Math.min(2e5, V3.dist * Math.exp(e.deltaY * 0.0015))); ve3D(); }, { passive: false });
+  window.addEventListener('resize', () => { if ($('v3d').classList.contains('on')) ve3D(); });
+})();
+function xuat3D() {
+  if (!PG || PG.kind !== 'mb' || !PG.rooms.length) { toast('Chưa có phòng nào'); return; }
+  const dxf = KS.plan3DDxf(PG.rooms, { day: PG.day || 100 });
+  guiFile(new Blob([dxf], { type: 'application/dxf' }), tenFile(CT.ten + '-' + PG.ten) + '-3D.dxf');
+}
+function anh3D() {
+  const R = $('c3').getBoundingClientRect(), k = 2400 / R.width, c = document.createElement('canvas');
+  c.width = 2400; c.height = Math.round(R.height * k);
+  ve3D(c, '#f4f6f8', k);
+  c.toBlob(b => guiFile(b, tenFile(CT.ten + '-' + PG.ten) + '-3D.png'), 'image/png');
+}
+
 // ------------------------------------------------------------ thước laser
 const LZ = { dev: null, ok: false, log: [], cho: null, mau: [], gia: false };
 function lzLog(s, cls) { LZ.log.push([new Date().toLocaleTimeString('vi-VN'), s, cls || '']); if (LZ.log.length > 300) LZ.log.shift(); const t = $('lzTerm'); if (t) veLzLog(); }
@@ -1179,6 +1323,39 @@ function thuocGia() {
   LZ.dev = { name: () => 'Giả lập', canTrigger: () => true, trigger: async () => setTimeout(() => nhanSoDo(500 + Math.round(Math.random() * 4500), 'giả lập'), 400), close: async () => { } };
   LZ.ok = true; LZ.gia = true; capNhatPill(); veLaser(); toast('Thước giả lập: bấm "Đo" để có số');
 }
+// ---- thước gửi số như bàn phím Bluetooth (Reekon T1 Keyboard mode, …)
+const KB = { buf: '', tm: null };
+function batKb() {
+  LZ.dev = { name: () => 'Bàn phím', canTrigger: () => false, close: async () => { LZ.kb = false; $('kbDot').style.display = 'none'; } };
+  LZ.ok = true; LZ.gia = false; LZ.kb = true; $('kbDot').style.display = 'block'; capNhatPill(); veLaser();
+  lzLog('Chế độ bàn phím: bấm đo trên thước, số gõ vào sẽ được nhận.');
+  toast('Đã bật nhận số từ thước kiểu bàn phím');
+}
+function kbXong(chuoi, nguon) {
+  const v = KS.parseKeyed(chuoi, DB.cfg.kbDv || 'mm');
+  lzLog('⌨ "' + chuoi + '"' + (v ? ' = ' + Math.round(v * 10) / 10 + ' mm' : ' → không đọc được'), v ? 'm' : 'e');
+  if (!(v > 0)) { toast('Không đọc được số: ' + chuoi); return false; }
+  nhanSoDo(v, nguon || 'bàn phím'); return true;
+}
+document.addEventListener('keydown', e => {
+  if (!LZ.kb || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, sua = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  const ket = e.key === 'Enter' || e.key === 'Tab';
+  if (sua) {
+    const oSo = t.classList.contains('oLz') || t.id === 'soDo' || t.id === 'kbThu';
+    if (!oSo || !ket || !t.value.trim()) return;
+    const chuoi = t.value.trim(); e.preventDefault(); e.stopPropagation();
+    if (t.id === 'kbThu') { t.value = ''; const v = KS.parseKeyed(chuoi, DB.cfg.kbDv || 'mm'); lzLog('⌨ thử "' + chuoi + '" = ' + (v ? Math.round(v * 10) / 10 + ' mm' : '?'), v ? 'm' : 'e'); if ($('lzRead')) $('lzRead').textContent = v ? soHien(v) + ' ' + DB.cfg.donVi : '?'; return; }
+    if (t.classList.contains('oLz')) O_LZ = t;
+    t.value = ''; kbXong(chuoi); return;
+  }
+  if (ket) { if (KB.buf) { e.preventDefault(); clearTimeout(KB.tm); const b = KB.buf; KB.buf = ''; kbXong(b); } return; }
+  if (e.key.length === 1 && /[\d.,'"\/ a-zA-Z-]/.test(e.key)) {
+    if (!KB.buf && e.key === ' ') return;
+    KB.buf += e.key; e.preventDefault();
+    clearTimeout(KB.tm); KB.tm = setTimeout(() => { const b = KB.buf.trim(); KB.buf = ''; if (/\d/.test(b)) kbXong(b); }, 600);
+  }
+}, true);
 async function ngatThuoc() { if (LZ.dev) await LZ.dev.close(); LZ.ok = false; LZ.dev = null; capNhatPill(); veLaser(); }
 async function doTuXa() { try { await LZ.dev.trigger(); } catch (e) { toast(e.message); } }
 function nhanSoDo(mm, how) {
@@ -1204,16 +1381,18 @@ function veLaser() {
   const b = $('lzBody'); if (!b) return;
   const on = LZ.ok;
   let h = '<h2>📡 Thước đo laser <button class="ib x" onclick="dongModal()">✕</button></h2>';
-  h += '<div class="lz ' + (on ? 'on' : '') + '"><span class="dot"></span><span style="flex:1">' + (on ? 'Đã nối: <b>' + esc(LZ.dev.name()) + '</b>' + (LZ.dev.profile ? ' · ' + esc(LZ.dev.profile.ten) : (LZ.gia ? '' : ' · hãng chưa biết')) : 'Chưa nối thước') + '</span></div>';
+  h += '<div class="lz ' + (on ? 'on' : '') + '"><span class="dot"></span><span style="flex:1">' + (on ? 'Đã nối: <b>' + esc(LZ.dev.name()) + '</b>' + (LZ.dev.profile ? ' · ' + esc(LZ.dev.profile.ten) : (LZ.gia || LZ.kb ? '' : ' · hãng chưa biết')) : 'Chưa nối thước') + '</span></div>';
   if (on) {
     h += '<div class="row"><span class="reading" id="lzRead">' + (LZ.cho != null ? soHien(LZ.cho) + ' ' + DB.cfg.donVi : '—') + '</span><span style="flex:1"></span>' +
       (LZ.dev.canTrigger && LZ.dev.canTrigger() ? '<button class="btn pri" onclick="doTuXa()">Đo từ xa</button>' : '') +
       '<button class="btn bad" onclick="ngatThuoc()">Ngắt</button></div>';
     h += '<div class="muted" style="margin:6px 0">Bấm nút ĐO trên thước. Số đo sẽ tự điền vào kích thước đang nhập (hoặc nét đang chọn).</div>';
-    if (!LZ.gia) h += '<details style="margin:10px 0"><summary class="muted">Thước không ra số? Dạy app đọc số ' + info('Với thước chưa có trong danh sách (Xiaomi, DUKA, Hoto…): bấm đo trên thước, rồi gõ đúng số đang hiện trên màn hình thước. Làm 2–3 lần với khoảng cách khác nhau, app sẽ tự tìm cách đọc.') + '</summary>' +
+    if (LZ.kb) h += '<label class="f">Số không ghi đơn vị là ' + info('Thước gửi kèm đơn vị (mm, m, ", ft) thì app tự đổi. Số trống đơn vị sẽ hiểu theo lựa chọn này.') + '</label><div class="seg">' + [['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'inch']].map(([k, t]) => '<button class="' + (DB.cfg.kbDv === k ? 'act' : '') + '" onclick="DB.cfg.kbDv=\'' + k + '\';luu();veLaser()">' + t + '</button>').join('') + '</div><div class="row" style="margin-top:8px"><input type="text" id="kbThu" placeholder="Bấm đo trên thước để thử…" style="flex:1"></div>';
+    if (!LZ.gia && !LZ.kb) h += '<details style="margin:10px 0"><summary class="muted">Thước không ra số? Dạy app đọc số ' + info('Với thước chưa có trong danh sách (Xiaomi, DUKA, Hoto…): bấm đo trên thước, rồi gõ đúng số đang hiện trên màn hình thước. Làm 2–3 lần với khoảng cách khác nhau, app sẽ tự tìm cách đọc.') + '</summary>' +
       '<div class="row" style="margin-top:8px"><input type="text" id="lzHoc" inputmode="decimal" placeholder="Số trên màn thước (mm)" style="flex:1"><button class="btn pri" onclick="hocSo()">Học</button></div><div class="muted" id="lzHocKq">' + (LZ.dev.rule ? 'Đang dùng: ' + esc(KS.ruleText(LZ.dev.rule)) + ' <button class="btn sm" onclick="xoaLuat()">Xóa</button>' : 'Đã có ' + LZ.mau.length + ' mẫu') + '</div></details>';
   } else {
     h += '<button class="btn pri full" onclick="noiThuoc()">🔗 Nối thước Bluetooth</button>';
+    h += '<button class="btn full" onclick="batKb()">⌨ Thước kiểu bàn phím ' + info('Cho thước gửi số như bàn phím Bluetooth (Reekon T1/T1R ở chế độ Keyboard, một số thước Leica/Bosch/Mileseey có chế độ HID). Ghép thước trong Cài đặt Bluetooth của iPhone trước, rồi bấm nút này. Không cần Bluefy.') + '</button>';
     h += '<button class="btn full" onclick="thuocGia()" title="Dùng thử khi chưa có thước">🧪 Thước giả lập</button>';
     h += '<div class="muted">Thước đã biết cách đọc:</div><ul class="brands">' + KS.PROFILES.map(p => '<li>' + esc(p.ten) + '</li>').join('') + '<li>Thước gửi số dạng chữ (nhiều hãng Trung Quốc)</li><li>Xiaomi / DUKA / Hoto / hãng khác: nối thử, nếu chưa ra số thì dùng “Dạy app đọc số”</li></ul>' +
       '<div class="muted" style="margin-top:8px">Trên iPhone: mở trang bằng app <b>Bluefy</b>. Bật Bluetooth trên thước trước khi nối.</div>';

@@ -220,10 +220,12 @@
         const a = T(sol.pos[s.a]), b = T(sol.pos[s.b]);
         if (s.type !== 'dim') D.lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: 'NET' });
         if (s.type === 'dim' || r.val) {
-          const label = r.val ? fmtMM(r.val) + (pg.cad && Math.abs(r.val - r.len) >= 1 ? ' (TK ' + fmtMM(r.len) + ')' : '') : '';
+          const lech = pg.cad && r.val ? r.val - r.len : 0;
+          const label = r.val ? fmtMM(r.val) + (pg.cad && Math.abs(lech) >= 1 ? ' (TK ' + fmtMM(r.len) + ')' : '') : '';
+          const layDim = pg.cad && r.val && Math.abs(lech) > (opts.dungSai == null ? 10 : opts.dungSai) ? 'LECH' : 'KICH_THUOC';
           const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
           const out = ((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny >= 0 ? 1 : -1;
-          if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 2.8);
+          if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 2.8, layDim);
         }
       }
       for (const ar of sol.areas) {
@@ -266,7 +268,8 @@
   function fmtMM(v) { const r = Math.round(v); return String(r); }
 
   // kích thước kiểu kiến trúc: đường gióng, đường kích thước, gạch chéo 2 đầu, chữ phía trên
-  function addDim(D, a, b, label, th, side, offK) {
+  function addDim(D, a, b, label, th, side, offK, lay) {
+    lay = lay || 'KICH_THUOC';
     const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-6) return;
     const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
     // pháp tuyến bên trái (side=1) hoặc phải (-1)
@@ -275,14 +278,14 @@
     const ext = th * 0.6, gap = th * 0.3;
     const A = { x: a.x + nx * off, y: a.y + ny * off }, B = { x: b.x + nx * off, y: b.y + ny * off };
     if (offK > 0.6) {
-      D.lines.push({ x1: a.x + nx * gap, y1: a.y + ny * gap, x2: A.x + nx * ext, y2: A.y + ny * ext, layer: 'KICH_THUOC' });
-      D.lines.push({ x1: b.x + nx * gap, y1: b.y + ny * gap, x2: B.x + nx * ext, y2: B.y + ny * ext, layer: 'KICH_THUOC' });
+      D.lines.push({ x1: a.x + nx * gap, y1: a.y + ny * gap, x2: A.x + nx * ext, y2: A.y + ny * ext, layer: lay });
+      D.lines.push({ x1: b.x + nx * gap, y1: b.y + ny * gap, x2: B.x + nx * ext, y2: B.y + ny * ext, layer: lay });
     }
-    D.lines.push({ x1: A.x - ux * ext * 0.5, y1: A.y - uy * ext * 0.5, x2: B.x + ux * ext * 0.5, y2: B.y + uy * ext * 0.5, layer: 'KICH_THUOC' });
+    D.lines.push({ x1: A.x - ux * ext * 0.5, y1: A.y - uy * ext * 0.5, x2: B.x + ux * ext * 0.5, y2: B.y + uy * ext * 0.5, layer: lay });
     const tk = th * 0.5; // gạch chéo 45°
     const tx = (ux + nx) * 0.7071 * tk, ty = (uy + ny) * 0.7071 * tk;
-    [A, B].forEach(p => D.lines.push({ x1: p.x - tx, y1: p.y - ty, x2: p.x + tx, y2: p.y + ty, layer: 'KICH_THUOC' }));
-    D.texts.push(Object.assign(dimTextPos(A, B, nx, ny, th), { h: th, s: label, layer: 'KICH_THUOC', align: 1 }));
+    [A, B].forEach(p => D.lines.push({ x1: p.x - tx, y1: p.y - ty, x2: p.x + tx, y2: p.y + ty, layer: lay }));
+    D.texts.push(Object.assign(dimTextPos(A, B, nx, ny, th), { h: th, s: label, layer: lay, align: 1 }));
   }
 
   // vị trí chữ kích thước: giữa đường kích thước, nằm phía ngoài (phía n), chữ không bao giờ lộn ngược
@@ -310,7 +313,7 @@
     return o;
   }
 
-  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6], ['TUONG', 7], ['CUA', 1], ['PHONG', 2]];
+  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6], ['TUONG', 7], ['CUA', 1], ['PHONG', 2], ['LECH', 1], ['TUONG_3D', 8], ['SAN_3D', 9], ['KINH_3D', 5]];
 
   function toDxf(D) {
     const o = [];
@@ -320,6 +323,7 @@
     D.lines.forEach(l => { ext(l.x1, l.y1); ext(l.x2, l.y2); });
     D.texts.forEach(t => ext(t.x, t.y));
     (D.arcs || []).forEach(a => { ext(a.x - a.r, a.y - a.r); ext(a.x + a.r, a.y + a.r); });
+    (D.faces || []).forEach(f => f.p.forEach(q => ext(q[0], q[1])));
     if (!Number.isFinite(minx)) { minx = miny = 0; maxx = maxy = 1000; }
     g(0, 'SECTION'); g(2, 'HEADER');
     g(9, '$ACADVER'); g(1, 'AC1009');
@@ -335,7 +339,7 @@
     g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
     g(0, 'ENDTAB');
     const lay = LAYERS.slice(), seen = new Set(lay.map(l => l[0]).concat(['0']));
-    [...D.lines, ...D.texts, ...(D.arcs || [])].forEach(e => { const n = lname(e.layer); if (!seen.has(n)) { seen.add(n); lay.push([n, 8]); } });
+    [...D.lines, ...D.texts, ...(D.arcs || []), ...(D.faces || [])].forEach(e => { const n = lname(e.layer); if (!seen.has(n)) { seen.add(n); lay.push([n, 8]); } });
     g(0, 'TABLE'); g(2, 'LAYER'); g(70, lay.length + 1);
     g(0, 'LAYER'); g(2, '0'); g(70, 0); g(62, 7); g(6, 'CONTINUOUS');
     lay.forEach(([n, c]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); });
@@ -348,6 +352,10 @@
     for (const l of D.lines) {
       g(0, 'LINE'); g(8, lname(l.layer));
       g(10, dxfNum(l.x1)); g(20, dxfNum(l.y1)); g(30, 0); g(11, dxfNum(l.x2)); g(21, dxfNum(l.y2)); g(31, 0);
+    }
+    for (const f of (D.faces || [])) {
+      g(0, '3DFACE'); g(8, lname(f.layer));
+      for (let i = 0; i < 4; i++) { const q = f.p[Math.min(i, f.p.length - 1)]; g(10 + i, dxfNum(q[0])); g(20 + i, dxfNum(q[1])); g(30 + i, dxfNum(q[2])); }
     }
     for (const a of (D.arcs || [])) {
       g(0, 'ARC'); g(8, lname(a.layer)); g(10, dxfNum(a.x)); g(20, dxfNum(a.y)); g(30, 0); g(40, dxfNum(a.r)); g(50, dxfNum(a.a1)); g(51, dxfNum(a.a2));
@@ -426,6 +434,96 @@
     if (last <= -179.99) last = 180;
     ws.push({ len: Math.round(len * 10) / 10, turn: Math.round(last * 100) / 100 });
     return ws;
+  }
+
+  // ------------------------------------------------------------------ mô hình 3D mặt bằng (tường đùn cao, lỗ cửa, kính, sàn)
+  // trả về { faces:[{p:[[x,y,z]…], k:'tuong'|'san'|'kinh'|'cat'}], labels:[{x,y,z,s}] } (mm, z lên)
+  function plan3D(rooms, opts) {
+    opts = Object.assign({ day: 100, cao: 3000, catCao: 0 }, opts || {});
+    const F = [], labels = [];
+    const Q = (k, ...p) => F.push({ k, p });
+    for (const room of rooms) {
+      const pin = roomWorld(room).pts, n = pin.length; if (n < 3) continue;
+      let H = room.cao || opts.cao; const catH = opts.catCao > 0 && opts.catCao < H ? opts.catCao : 0; if (catH) H = catH;
+      const pout = offsetPoly(pin, opts.day), sg = polyArea(pin) >= 0 ? 1 : -1;
+      triangulate(pin).forEach(t => Q('san', ...t.map(q => [q.x, q.y, 0])));
+      const c = polyCentroid(pin); labels.push({ x: c.x, y: c.y, z: 10, s: (room.ten || '') + ' ' + (Math.abs(polyArea(pin)) / 1e6).toFixed(1) + ' m²' });
+      for (let i = 0; i < n; i++) {
+        const a = pin[i], b = pin[(i + 1) % n], A = pout[i], B = pout[(i + 1) % n];
+        const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-6) continue;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, ox = uy * opts.day * sg, oy = -ux * opts.day * sg;
+        const ta = (A.x - a.x) * ux + (A.y - a.y) * uy, tb = (B.x - a.x) * ux + (B.y - a.y) * uy;
+        const inn = t => [a.x + ux * t, a.y + uy * t], out = t => [a.x + ux * t + ox, a.y + uy * t + oy];
+        const khoi = (s, e, z0, z1, kTop) => { // lăng trụ tường từ s..e (theo mép trong), cao z0..z1
+          if (e - s < 0.5 || z1 - z0 < 0.5) return;
+          const so = s <= 1e-6 ? ta : s, eo = e >= L - 1e-6 ? tb : e;
+          const i0 = inn(s), i1 = inn(e), o0 = out(so), o1 = out(eo);
+          const P = (q, z) => [q[0], q[1], z];
+          Q('tuong', P(i0, z0), P(i1, z0), P(i1, z1), P(i0, z1));
+          Q('tuong', P(o0, z0), P(o1, z0), P(o1, z1), P(o0, z1));
+          Q(kTop ? 'cat' : 'tuong', P(i0, z1), P(i1, z1), P(o1, z1), P(o0, z1));
+          if (z0 > 0) Q('tuong', P(i0, z0), P(i1, z0), P(o1, z0), P(o0, z0));
+          Q('tuong', P(i0, z0), P(o0, z0), P(o0, z1), P(i0, z1));
+          Q('tuong', P(i1, z0), P(o1, z0), P(o1, z1), P(i1, z1));
+        };
+        const gaps = (room.mo || []).filter(m => m.wall === i).map(m => {
+          const s = Math.max(0, m.cach || 0), e = Math.min(L, (m.cach || 0) + (m.rong || 0));
+          const z0 = m.loai === 'cuaso' ? (m.ngach == null ? 900 : m.ngach) : 0, z1 = z0 + (m.cao || (m.loai === 'cuaso' ? 1200 : 2100));
+          return { s, e, z0, z1, m };
+        }).filter(g => g.e > g.s).sort((p, q) => p.s - q.s);
+        let t0 = 0;
+        for (const g of gaps) {
+          khoi(t0, g.s, 0, H, catH);
+          khoi(g.s, g.e, 0, Math.min(g.z0, H), false);
+          khoi(g.s, g.e, Math.min(g.z1, H), H, catH);
+          if (g.m.loai === 'cuaso' && g.z0 < H) { const k = 0.5, z1 = Math.min(g.z1, H); Q('kinh', [a.x + ux * g.s + ox * k, a.y + uy * g.s + oy * k, g.z0], [a.x + ux * g.e + ox * k, a.y + uy * g.e + oy * k, g.z0], [a.x + ux * g.e + ox * k, a.y + uy * g.e + oy * k, z1], [a.x + ux * g.s + ox * k, a.y + uy * g.s + oy * k, z1]); }
+          t0 = Math.max(t0, g.e);
+        }
+        khoi(t0, L, 0, H, catH);
+      }
+    }
+    return { faces: F, labels };
+  }
+  // chia đa giác đơn thành tam giác (cắt tai)
+  function triangulate(pts) {
+    const P = pts.slice(); if (polyArea(P) < 0) P.reverse();
+    const out = []; let guard = 0;
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    while (P.length > 3 && guard++ < 1000) {
+      let cut = false;
+      for (let i = 0; i < P.length; i++) {
+        const a = P[(i - 1 + P.length) % P.length], b = P[i], c = P[(i + 1) % P.length];
+        if (cross(a, b, c) <= 1e-9) continue;
+        if (P.some(q => q !== a && q !== b && q !== c && cross(a, b, q) > 0 && cross(b, c, q) > 0 && cross(c, a, q) > 0)) continue;
+        out.push([a, b, c]); P.splice(i, 1); cut = true; break;
+      }
+      if (!cut) break;
+    }
+    if (P.length >= 3) for (let i = 1; i < P.length - 1; i++) out.push([P[0], P[i], P[i + 1]]);
+    return out;
+  }
+  // DXF 3D (3DFACE) từ mô hình 3D
+  function plan3DDxf(rooms, opts) {
+    const M = plan3D(rooms, opts), lay = { tuong: 'TUONG_3D', cat: 'TUONG_3D', san: 'SAN_3D', kinh: 'KINH_3D' };
+    const faces = [];
+    M.faces.forEach(f => { (f.p.length <= 4 ? [f.p] : triangulate(f.p.map(q => ({ x: q[0], y: q[1], z: q[2] }))).map(t => t.map(q => [q.x, q.y, q.z]))).forEach(p => faces.push({ p, layer: lay[f.k] })); });
+    return toDxf({ lines: [], arcs: [], texts: M.labels.map(l => ({ x: l.x, y: l.y, h: 200, s: l.s, rot: 0, layer: 'PHONG', align: 1 })), faces });
+  }
+
+  // ------------------------------------------------------------------ số từ thước kiểu "bàn phím Bluetooth" (Reekon T1, …)
+  // "1234", "1234 mm", "123.4cm", "1.234 m", "4' 3 1/2\"", "51 1/2\"", "51.5 in", "4.25 ft", "5 3/8" → mm (macDinh = đơn vị khi không ghi)
+  function parseKeyed(str, macDinh) {
+    let s = String(str || '').trim().toLowerCase().replace(/,/g, '.').replace(/[″“”]/g, '"').replace(/[′‘’]/g, "'").replace(/\s+/g, ' ');
+    if (!s) return null;
+    const frac = t => { t = t.trim(); if (!t) return 0; let v = 0; for (const w of t.split(' ')) { if (!w) continue; const m = w.match(/^(\d+)\/(\d+)$/); if (m) { if (+m[2] === 0) return NaN; v += m[1] / m[2]; } else if (/^-?\d*\.?\d+$/.test(w)) v += parseFloat(w); else return NaN; } return v; };
+    let m = s.match(/^(-?[\d.]+)\s*'\s*-?\s*([\d./ ]*)\s*(?:"|in)?$/); // feet + inch
+    if (m) { const ft = parseFloat(m[1]), inch = frac(m[2] || ''); return Number.isFinite(ft) && Number.isFinite(inch) ? (ft * 12 + inch) * 25.4 : null; }
+    m = s.match(/^([\d./ -]+?)\s*(mm|cm|dm|m|in|inch|"|ft|')?$/);
+    if (!m) return null;
+    const v = frac(m[1].replace(/-/g, ' ')); if (!Number.isFinite(v)) return null;
+    const u = m[2] || (/\//.test(m[1]) ? 'in' : (macDinh || 'mm'));
+    const k = { mm: 1, cm: 10, dm: 100, m: 1000, in: 25.4, inch: 25.4, '"': 25.4, ft: 304.8, "'": 304.8 }[u];
+    return v * k;
   }
 
   // bản vẽ mặt bằng: tường 2 nét có độ dày, cửa đi (cánh + cung), cửa sổ, tên + diện tích phòng, kích thước lọt lòng
@@ -855,7 +953,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
