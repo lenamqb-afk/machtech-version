@@ -11,6 +11,9 @@ concurrency:
   group: khaosat-android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -36,3 +39,11 @@ jobs:
         with:
           name: KhaoSat-Android-apk
           path: khaosat-app/out/*.apk
+      # Đưa file .apk vào nhánh (khaosat-app/dist/) để tải trực tiếp, không cần đăng nhập GitHub
+      - name: Lưu APK vào nhánh
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME" && git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+          rm -rf dist && mkdir -p dist && cp out/*.apk dist/
+          git add -f dist && git commit -m "APK Khảo sát $(ls out)" && git push origin "$GITHUB_REF_NAME"
