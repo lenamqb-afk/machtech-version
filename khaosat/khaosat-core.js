@@ -193,18 +193,25 @@
   // Bản vẽ trung gian: {lines:[{x1,y1,x2,y2,layer}], texts:[{x,y,h,s,rot,layer,align}], solids:[{pts,layer}]}
   function drawingFromPages(pages, opts) {
     opts = Object.assign({ gap: 2000 }, opts || {});
-    const D = { lines: [], texts: [], solids: [] };
+    const D = { lines: [], texts: [], solids: [], arcs: [] };
     let ox = 0;
     for (const pg of pages) {
-      const sol = solvePage(pg, opts);
+      if (pg.kind === 'mb') { // mặt bằng
+        const P = planDrawing(pg.rooms || [], { day: pg.day || 100, title: pg.name });
+        const b = boxOf(P); mergeShift(D, P, ox - b.x0, -b.y0); ox += (b.x1 - b.x0) + opts.gap; continue;
+      }
+      const bg = pg.cad && opts.bg && opts.bg[pg.id];
+      const sol = pg.cad ? cadSolve(pg) : solvePage(pg, opts);
       const ids = Object.keys(sol.pos);
       let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
       ids.forEach(k => { const p = sol.pos[k]; minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); });
-      if (!ids.length) { minx = miny = 0; maxx = maxy = 1000; }
+      if (bg) { minx = Math.min(minx, bg.box.x0); miny = Math.min(miny, bg.box.y0); maxx = Math.max(maxx, bg.box.x1); maxy = Math.max(maxy, bg.box.y1); }
+      if (!ids.length && !bg) { minx = miny = 0; maxx = maxy = 1000; }
       const size = Math.max(maxx - minx, maxy - miny, 500);
       const th = niceH(size / 45);
       const dx = ox - minx, dy = -miny;
       const T = p => ({ x: p.x + dx, y: p.y + dy });
+      if (bg) mergeShift(D, bg, dx, dy);
       const segById = {}; (pg.segs || []).forEach(s => { segById[s.id] = s; });
       // trọng tâm các điểm: ghi kích thước ra phía ngoài hình
       const cx = ids.reduce((t, k) => t + sol.pos[k].x, 0) / (ids.length || 1) + dx, cy = ids.reduce((t, k) => t + sol.pos[k].y, 0) / (ids.length || 1) + dy;
@@ -213,7 +220,7 @@
         const a = T(sol.pos[s.a]), b = T(sol.pos[s.b]);
         if (s.type !== 'dim') D.lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: 'NET' });
         if (s.type === 'dim' || r.val) {
-          const label = r.val ? fmtMM(r.val) : '';
+          const label = r.val ? fmtMM(r.val) + (pg.cad && Math.abs(r.val - r.len) >= 1 ? ' (TK ' + fmtMM(r.len) + ')' : '') : '';
           const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
           const out = ((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny >= 0 ? 1 : -1;
           if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 2.8);
@@ -233,6 +240,28 @@
     return D;
   }
 
+  // trang nền AutoCAD: toạ độ thật, không cần dựng; pg.cad = {k (điểm/mm), x0, y1}
+  function cadSolve(pg) {
+    const c = pg.cad, pos = {};
+    (pg.pts || []).forEach(p => { pos[p.id] = { x: p.x / c.k + c.x0, y: c.y1 - p.y / c.k }; });
+    const segs = (pg.segs || []).filter(s => pos[s.a] && pos[s.b] && s.a !== s.b).map(s => {
+      const a = pos[s.a], b = pos[s.b], len = Math.hypot(b.x - a.x, b.y - a.y), val = (typeof s.val === 'number' && s.val > 0) ? s.val : null;
+      return { id: s.id, len, val, resid: val ? len - val : 0, type: s.type };
+    });
+    return { pos, scale: 1 / c.k, segs, warn: [], areas: findAreas(pg, pos) };
+  }
+  function boxOf(P) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const e = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    P.lines.forEach(l => { e(l.x1, l.y1); e(l.x2, l.y2); }); (P.arcs || []).forEach(a => { e(a.x - a.r, a.y - a.r); e(a.x + a.r, a.y + a.r); }); P.texts.forEach(t => e(t.x, t.y));
+    if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    return { x0, y0, x1, y1 };
+  }
+  function mergeShift(D, P, dx, dy) {
+    P.lines.forEach(l => D.lines.push(Object.assign({}, l, { x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy })));
+    (P.arcs || []).forEach(a => D.arcs.push(Object.assign({}, a, { x: a.x + dx, y: a.y + dy })));
+    P.texts.forEach(t => D.texts.push(Object.assign({}, t, { x: t.x + dx, y: t.y + dy })));
+  }
   function niceH(h) { const c = [25, 35, 50, 70, 100, 150, 200, 250, 350, 500, 700, 1000]; for (const v of c) if (h <= v) return v; return 1000; }
   function fmtMM(v) { const r = Math.round(v); return String(r); }
 
@@ -265,6 +294,8 @@
     return { x: (A.x + B.x) / 2 + nx * k, y: (A.y + B.y) / 2 + ny * k, rot: Math.round(rot * 1000) / 1000 };
   }
 
+  // tên lớp R12: chữ không dấu, số, $ - _
+  function lname(n) { n = String(n || '0').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9$_\-]/g, '_').toUpperCase(); return n.slice(0, 31) || '0'; }
   function dxfNum(v) { const r = Math.round(v * 1000) / 1000; return (Object.is(r, -0) ? 0 : r).toString(); }
 
   // chữ tiếng Việt -> \U+XXXX (AutoCAD hiểu trong TEXT)
@@ -279,7 +310,7 @@
     return o;
   }
 
-  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6]];
+  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6], ['TUONG', 7], ['CUA', 1], ['PHONG', 2]];
 
   function toDxf(D) {
     const o = [];
@@ -288,6 +319,7 @@
     const ext = (x, y) => { minx = Math.min(minx, x); miny = Math.min(miny, y); maxx = Math.max(maxx, x); maxy = Math.max(maxy, y); };
     D.lines.forEach(l => { ext(l.x1, l.y1); ext(l.x2, l.y2); });
     D.texts.forEach(t => ext(t.x, t.y));
+    (D.arcs || []).forEach(a => { ext(a.x - a.r, a.y - a.r); ext(a.x + a.r, a.y + a.r); });
     if (!Number.isFinite(minx)) { minx = miny = 0; maxx = maxy = 1000; }
     g(0, 'SECTION'); g(2, 'HEADER');
     g(9, '$ACADVER'); g(1, 'AC1009');
@@ -302,9 +334,11 @@
     g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1);
     g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
     g(0, 'ENDTAB');
-    g(0, 'TABLE'); g(2, 'LAYER'); g(70, LAYERS.length + 1);
+    const lay = LAYERS.slice(), seen = new Set(lay.map(l => l[0]).concat(['0']));
+    [...D.lines, ...D.texts, ...(D.arcs || [])].forEach(e => { const n = lname(e.layer); if (!seen.has(n)) { seen.add(n); lay.push([n, 8]); } });
+    g(0, 'TABLE'); g(2, 'LAYER'); g(70, lay.length + 1);
     g(0, 'LAYER'); g(2, '0'); g(70, 0); g(62, 7); g(6, 'CONTINUOUS');
-    LAYERS.forEach(([n, c]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); });
+    lay.forEach(([n, c]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); });
     g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1);
     g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 2.5); g(3, 'arial.ttf'); g(4, '');
@@ -312,11 +346,14 @@
     g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'ENTITIES');
     for (const l of D.lines) {
-      g(0, 'LINE'); g(8, l.layer || '0');
+      g(0, 'LINE'); g(8, lname(l.layer));
       g(10, dxfNum(l.x1)); g(20, dxfNum(l.y1)); g(30, 0); g(11, dxfNum(l.x2)); g(21, dxfNum(l.y2)); g(31, 0);
     }
+    for (const a of (D.arcs || [])) {
+      g(0, 'ARC'); g(8, lname(a.layer)); g(10, dxfNum(a.x)); g(20, dxfNum(a.y)); g(30, 0); g(40, dxfNum(a.r)); g(50, dxfNum(a.a1)); g(51, dxfNum(a.a2));
+    }
     for (const t of D.texts) {
-      g(0, 'TEXT'); g(8, t.layer || '0');
+      g(0, 'TEXT'); g(8, lname(t.layer));
       g(10, dxfNum(t.x)); g(20, dxfNum(t.y)); g(30, 0); g(40, dxfNum(t.h)); g(1, dxfStr(t.s));
       if (t.rot) g(50, dxfNum(t.rot));
       g(7, 'STANDARD');
@@ -327,6 +364,271 @@
   }
 
   function pagesToDxf(pages, opts) { return toDxf(drawingFromPages(pages, opts)); }
+
+  // ------------------------------------------------------------------ mặt bằng (kiểu MagicPlan)
+  // phòng = { id, ten, x, y, rot (độ), cao (mm), walls:[{len (mm, đo lọt lòng), turn (độ, rẽ trái +)}], mo:[{wall, loai:'cua'|'cuaso'|'lo', cach, rong, cao, lat}] }
+  // tường đi ngược chiều kim đồng hồ (rẽ trái 90°), phòng đo lọt lòng; tường dày ra phía ngoài
+  function roomLocal(room) {
+    const pts = [{ x: 0, y: 0 }]; let h = 0, x = 0, y = 0;
+    const ws = room.walls || [];
+    ws.forEach((w, i) => { x += w.len * Math.cos(h * DEG); y += w.len * Math.sin(h * DEG); if (i < ws.length - 1) pts.push({ x, y }); h += (w.turn == null ? 90 : w.turn); });
+    return { pts, closeErr: Math.hypot(x, y) };
+  }
+  function roomWorld(room) {
+    const L = roomLocal(room), r = (room.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r);
+    return { pts: L.pts.map(p => ({ x: (room.x || 0) + p.x * c - p.y * s, y: (room.y || 0) + p.x * s + p.y * c })), closeErr: L.closeErr };
+  }
+  function polyArea(pts) { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p.x * q.y - q.x * p.y; } return a / 2; }
+  function polyCentroid(pts) {
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], k = p.x * q.y - q.x * p.y; a += k; cx += (p.x + q.x) * k; cy += (p.y + q.y) * k; }
+    if (Math.abs(a) < 1e-9) { const n = pts.length || 1; return { x: pts.reduce((t, p) => t + p.x, 0) / n, y: pts.reduce((t, p) => t + p.y, 0) / n }; }
+    return { x: cx / (3 * a), y: cy / (3 * a) };
+  }
+  // dời đa giác ra ngoài d (đa giác ngược chiều kim đồng hồ)
+  function offsetPoly(pts, d) {
+    const n = pts.length, sgn = polyArea(pts) >= 0 ? 1 : -1, out = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+      const n1 = nrm(p0, p1, sgn), n2 = nrm(p1, p2, sgn);
+      const a = { x: p0.x + n1.x * d, y: p0.y + n1.y * d }, b = { x: p1.x + n1.x * d, y: p1.y + n1.y * d };
+      const c = { x: p1.x + n2.x * d, y: p1.y + n2.y * d }, e = { x: p2.x + n2.x * d, y: p2.y + n2.y * d };
+      out.push(intersect(a, b, c, e) || b);
+    }
+    return out;
+  }
+  function nrm(a, b, sgn) { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.y - a.y) / L * sgn, y: -(b.x - a.x) / L * sgn }; } // bên phải = ngoài với đa giác CCW
+  function intersect(a, b, c, d) {
+    const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y }, den = r.x * s.y - r.y * s.x;
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den;
+    return { x: a.x + r.x * t, y: a.y + r.y * t };
+  }
+  function roomStats(room) {
+    const W = roomWorld(room), A = Math.abs(polyArea(W.pts));
+    const per = (room.walls || []).reduce((t, w) => t + (w.len || 0), 0);
+    const cao = room.cao || 0;
+    const mo = (room.mo || []).reduce((t, m) => t + (m.rong || 0) * (m.cao || 0), 0);
+    return { dienTich: A / 1e6, chuVi: per / 1000, tuong: cao ? Math.max(0, per * cao - mo) / 1e6 : 0, theTich: cao ? A * cao / 1e9 : 0, closeErr: W.closeErr };
+  }
+  // khung chữ nhật / chữ L
+  function roomRect(dai, rong) { return [{ len: dai, turn: 90 }, { len: rong, turn: 90 }, { len: dai, turn: 90 }, { len: rong, turn: 90 }]; }
+  // chữ L: tổng dài A, tổng rộng B, khuyết a x b ở góc trên phải
+  function roomL(A, B, a, b) { return [{ len: A, turn: 90 }, { len: B - b, turn: 90 }, { len: a, turn: -90 }, { len: b, turn: 90 }, { len: A - a, turn: 90 }, { len: B, turn: 90 }]; }
+  // tính tường cuối để khép kín (độ dài + góc rẽ của tường trước nó)
+  function closeRoom(walls) {
+    const ws = walls.slice(0, -1).map(w => Object.assign({}, w));
+    let h = 0, x = 0, y = 0;
+    ws.forEach(w => { x += w.len * Math.cos(h * DEG); y += w.len * Math.sin(h * DEG); h += (w.turn == null ? 90 : w.turn); });
+    const len = Math.hypot(x, y), dir = Math.atan2(-y, -x) / DEG;
+    if (ws.length) { const prevH = h - ws[ws.length - 1].turn; let t = dir - prevH; t = ((t + 540) % 360) - 180; ws[ws.length - 1].turn = Math.round(t * 100) / 100; h = prevH + t; }
+    let last = 0 - (h + 0); last = ((last + 540) % 360) - 180; // rẽ về hướng ban đầu
+    if (last <= -179.99) last = 180;
+    ws.push({ len: Math.round(len * 10) / 10, turn: Math.round(last * 100) / 100 });
+    return ws;
+  }
+
+  // bản vẽ mặt bằng: tường 2 nét có độ dày, cửa đi (cánh + cung), cửa sổ, tên + diện tích phòng, kích thước lọt lòng
+  function planDrawing(rooms, opts) {
+    opts = Object.assign({ day: 100, kichThuoc: true, title: '' }, opts || {});
+    const D = { lines: [], texts: [], arcs: [], solids: [] };
+    let all = [];
+    rooms.forEach(r => { all = all.concat(roomWorld(r).pts); });
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    all.forEach(p => { minx = Math.min(minx, p.x); miny = Math.min(miny, p.y); maxx = Math.max(maxx, p.x); maxy = Math.max(maxy, p.y); });
+    if (!all.length) { minx = miny = 0; maxx = maxy = 3000; }
+    const th = niceH(Math.max(maxx - minx, maxy - miny, 2000) / 60);
+    for (const room of rooms) {
+      const W = roomWorld(room), pin = W.pts, n = pin.length; if (n < 3) continue;
+      const pout = offsetPoly(pin, opts.day), sg = polyArea(pin) >= 0 ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const a = pin[i], b = pin[(i + 1) % n], A = pout[i], B = pout[(i + 1) % n];
+        const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-6) continue;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+        // khoảng trống do cửa trên tường i (theo chiều dài lọt lòng)
+        const gaps = (room.mo || []).filter(m => m.wall === i).map(m => [Math.max(0, m.cach), Math.min(L, m.cach + m.rong), m]).sort((p, q) => p[0] - q[0]);
+        const pieces = []; let t0 = 0;
+        gaps.forEach(([s, e]) => { if (s > t0) pieces.push([t0, s]); t0 = Math.max(t0, e); });
+        if (t0 < L) pieces.push([t0, L]);
+        // nét trong
+        pieces.forEach(([s, e]) => D.lines.push({ x1: a.x + ux * s, y1: a.y + uy * s, x2: a.x + ux * e, y2: a.y + uy * e, layer: 'TUONG' }));
+        // nét ngoài: chiếu khoảng trống sang nét ngoài (cùng hướng, lệch theo pháp tuyến)
+        const nx = uy, ny = -ux; // phải = ngoài (CCW)
+        const ox = nx * opts.day * sg, oy = ny * opts.day * sg;
+        const outPieces = [];
+        let o0 = -1e9;
+        gaps.forEach(([s, e]) => { outPieces.push([o0, s]); o0 = e; }); outPieces.push([o0, 1e9]);
+        // giới hạn theo nét ngoài A-B (tham số theo trục u từ a)
+        const ta = (A.x - a.x) * ux + (A.y - a.y) * uy, tb = (B.x - a.x) * ux + (B.y - a.y) * uy;
+        outPieces.forEach(([s, e]) => { s = Math.max(s, ta); e = Math.min(e, tb); if (e - s > 1e-6) D.lines.push({ x1: a.x + ux * s + ox, y1: a.y + uy * s + oy, x2: a.x + ux * e + ox, y2: a.y + uy * e + oy, layer: 'TUONG' }); });
+        gaps.forEach(([s, e, m]) => {
+          // mép tường hai bên lỗ
+          [s, e].forEach(t => D.lines.push({ x1: a.x + ux * t, y1: a.y + uy * t, x2: a.x + ux * t + ox, y2: a.y + uy * t + oy, layer: 'TUONG' }));
+          if (m.loai === 'cuaso') {
+            [0.33, 0.67].forEach(k => D.lines.push({ x1: a.x + ux * s + ox * k, y1: a.y + uy * s + oy * k, x2: a.x + ux * e + ox * k, y2: a.y + uy * e + oy * k, layer: 'CUA' }));
+          } else if (m.loai === 'cua') {
+            // cánh mở vào trong phòng, bản lề ở đầu s (hoặc e nếu lat)
+            const w = e - s, hinge = m.lat ? e : s, dirU = m.lat ? -1 : 1;
+            const hx = a.x + ux * hinge, hy = a.y + uy * hinge;
+            const inx = -ox / opts.day, iny = -oy / opts.day;
+            D.lines.push({ x1: hx, y1: hy, x2: hx + inx * w, y2: hy + iny * w, layer: 'CUA' });
+            const angLeaf = Math.atan2(iny, inx) / DEG, angWall = Math.atan2(uy * dirU, ux * dirU) / DEG;
+            let s1 = angWall, s2 = angLeaf; // cung nhỏ giữa hai hướng
+            let d = ((s2 - s1) % 360 + 360) % 360; if (d > 180) { const t = s1; s1 = s2; s2 = t; }
+            D.arcs.push({ x: hx, y: hy, r: w, a1: ((s1 % 360) + 360) % 360, a2: ((s2 % 360) + 360) % 360, layer: 'CUA' });
+          }
+        });
+        if (opts.kichThuoc) addDim(D, a, b, fmtMM(room.walls[i] ? room.walls[i].len : L), th, sg, 0.3); // kích thước lọt lòng, ghi bên trong phòng sát tường
+      }
+      const c = polyCentroid(pin), st = roomStats(room);
+      D.texts.push({ x: c.x, y: c.y + th * 0.4, h: th * 1.3, s: room.ten || 'Phòng', rot: 0, layer: 'PHONG', align: 1 });
+      D.texts.push({ x: c.x, y: c.y - th * 1.4, h: th, s: st.dienTich.toFixed(2) + ' m2', rot: 0, layer: 'PHONG', align: 1 });
+    }
+    if (opts.title) D.texts.push({ x: minx, y: miny - th * 7, h: th * 1.6, s: opts.title, rot: 0, layer: 'TIEU_DE', align: 0 });
+    return D;
+  }
+
+  // ------------------------------------------------------------------ đọc file DXF (AutoCAD) để làm nền đo
+  // Trả về {lines:[{x1,y1,x2,y2,layer}], arcs:[{x,y,r,a1,a2,layer}], texts:[{x,y,h,s,rot,layer,align}], units, mmK, box}
+  function parseDxf(text) {
+    const raw = String(text).split(/\r\n|\r|\n/);
+    const pairs = [];
+    for (let i = 0; i + 1 < raw.length; i += 2) pairs.push([parseInt(raw[i].trim(), 10), raw[i + 1]]);
+    // tách thành các đối tượng (bắt đầu bằng mã 0)
+    const objs = []; let cur = null, sec = null;
+    for (const [c, v] of pairs) {
+      if (c === 0) {
+        const t = v.trim();
+        if (t === 'SECTION') { cur = null; continue; }
+        if (t === 'ENDSEC') { sec = null; cur = null; continue; }
+        cur = { t, g: [], sec }; objs.push(cur); continue;
+      }
+      if (c === 2 && !sec && cur === null) { sec = v.trim(); continue; }
+      if (cur) cur.g.push([c, v]); else if (c === 2) sec = v.trim();
+    }
+    // header: $INSUNITS
+    let units = 0;
+    for (let i = 0; i < pairs.length - 2; i++) if (pairs[i][0] === 9 && pairs[i][1].trim() === '$INSUNITS') { units = parseInt(pairs[i + 1][1], 10) || 0; break; }
+    const mmK = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[units] || 1;
+    // khối (BLOCKS)
+    const blocks = {}; let blk = null;
+    const ents = [];
+    for (const o of objs) {
+      if (o.sec === 'BLOCKS') {
+        if (o.t === 'BLOCK') { blk = { name: gv(o, 2), bx: gf(o, 10), by: gf(o, 20), ents: [] }; blocks[blk.name] = blk; }
+        else if (o.t === 'ENDBLK') blk = null;
+        else if (blk) blk.ents.push(o);
+      } else if (o.sec === 'ENTITIES') ents.push(o);
+    }
+    // gộp VERTEX vào POLYLINE
+    const fold = list => { const out = []; let pl = null; for (const o of list) { if (o.t === 'POLYLINE') { pl = o; pl.v = []; out.push(o); } else if (o.t === 'VERTEX' && pl) pl.v.push(o); else if (o.t === 'SEQEND') pl = null; else out.push(o); } return out; };
+    Object.values(blocks).forEach(b => { b.ents = fold(b.ents); });
+    const D = { lines: [], arcs: [], texts: [], units, mmK };
+    const emit = (list, M, depth, layerIn) => {
+      for (const o of list) {
+        let layer = gv(o, 8) || '0'; if (layer === '0' && layerIn) layer = layerIn;
+        const P = (x, y) => ({ x: M[0] * x + M[1] * y + M[2], y: M[3] * x + M[4] * y + M[5] });
+        const sc = Math.sqrt(Math.abs(M[0] * M[4] - M[1] * M[3])) || 1;
+        const rotM = Math.atan2(M[3], M[0]) / DEG;
+        const mir = (M[0] * M[4] - M[1] * M[3]) < 0;
+        const line = (a, b) => D.lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer });
+        const arc = (cx, cy, r, a1, a2) => {
+          if (mir || Math.abs(Math.hypot(M[0], M[3]) - Math.hypot(M[1], M[4])) > 1e-6 * sc) { // biến dạng: chia đoạn thẳng
+            let s = a1, e = a2; if (e <= s) e += 360; const n = Math.max(8, Math.ceil((e - s) / 10)); let prev = null;
+            for (let k = 0; k <= n; k++) { const t = (s + (e - s) * k / n) * DEG, p = P(cx + r * Math.cos(t), cy + r * Math.sin(t)); if (prev) line(prev, p); prev = p; }
+          } else { const c = P(cx, cy); D.arcs.push({ x: c.x, y: c.y, r: r * sc, a1: norm(a1 + rotM), a2: norm(a2 + rotM), layer }); }
+        };
+        const bulgeSeg = (a, b, bulge) => {
+          if (!bulge) { line(P(a.x, a.y), P(b.x, b.y)); return; }
+          const th = 4 * Math.atan(bulge), L = Math.hypot(b.x - a.x, b.y - a.y), r = L / (2 * Math.sin(th / 2));
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = r * Math.cos(th / 2);
+          const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+          const cx = mx - uy * d, cy = my + ux * d;
+          let a1 = Math.atan2(a.y - cy, a.x - cx) / DEG, a2 = Math.atan2(b.y - cy, b.x - cx) / DEG;
+          if (bulge < 0) { const t = a1; a1 = a2; a2 = t; }
+          arc(cx, cy, Math.abs(r), a1, a2);
+        };
+        switch (o.t) {
+          case 'LINE': line(P(gf(o, 10), gf(o, 20)), P(gf(o, 11), gf(o, 21))); break;
+          case 'CIRCLE': arc(gf(o, 10), gf(o, 20), gf(o, 40), 0, 360); break;
+          case 'ARC': arc(gf(o, 10), gf(o, 20), gf(o, 40), gf(o, 50), gf(o, 51)); break;
+          case 'LWPOLYLINE': {
+            const vs = []; let v = null;
+            for (const [c, val] of o.g) { if (c === 10) { v = { x: +val, y: 0, b: 0 }; vs.push(v); } else if (c === 20 && v) v.y = +val; else if (c === 42 && v) v.b = +val; }
+            const closed = (gi(o, 70) & 1) === 1;
+            for (let k = 0; k < vs.length - 1 + (closed ? 1 : 0); k++) bulgeSeg(vs[k], vs[(k + 1) % vs.length], vs[k].b);
+            break;
+          }
+          case 'POLYLINE': {
+            const vs = (o.v || []).map(x => ({ x: gf(x, 10), y: gf(x, 20), b: gf(x, 42) }));
+            const closed = (gi(o, 70) & 1) === 1;
+            for (let k = 0; k < vs.length - 1 + (closed ? 1 : 0); k++) bulgeSeg(vs[k], vs[(k + 1) % vs.length], vs[k].b);
+            break;
+          }
+          case 'ELLIPSE': {
+            const cx = gf(o, 10), cy = gf(o, 20), mx = gf(o, 11), my = gf(o, 21), ra = gf(o, 40) || 1;
+            let s = gf(o, 41), e = gf(o, 42); if (!e && !s) e = Math.PI * 2; if (e <= s) e += Math.PI * 2;
+            const n = 48; let prev = null;
+            for (let k = 0; k <= n; k++) { const t = s + (e - s) * k / n, x = Math.cos(t), y = Math.sin(t) * ra; const p = P(cx + mx * x - my * y, cy + my * x + mx * y); if (prev) line(prev, p); prev = p; }
+            break;
+          }
+          case 'SPLINE': { // nối các điểm khống chế / điểm khớp
+            const fit = [], ctl = []; let v = null, w = null;
+            for (const [c, val] of o.g) { if (c === 10) { v = { x: +val, y: 0 }; ctl.push(v); } else if (c === 20 && v) v.y = +val; else if (c === 11) { w = { x: +val, y: 0 }; fit.push(w); } else if (c === 21 && w) w.y = +val; }
+            const ps = fit.length > 1 ? fit : ctl; for (let k = 0; k < ps.length - 1; k++) line(P(ps[k].x, ps[k].y), P(ps[k + 1].x, ps[k + 1].y));
+            break;
+          }
+          case 'TEXT': case 'MTEXT': case 'ATTRIB': {
+            let s = o.t === 'MTEXT' ? o.g.filter(([c]) => c === 3 || c === 1).map(([, x]) => x).join('') : gv(o, 1);
+            s = cleanText(s); if (!s) break;
+            const hasAlign = o.t !== 'MTEXT' && (gi(o, 72) || gi(o, 73)) && o.g.some(([c]) => c === 11);
+            const p = hasAlign ? P(gf(o, 11), gf(o, 21)) : P(gf(o, 10), gf(o, 20));
+            let rot = gf(o, 50); if (o.t === 'MTEXT') { const dx = gf(o, 11), dy = gf(o, 21); if (dx || dy) rot = Math.atan2(dy, dx) / DEG; }
+            const ap = o.t === 'MTEXT' ? gi(o, 71) : 0;
+            D.texts.push({ x: p.x, y: p.y, h: (gf(o, 40) || 2.5) * sc, s, rot: norm180(rot + rotM), layer, align: hasAlign ? 1 : (o.t === 'MTEXT' && [2, 5, 8].includes(ap) ? 1 : 0), top: o.t === 'MTEXT' && ap <= 3 });
+            break;
+          }
+          case 'INSERT': case 'DIMENSION': {
+            const b = blocks[gv(o, 2)]; if (!b || depth > 6) break;
+            if (o.t === 'DIMENSION') { emit(b.ents, M, depth + 1, layer); break; }
+            const ix = gf(o, 10), iy = gf(o, 20), sx = o.g.some(([c]) => c === 41) ? gf(o, 41) : 1, sy = o.g.some(([c]) => c === 42) ? gf(o, 42) : 1, r = gf(o, 50) * DEG;
+            const cols = Math.max(1, gi(o, 70)), rows = Math.max(1, gi(o, 71)), cs = gf(o, 44), rs = gf(o, 45);
+            for (let ci = 0; ci < cols; ci++) for (let ri = 0; ri < rows; ri++) {
+              const ox = ci * cs, oy = ri * rs;
+              // ma trận khối: dời gốc khối, co giãn, xoay, đặt vào điểm chèn (+ mảng)
+              const c = Math.cos(r), s2 = Math.sin(r);
+              const L = [c * sx, -s2 * sy, 0, s2 * sx, c * sy, 0];
+              L[2] = ix + c * ox - s2 * oy - (L[0] * b.bx + L[1] * b.by); L[5] = iy + s2 * ox + c * oy - (L[3] * b.bx + L[4] * b.by);
+              const N = [M[0] * L[0] + M[1] * L[3], M[0] * L[1] + M[1] * L[4], M[0] * L[2] + M[1] * L[5] + M[2], M[3] * L[0] + M[4] * L[3], M[3] * L[1] + M[4] * L[4], M[3] * L[2] + M[4] * L[5] + M[5]];
+              emit(b.ents, N, depth + 1, layer);
+            }
+            break;
+          }
+        }
+      }
+    };
+    emit(fold(ents), [mmK, 0, 0, 0, mmK, 0], 0, null);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const ex = (x, y) => { if (!Number.isFinite(x) || !Number.isFinite(y)) return; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    D.lines.forEach(l => { ex(l.x1, l.y1); ex(l.x2, l.y2); });
+    D.arcs.forEach(a => { ex(a.x - a.r, a.y - a.r); ex(a.x + a.r, a.y + a.r); });
+    D.texts.forEach(t => ex(t.x, t.y));
+    if (!Number.isFinite(x0)) { x0 = y0 = 0; x1 = y1 = 1000; }
+    D.box = { x0, y0, x1, y1 };
+    return D;
+  }
+  function gv(o, c) { const f = o.g.find(p => p[0] === c); return f ? f[1].trim() : ''; }
+  function gf(o, c) { const f = o.g.find(p => p[0] === c); return f ? parseFloat(f[1]) || 0 : 0; }
+  function gi(o, c) { const f = o.g.find(p => p[0] === c); return f ? parseInt(f[1], 10) || 0 : 0; }
+  function norm(a) { return ((a % 360) + 360) % 360; }
+  function norm180(a) { a = norm(a); return a > 180 ? a - 360 : a; }
+  function cleanText(s) {
+    s = String(s || '');
+    s = s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    s = s.replace(/\\P/g, ' ').replace(/\\[ACcFfHhQqTtWw][^;]*;/g, '').replace(/\\[LlOoKk]/g, '').replace(/[{}]/g, '').replace(/\\S([^;]*);/g, (_, x) => x.replace(/[\^#\/]/, '/'));
+    s = s.replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoO]/g, '');
+    return s.replace(/\\\\/g, '\\').trim();
+  }
 
   // ------------------------------------------------------------------ thước laser
   const UU = s => '0000' + s.toLowerCase() + '-0000-1000-8000-00805f9b34fb';
@@ -553,7 +855,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

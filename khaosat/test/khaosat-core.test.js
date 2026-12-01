@@ -99,4 +99,32 @@ t('điểm bắt vào nét nằm đúng trên nét sau khi dựng', () => {
   assert.strictEqual(r.warn.length, 0, r.warn.join());
 });
 
+t('phòng chữ nhật: diện tích, chu vi, thể tích', () => {
+  const r = { walls: KS.roomRect(4000, 3000), cao: 3000 };
+  const st = KS.roomStats(r);
+  near(st.dienTich, 12, 1e-6); near(st.chuVi, 14, 1e-6); near(st.theTich, 36, 1e-6); near(st.closeErr, 0, 1e-6);
+});
+
+t('phòng chữ L và tự khép kín tường cuối', () => {
+  const L = KS.roomL(5000, 4000, 2000, 1500);
+  near(KS.roomStats({ walls: L }).dienTich, 20 - 3, 1e-6);
+  const c = KS.closeRoom([{ len: 4000, turn: 90 }, { len: 3000, turn: 90 }, { len: 4000, turn: 90 }, { len: 1, turn: 90 }]);
+  near(c[3].len, 3000, 0.1); near(KS.roomStats({ walls: c }).closeErr, 0, 0.5);
+  // tứ giác lệch: tường cuối tự tính
+  const q = KS.closeRoom([{ len: 4000, turn: 90 }, { len: 3000, turn: 80 }, { len: 3500, turn: 0 }, { len: 0 }]);
+  near(KS.roomStats({ walls: q }).closeErr, 0, 0.5);
+});
+
+t('mặt bằng xuất DXF có tường, cửa (ARC), tên phòng', () => {
+  const rooms = [{ id: 'p1', ten: 'Phòng khách', x: 0, y: 0, rot: 0, walls: KS.roomRect(4000, 3000), mo: [{ wall: 0, loai: 'cua', cach: 500, rong: 900, cao: 2100 }, { wall: 2, loai: 'cuaso', cach: 1000, rong: 1200, cao: 1400 }] },
+    { id: 'p2', ten: 'Bếp', x: 4100, y: 0, rot: 0, walls: KS.roomRect(3000, 3000), mo: [] }];
+  const D = KS.planDrawing(rooms, { day: 100, title: 'Tầng 1' });
+  assert.strictEqual(D.arcs.length, 1);
+  near(D.arcs[0].r, 900, 1e-6);
+  const dxf = KS.toDxf(D);
+  assert.ok(dxf.includes('\r\nARC\r\n'.replace(/\\r\\n/g, '\r\n')) || dxf.includes('ARC'));
+  assert.ok(dxf.includes('12.00 m2'));
+  require('fs').writeFileSync(require('path').join(__dirname, 'mat-bang.dxf'), dxf);
+});
+
 console.log(n + ' bài kiểm tra đạt');
