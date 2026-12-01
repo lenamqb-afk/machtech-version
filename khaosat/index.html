@@ -84,9 +84,9 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 .brands{font-size:13px;color:var(--muted);margin:6px 0 0 18px;padding:0}
 .reading{font-size:28px;font-weight:800;color:var(--ok)}
-#v3d{position:fixed;inset:0;z-index:20;background:#1a222c;display:none}
+#v3d{position:fixed;inset:0;z-index:20;background:linear-gradient(#2a3543,#141a21);display:none}
 #v3d.on{display:block}
-#c3{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#c3,#c3g{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #v3d .bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:linear-gradient(#000a,#0000)}
 #v3d .bar .btn{padding:7px 10px;font-size:13px}
 #v3d .bar .btn.act{background:var(--acc);color:#111}
@@ -125,13 +125,14 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
   <div class="tools" id="tools"></div>
 </div>
 
-<div id="v3d"><canvas id="c3"></canvas>
-  <div class="bar"><button class="btn" onclick="dong3D()">✕ Đóng</button><span style="flex:1"></span>
-    <button class="btn" id="v3Cat" onclick="V3.cat=!V3.cat;dung3D();ve3D()">✂ Cắt ngang</button>
-    <button class="btn" onclick="V3.yaw=-0.75;V3.pitch=0.75;dung3D(true);ve3D()">⤢</button>
-    <button class="btn" onclick="xuat3D()">📐 DXF 3D</button>
+<div id="v3d"><canvas id="c3g"></canvas><canvas id="c3"></canvas>
+  <div class="bar"><button class="btn" onclick="dong3D()">✕</button><span style="flex:1"></span>
+    <button class="btn" id="v3Cat" onclick="V3.cat=!V3.cat;dung3D();ve3D()" title="Cắt ngang tường ở 1,2 m">✂ Cắt</button>
+    <button class="btn" onclick="V3.yaw=-0.75;V3.pitch=0.75;dung3D(true);ve3D()" title="Góc nghiêng">⤢</button>
+    <button class="btn" onclick="V3.pitch=1.53;V3.yaw=-Math.PI/2;dung3D(true);ve3D()" title="Nhìn từ trên">⬇ Trên</button>
+    <button class="btn" onclick="xuat3D()">📐 DXF</button>
     <button class="btn" onclick="anh3D()">🖼</button></div>
-  <div class="goiY">1 ngón: xoay · 2 ngón: phóng to / kéo</div></div>
+  <div class="goiY">1 ngón: xoay · 2 ngón: phóng to / kéo · ⤢ về góc chuẩn</div></div>
 <div id="kbDot">⌨ Thước bàn phím</div>
 <div class="modal" id="mdl" onclick="if(event.target===this)dongModal()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -142,7 +143,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.3.0';
+const PHIEN_BAN = '1.3.1';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -1219,10 +1220,12 @@ function dung3D(khung) {
     f.sh = 0.62 + 0.38 * Math.abs((n[0] * 0.35 + n[1] * 0.55 + n[2] * 0.76) / l);
   });
   V3.F = F;
+  glDung();
   if (khung) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = 0;
     V3.M.faces.forEach(f => f.p.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); z1 = Math.max(z1, q[2]); }));
-    V3.t = [(x0 + x1) / 2, (y0 + y1) / 2, z1 * 0.2]; V3.dist = Math.max(x1 - x0, y1 - y0, 3000) * 1.7;
+    V3.t = [(x0 + x1) / 2, (y0 + y1) / 2, z1 * 0.35];
+    V3.R = Math.max(1500, Math.hypot(x1 - x0, y1 - y0, z1) / 2); V3.dist = V3.R / Math.sin(Math.atan(1 / (2 * 1.6))) * 1.08;
   }
 }
 function cam3D(W, H) {
@@ -1230,10 +1233,23 @@ function cam3D(W, H) {
   const f = [V3.t[0] - e[0], V3.t[1] - e[1], V3.t[2] - e[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl);
   let r = [f[1], -f[0], 0]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  const foc = Math.min(W, H) * 1.1;
-  return { e, f, r, u, foc, W, H, P: q => { const d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 50) return null; return [W / 2 + (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z * foc, H / 2 - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z * foc, z]; } };
+  const foc = Math.min(W, H) * 1.6;
+  const cs = q => { const d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]]; return [d[0] * r[0] + d[1] * r[1] + d[2] * r[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * f[0] + d[1] * f[1] + d[2] * f[2]]; };
+  const NEAR = 100, pj = c => [W / 2 + c[0] / c[2] * foc, H / 2 - c[1] / c[2] * foc, c[2]];
+  const PF = pts => { // chiếu đa giác, cắt phần sau mặt phẳng gần
+    const c = pts.map(cs); if (c.every(x => x[2] >= NEAR)) return c.map(pj);
+    const o = [];
+    for (let i = 0; i < c.length; i++) {
+      const a = c[i], b = c[(i + 1) % c.length], ia = a[2] >= NEAR, ib = b[2] >= NEAR;
+      if (ia) o.push(a);
+      if (ia !== ib) { const t = (NEAR - a[2]) / (b[2] - a[2]); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+    }
+    return o.length >= 3 ? o.map(pj) : null;
+  };
+  return { e, f, r, u, foc, W, H, PF, P: q => { const d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 50) return null; return [W / 2 + (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z * foc, H / 2 - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z * foc, z]; } };
 }
 function ve3D(cv, nen, sc) {
+  if (!cv && glVe()) return;
   cv = cv || $('c3');
   const dpr = cv === $('c3') ? (window.devicePixelRatio || 1) : sc, R = cv === $('c3') ? cv.getBoundingClientRect() : { width: cv.width / sc, height: cv.height / sc };
   if (cv === $('c3')) { cv.width = R.width * dpr; cv.height = R.height * dpr; }
@@ -1241,7 +1257,7 @@ function ve3D(cv, nen, sc) {
   const W = R.width, H = R.height, C = cam3D(W, H);
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, nen || '#2a3543'); bg.addColorStop(1, nen || '#141a21'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const ds = [];
-  for (const f of V3.F) { const q = f.p.map(C.P); if (q.some(x => !x)) continue; ds.push({ f, q, z: q.reduce((t, x) => t + x[2], 0) / q.length }); }
+  for (const f of V3.F) { const q = C.PF(f.p); if (!q) continue; ds.push({ f, q, cut: q.length !== f.p.length || q.some(x => x[2] === 100), z: q.reduce((t, x) => t + x[2], 0) / q.length }); }
   const san = ds.filter(d => d.f.k === 'san'), khac = ds.filter(d => d.f.k !== 'san').sort((a, b) => b.z - a.z);
   g.lineJoin = 'round';
   for (const d of san.concat(khac)) {
@@ -1250,9 +1266,10 @@ function ve3D(cv, nen, sc) {
     g.fillStyle = d.f.k === 'kinh' ? 'rgba(120,190,255,.38)' : 'rgb(' + c.map(v => Math.round(v * k)).join(',') + ')';
     g.fill();
     if (d.f.k === 'san' || d.f.k === 'kinh') continue;
-    g.strokeStyle = g.fillStyle; g.lineWidth = 0.8; g.stroke(); // che đường nối giữa các mảnh
+    g.strokeStyle = g.fillStyle; g.lineWidth = 1; g.beginPath(); // che đường nối giữa các mảnh (chỉ cạnh trong)
+    d.q.forEach((p, i) => { if (!d.cut && d.f.e[i]) return; const q = d.q[(i + 1) % d.q.length]; g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }); g.stroke();
     g.strokeStyle = 'rgba(45,45,45,.75)'; g.lineWidth = 1; g.beginPath();
-    d.q.forEach((p, i) => { if (!d.f.e[i]) return; const q = d.q[(i + 1) % d.q.length]; g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); });
+    d.q.forEach((p, i) => { if (d.cut || !d.f.e[i]) return; const q = d.q[(i + 1) % d.q.length]; g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); });
     g.stroke();
   }
   g.font = '600 13px -apple-system,sans-serif'; g.textAlign = 'center';
@@ -1273,7 +1290,7 @@ function ve3D(cv, nen, sc) {
       V3.yaw -= (e.clientX - o.x) * 0.008; V3.pitch = Math.max(0.06, Math.min(1.53, V3.pitch + (e.clientY - o.y) * 0.008));
     } else if (V3.ptr.size === 2) {
       const other = pts.find(p => p !== o), d0 = Math.hypot(o.x - other.x, o.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
-      if (d0 > 10 && d1 > 10) V3.dist = Math.max(800, Math.min(2e5, V3.dist * d0 / d1));
+      if (d0 > 10 && d1 > 10) V3.dist = Math.max(600, Math.min((V3.R || 5000) * 12, V3.dist * d0 / d1));
       const R = c.getBoundingClientRect(), C = cam3D(R.width, R.height), k = V3.dist / C.foc / 2, dx = (e.clientX - o.x) * k, dy = (e.clientY - o.y) * k;
       for (let i = 0; i < 3; i++) V3.t[i] += -C.r[i] * dx + C.u[i] * dy;
     }
@@ -1284,12 +1301,85 @@ function ve3D(cv, nen, sc) {
   c.addEventListener('wheel', e => { e.preventDefault(); V3.dist = Math.max(800, Math.min(2e5, V3.dist * Math.exp(e.deltaY * 0.0015))); ve3D(); }, { passive: false });
   window.addEventListener('resize', () => { if ($('v3d').classList.contains('on')) ve3D(); });
 })();
+
+// ---- vẽ 3D bằng WebGL (có bộ đệm độ sâu, không lỗi chồng mặt); không có WebGL thì dùng vẽ 2D ở ve3D
+const G3 = { gl: null, thu: false };
+function glKhoi() {
+  if (G3.thu) return G3.gl; G3.thu = true;
+  try {
+    const gl = $('c3g').getContext('webgl', { antialias: true, preserveDrawingBuffer: true, alpha: true }); if (!gl) return null;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 c;uniform mat4 M;varying vec3 v;void main(){gl_Position=M*vec4(p,1.0);v=c;}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;uniform float a;void main(){gl_FragColor=vec4(v,a);}'));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+    G3.gl = gl; G3.pr = pr; G3.aP = gl.getAttribLocation(pr, 'p'); G3.aC = gl.getAttribLocation(pr, 'c'); G3.uM = gl.getUniformLocation(pr, 'M'); G3.uA = gl.getUniformLocation(pr, 'a');
+    G3.b = {}; return gl;
+  } catch (e) { console.warn('WebGL', e); G3.gl = null; return null; }
+}
+function glDung() {
+  const gl = glKhoi(); if (!gl) return;
+  const nhom = { dac: [], kinh: [], canh: [] };
+  const mau = (k, sh) => (k === 'kinh' ? [0.47, 0.75, 1] : MAU3[k].map(v => v * sh / 255));
+  const day = (arr, q, c) => arr.push(q[0], q[1], q[2], c[0], c[1], c[2]);
+  for (const f of V3.M.faces) {
+    const [a, b, c] = f.p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1;
+    const sh = 0.62 + 0.38 * Math.abs((n[0] * 0.35 + n[1] * 0.55 + n[2] * 0.76) / l), col = mau(f.k, sh);
+    const arr = f.k === 'kinh' ? nhom.kinh : nhom.dac;
+    for (let i = 1; i < f.p.length - 1; i++) { day(arr, f.p[0], col); day(arr, f.p[i], col); day(arr, f.p[i + 1], col); }
+    if (f.k !== 'san' && f.k !== 'kinh') { const ce = [0.2, 0.2, 0.2]; f.p.forEach((q, i) => { day(nhom.canh, q, ce); day(nhom.canh, f.p[(i + 1) % f.p.length], ce); }); }
+  }
+  for (const k in nhom) {
+    if (!G3.b[k]) G3.b[k] = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, G3.b[k]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nhom[k]), gl.STATIC_DRAW); G3.b[k].n = nhom[k].length / 6;
+  }
+}
+function glMaTran(C) {
+  const { e, f, r, u, foc, W, H } = C, n = 50, far = V3.dist * 4 + (V3.R || 5000) * 6;
+  const Vw = [r[0], r[1], r[2], -(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]), u[0], u[1], u[2], -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), -f[0], -f[1], -f[2], f[0] * e[0] + f[1] * e[1] + f[2] * e[2], 0, 0, 0, 1];
+  const P = [foc / (W / 2), 0, 0, 0, 0, foc / (H / 2), 0, 0, 0, 0, (far + n) / (n - far), 2 * far * n / (n - far), 0, 0, -1, 0];
+  const M = new Float32Array(16); // cột trước
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let t = 0; for (let k = 0; k < 4; k++) t += P[i * 4 + k] * Vw[k * 4 + j]; M[j * 4 + i] = t; }
+  return M;
+}
+function glVe() {
+  const gl = glKhoi(); if (!gl || !G3.b.dac) return false;
+  const cg = $('c3g'), co = $('c3'), dpr = window.devicePixelRatio || 1, R = co.getBoundingClientRect();
+  [cg, co].forEach(c => { c.width = Math.round(R.width * dpr); c.height = Math.round(R.height * dpr); });
+  const C = cam3D(R.width, R.height);
+  gl.viewport(0, 0, cg.width, cg.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.useProgram(G3.pr); gl.uniformMatrix4fv(G3.uM, false, glMaTran(C));
+  const ve = (k, mode) => { const b = G3.b[k]; if (!b.n) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(G3.aP); gl.vertexAttribPointer(G3.aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(G3.aC); gl.vertexAttribPointer(G3.aC, 3, gl.FLOAT, false, 24, 12); gl.drawArrays(mode, 0, b.n); };
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(G3.uA, 1);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); ve('dac', gl.TRIANGLES); gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.uniform1f(G3.uA, 0.7); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); ve('canh', gl.LINES);
+  gl.uniform1f(G3.uA, 0.4); gl.depthMask(false); ve('kinh', gl.TRIANGLES); gl.depthMask(true);
+  // nền + chữ trên lớp 2D phía trên
+  const g = co.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, R.width, R.height);
+  veNhan3D(g, C);
+  return true;
+}
+function veNhan3D(g, C) {
+  g.font = '600 13px -apple-system,sans-serif'; g.textAlign = 'center';
+  for (const l of V3.M.labels) {
+    const p = C.P([l.x, l.y, l.z]); if (!p) continue;
+    const w = g.measureText(l.s).width + 12;
+    g.fillStyle = 'rgba(20,26,33,.78)'; g.fillRect(p[0] - w / 2, p[1] - 11, w, 20);
+    g.fillStyle = '#ffe27a'; g.fillText(l.s, p[0], p[1] + 4);
+  }
+}
 function xuat3D() {
   if (!PG || PG.kind !== 'mb' || !PG.rooms.length) { toast('Chưa có phòng nào'); return; }
   const dxf = KS.plan3DDxf(PG.rooms, { day: PG.day || 100 });
   guiFile(new Blob([dxf], { type: 'application/dxf' }), tenFile(CT.ten + '-' + PG.ten) + '-3D.dxf');
 }
 function anh3D() {
+  if (G3.gl && glVe()) {
+    const cg = $('c3g'), c = document.createElement('canvas'); c.width = cg.width; c.height = cg.height;
+    const g = c.getContext('2d'); g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cg, 0, 0); g.drawImage($('c3'), 0, 0);
+    c.toBlob(b => guiFile(b, tenFile(CT.ten + '-' + PG.ten) + '-3D.png'), 'image/png'); return;
+  }
   const R = $('c3').getBoundingClientRect(), k = 2400 / R.width, c = document.createElement('canvas');
   c.width = 2400; c.height = Math.round(R.height * k);
   ve3D(c, '#f4f6f8', k);
