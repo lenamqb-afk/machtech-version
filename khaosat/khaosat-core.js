@@ -460,7 +460,8 @@
       const pin = roomWorld(room).pts, n = pin.length; if (n < 3) continue;
       let H = room.cao || opts.cao; const catH = opts.catCao > 0 && opts.catCao < H ? opts.catCao : 0; if (catH) H = catH;
       const pout = offsetPoly(pin, opts.day), sg = polyArea(pin) >= 0 ? 1 : -1;
-      triangulate(pin).forEach(t => Q('san', ...t.map(q => [q.x, q.y, 0])));
+      const cSan = room.san && SAN[room.san] ? SAN[room.san].c : null, cTuong = hexRgb(room.mauTuong);
+      triangulate(pin).forEach(t => { Q('san', ...t.map(q => [q.x, q.y, 0])); if (cSan) F[F.length - 1].c = cSan; });
       const c = polyCentroid(pin); labels.push({ x: c.x, y: c.y, z: 10, s: (room.ten || '') + ' ' + (Math.abs(polyArea(pin)) / 1e6).toFixed(1) + ' m²' });
       for (let i = 0; i < n; i++) {
         const a = pin[i], b = pin[(i + 1) % n], A = pout[i], B = pout[(i + 1) % n];
@@ -473,7 +474,7 @@
           const so = s <= 1e-6 ? ta : s, eo = e >= L - 1e-6 ? tb : e;
           const i0 = inn(s), i1 = inn(e), o0 = out(so), o1 = out(eo);
           const P = (q, z) => [q[0], q[1], z];
-          Q('tuong', P(i0, z0), P(i1, z0), P(i1, z1), P(i0, z1));
+          Q('tuong', P(i0, z0), P(i1, z0), P(i1, z1), P(i0, z1)); if (cTuong) F[F.length - 1].c = cTuong;
           Q('tuong', P(o0, z0), P(o1, z0), P(o1, z1), P(o0, z1));
           Q(kTop ? 'cat' : 'tuong', P(i0, z1), P(i1, z1), P(o1, z1), P(o0, z1));
           if (z0 > 0) Q('tuong', P(i0, z0), P(i1, z0), P(o1, z0), P(o0, z0));
@@ -554,14 +555,16 @@
   // ------------------------------------------------------------------ nội thất (đồ đặt trên mặt bằng)
   // món đồ: { id, loai, ten, x, y (tâm, mm), rot (độ), w (ngang), d (sâu), h (cao) } — lưng ở phía -d/2 (sát tường)
   const NOI_THAT = [
-    { nhom: 'Phòng ngủ', ds: [['giuong_doi', 'Giường đôi', 1600, 2000, 450], ['giuong_don', 'Giường đơn', 1200, 2000, 450], ['tu_ao', 'Tủ quần áo', 1800, 600, 2200], ['tab', 'Tab đầu giường', 450, 400, 500], ['ban_phan', 'Bàn phấn', 1000, 450, 750]] },
-    { nhom: 'Phòng khách', ds: [['sofa3', 'Sofa 3 chỗ', 2100, 900, 850], ['sofa_l', 'Sofa góc L', 2600, 1700, 850], ['ghe_don', 'Ghế bành', 850, 850, 850], ['ban_tra', 'Bàn trà', 1100, 600, 420], ['ke_tv', 'Kệ TV', 1800, 400, 500], ['tham', 'Thảm', 2000, 1400, 10]] },
-    { nhom: 'Bếp & ăn', ds: [['tu_bep', 'Tủ bếp dưới', 2400, 600, 850], ['tu_bep_tren', 'Tủ bếp trên', 2400, 350, 700], ['tu_lanh', 'Tủ lạnh', 700, 700, 1800], ['ban_an4', 'Bàn ăn 4 ghế', 1400, 800, 750], ['ban_an6', 'Bàn ăn 6 ghế', 1800, 900, 750], ['ban_tron', 'Bàn tròn', 1000, 1000, 750]] },
+    { nhom: 'Phòng ngủ', ds: [['giuong_doi', 'Giường đôi', 1600, 2000, 450], ['giuong_don', 'Giường đơn', 1200, 2000, 450], ['tu_ao', 'Tủ quần áo', 1800, 600, 2200], ['giuong_tang', 'Giường tầng', 1200, 2000, 1700], ['tab', 'Tab đầu giường', 450, 400, 500], ['ban_phan', 'Bàn phấn', 1000, 450, 750]] },
+    { nhom: 'Phòng khách', ds: [['sofa3', 'Sofa 3 chỗ', 2100, 900, 850], ['sofa_l', 'Sofa góc L', 2600, 1700, 850], ['ghe_don', 'Ghế bành', 850, 850, 850], ['ban_tra', 'Bàn trà', 1100, 600, 420], ['ke_tv', 'Kệ TV', 1800, 400, 500], ['tu_giay', 'Tủ giày', 1000, 350, 1000], ['tu_trung_bay', 'Tủ trưng bày', 1200, 400, 1800], ['tham', 'Thảm', 2000, 1400, 10]] },
+    { nhom: 'Bếp & ăn', ds: [['tu_bep', 'Tủ bếp dưới', 2400, 600, 850], ['tu_bep_tren', 'Tủ bếp trên', 2400, 350, 700], ['tu_lanh', 'Tủ lạnh', 700, 700, 1800], ['ban_an4', 'Bàn ăn 4 ghế', 1400, 800, 750], ['ban_an6', 'Bàn ăn 6 ghế', 1800, 900, 750], ['ban_tron', 'Bàn tròn', 1000, 1000, 750], ['ghe_an', 'Ghế ăn', 450, 480, 900]] },
     { nhom: 'Vệ sinh', ds: [['bon_cau', 'Bồn cầu', 400, 700, 750], ['lavabo', 'Lavabo', 600, 450, 850], ['tam_dung', 'Tắm đứng', 900, 900, 2000], ['bon_tam', 'Bồn tắm', 1600, 750, 550], ['may_giat', 'Máy giặt', 600, 600, 850]] },
     { nhom: 'Làm việc & khác', ds: [['ban_lv', 'Bàn làm việc', 1200, 600, 750], ['ghe', 'Ghế', 450, 450, 850], ['ke_sach', 'Kệ sách', 900, 350, 1800], ['cay', 'Chậu cây', 500, 500, 1200], ['dieu_hoa', 'Điều hòa', 900, 250, 300]] },
   ];
   const NT = {}; NOI_THAT.forEach(g => g.ds.forEach(([loai, ten, w, d, h]) => { NT[loai] = { loai, ten, w, d, h, nhom: g.nhom }; }));
   function ntNew(loai, x, y, rot) { const m = NT[loai] || { loai, ten: loai, w: 600, d: 600, h: 750 }; return { id: 'n' + Math.random().toString(36).slice(2, 8), loai: m.loai, ten: m.ten, x: x || 0, y: y || 0, rot: rot || 0, w: m.w, d: m.d, h: m.h }; }
+  function hexRgb(h) { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  const SAN = { go: { ten: 'Sàn gỗ', c: [181, 135, 88] }, gach: { ten: 'Gạch men', c: [222, 216, 204] }, da: { ten: 'Đá', c: [196, 198, 204] }, xm: { ten: 'Xi măng', c: [150, 150, 148] }, tham: { ten: 'Thảm', c: [128, 104, 92] } };
   function ntXform(it) { const r = (it.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r); return (lx, ly) => ({ x: it.x + lx * c - ly * s, y: it.y + lx * s + ly * c }); }
   function ntCorners(it) { const T = ntXform(it), w = it.w / 2, d = it.d / 2; return [T(-w, -d), T(w, -d), T(w, d), T(-w, d)]; }
   // ký hiệu 2D (toạ độ cục bộ): đoạn thẳng + vòng tròn
@@ -598,7 +601,9 @@
       case 'tam_dung': R(-w, -d, w, d); ln(-w, -d, w, d); C.push([0, 0, 40]); break;
       case 'bon_tam': R(-w, -d, w, d); R(-w + 80, -d + 80, w - 80, d - 80); C.push([w - 250, 0, 35]); break;
       case 'cay': C.push([0, 0, Math.min(w, d)]); C.push([0, 0, Math.min(w, d) * 0.45]); break;
-      case 'ghe': R(-w, -d, w, d); R(-w, -d, w, -d + 80); break;
+      case 'ghe': case 'ghe_an': R(-w, -d, w, d); R(-w, -d, w, -d + 80); break;
+      case 'giuong_tang': R(-w, -d, w, d); R(-w + 80, -d + 100, w - 80, -d + 400); ln(-w, -d, w, d); break;
+      case 'tu_giay': case 'tu_trung_bay': R(-w, -d, w, d); ln(-w, d, w, -d); break;
       case 'ke_tv': R(-w, -d, w, d); ln(-w * 0.8, -d + 40, w * 0.8, -d + 40); break;
       default: R(-w, -d, w, d);
     }
@@ -631,10 +636,14 @@
       case 'bon_tam': b(-w, -d, 0, w, d, h, trang); break;
       case 'tham': b(-w, -d, 0, w, d, Math.max(5, h), [178, 90, 70]); break;
       case 'cay': { const r = Math.min(w, d); b(-r * 0.5, -r * 0.5, 0, r * 0.5, r * 0.5, 350, [140, 90, 60]); b(-r, -r, 350, r, r, h, xanh); break; }
-      case 'ghe': b(-w, -d, 0, w, d, 450, vai); b(-w, -d, 450, w, -d + 60, h, vai); break;
+      case 'ghe': case 'ghe_an': b(-w, -d, 0, w, d, 450, it.loai === 'ghe_an' ? go : vai); b(-w, -d, 450, w, -d + 60, h, it.loai === 'ghe_an' ? go : vai); break;
+      case 'giuong_tang': b(-w, -d, 0, w, d, 350, go); b(-w + 20, -d + 20, 350, w - 20, d - 20, 500, ga); b(-w, -d, 1250, w, d, 1400, go); b(-w + 20, -d + 20, 1400, w - 20, d - 20, 1550, ga); chan4(-w, -d, w, d, h, 70, go); break;
+      case 'tu_trung_bay': b(-w, -d, 0, w, d, 800, go); b(-w, -d, 800, w, -d + 40, h, go); b(-w, -d, h - 40, w, d, h, go); b(-w + 20, -d + 40, 800, w - 20, d, h - 40, [190, 220, 235]); break;
       case 'tu_ao': case 'ke_sach': case 'ke_tv': case 'tab': b(-w, -d, 0, w, d, h, go); break;
       default: b(-w, -d, 0, w, d, h, go);
     }
+    const m = hexRgb(it.mau);
+    if (m && B.length) { const goc = B[0][6]; B.forEach(x => { if (x[6] === goc) x[6] = m; }); }
     return B;
   }
   // tự áp sát tường: lưng đồ (phía -d/2) dựa vào tường gần nhất trong khoảng tol (mm)
@@ -1142,7 +1151,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { polyToRoom, ntOverlap, ntAutoPlace, NOI_THAT, NT, ntNew, ntCorners, ntSymbol, ntBoxes, ntSnapWall, ntXform, plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { SAN, hexRgb, polyToRoom, ntOverlap, ntAutoPlace, NOI_THAT, NT, ntNew, ntCorners, ntSymbol, ntBoxes, ntSnapWall, ntXform, plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
