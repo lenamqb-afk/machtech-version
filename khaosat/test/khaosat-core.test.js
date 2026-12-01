@@ -164,4 +164,33 @@ t('lệch thiết kế quá dung sai → lớp LECH', () => {
   assert.ok(!red.some(x => x.startsWith('4005')));
 });
 
+t('nội thất: áp sát tường, 2D, 3D, DXF', () => {
+  const room = { id: 'p1', ten: 'Ngủ', x: 0, y: 0, cao: 3000, walls: KS.roomRect(4000, 3000), mo: [] };
+  const it = KS.ntNew('tu_ao', 2000, 2650, 10);
+  const sn = KS.ntSnapWall(it, [room], 300);
+  assert.ok(sn); near(sn.rot, 180, 1e-6); near(sn.y, 2700, 1e-6); near(sn.x, 2000, 1e-6);
+  Object.assign(it, sn);
+  const ys = KS.ntCorners(it).map(c => c.y).sort((a, b) => a - b); near(ys[3], 3000, 1e-6); near(ys[0], 2400, 1e-6);
+  // sát góc: không thò ra ngoài đầu tường
+  const g = KS.ntNew('giuong_doi', 300, 900, 0); const s2 = KS.ntSnapWall(g, [room], 300); Object.assign(g, s2);
+  KS.ntCorners(g).forEach(c => { assert.ok(c.x >= -1e-6 && c.x <= 4000 + 1e-6 && c.y >= -1e-6 && c.y <= 3000 + 1e-6, JSON.stringify(c)); });
+  assert.ok(!KS.ntSnapWall(KS.ntNew('ban_tra', 2000, 1500, 0), [room], 300));
+  Object.keys(KS.NT).forEach(k => { const x = KS.ntNew(k, 1000, 1000, 30); assert.ok(KS.ntSymbol(x).L.length + KS.ntSymbol(x).C.length > 0, k); assert.ok(KS.ntBoxes(x).length > 0, k); });
+  const D = KS.planDrawing([room], { noiThat: [it, g] });
+  assert.ok(D.lines.some(l => l.layer === 'NOI_THAT'));
+  const M = KS.plan3D([room], { noiThat: [it, g] });
+  assert.ok(M.faces.some(f => f.k === 'nt' && f.c));
+  const dxf = KS.toDxf(KS.drawingFromPages([{ kind: 'mb', rooms: [room], noiThat: [it, g], name: 'T1' }]));
+  assert.ok(dxf.includes('NOI_THAT'));
+  assert.ok(KS.plan3DDxf([room], { noiThat: [it] }).includes('NOI_THAT_3D'));
+  // tránh vùng cánh cửa
+  const rc = Object.assign({}, room, { mo: [{ wall: 0, loai: 'cua', cach: 1500, rong: 900, cao: 2100 }] });
+  const sf = KS.ntAutoPlace(KS.ntNew('tu_ao'), rc, []); const sf2 = KS.ntAutoPlace(KS.ntNew('ke_sach'), rc, [sf]);
+  [sf, sf2].forEach(x => KS.ntCorners(x).forEach(c => assert.ok(!(c.y < 900 && c.x > 1500 && c.x < 2400), x.loai + JSON.stringify(c))));
+  // tự tìm chỗ trống: 3 món không chồng nhau, đều nằm trong phòng
+  const ds = [];
+  ['giuong_doi', 'tu_ao', 'tab', 'ban_lv', 'ban_tra'].forEach(k => ds.push(KS.ntAutoPlace(KS.ntNew(k), room, ds)));
+  for (let i = 0; i < ds.length; i++) { KS.ntCorners(ds[i]).forEach(c => assert.ok(c.x > -1 && c.x < 4001 && c.y > -1 && c.y < 3001, ds[i].loai)); for (let j = 0; j < i; j++) assert.ok(!KS.ntOverlap(ds[i], ds[j]), ds[i].loai + '/' + ds[j].loai); }
+});
+
 console.log(n + ' bài kiểm tra đạt');

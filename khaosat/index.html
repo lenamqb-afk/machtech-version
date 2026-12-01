@@ -91,6 +91,9 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 #v3d .bar .btn{padding:7px 10px;font-size:13px}
 #v3d .bar .btn.act{background:var(--acc);color:#111}
 #v3d .goiY{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 10px);text-align:center;color:#9fb0c2;font-size:12px;pointer-events:none}
+  .ntLuoi{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ntLuoi button{background:var(--card,#1c2530);border:1px solid var(--line);color:inherit;border-radius:12px;padding:8px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.ntLuoi button b{font-size:22px;font-weight:400}.ntLuoi small{color:#8b9aab;font-size:10px}
 #kbDot{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:30;background:#0b3d24;color:#7ff0b0;border:1px solid #2fc477;border-radius:14px;padding:4px 10px;font-size:12px;display:none}
 .lech{color:#ff6b5b;font-weight:700}
 </style>
@@ -143,7 +146,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.3.1';
+const PHIEN_BAN = '1.4.0';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -291,7 +294,7 @@ function luuTrang() {
   } catch (e) { }
   CT.sua = Date.now(); luu();
 }
-const anhChup = () => PG.kind === 'mb' ? JSON.stringify({ rooms: PG.rooms }) : JSON.stringify({ pts: PG.pts, segs: PG.segs, texts: PG.texts });
+const anhChup = () => PG.kind === 'mb' ? JSON.stringify({ rooms: PG.rooms, noiThat: PG.noiThat || [] }) : JSON.stringify({ pts: PG.pts, segs: PG.segs, texts: PG.texts });
 function chup() { undo.push(anhChup()); if (undo.length > 80) undo.shift(); redo = []; cadCache = null; }
 function hoanTac() {
   if (pending) { ketThucChuoi(true); ve(); return; }
@@ -317,7 +320,7 @@ const toImg = (x, y) => ({ x: (x - V.tx) / V.s, y: (y - V.ty) / V.s });
 const P = id => PG.pts.find(p => p.id === id);
 
 const TOOLS_ANH = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn</span></button><button data-t="dim" onclick="chonCong(\'dim\')">📏<span>Kích thước</span></button><button data-t="net" onclick="chonCong(\'net\')">✏️<span>Nét</span></button><button data-t="chu" onclick="chonCong(\'chu\')">🔤<span>Chữ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button data-t="cad" onclick="batCad()">📐<span>Bản vẽ</span></button>';
-const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button><button onclick="mo3D()">🧊<span>3D</span></button>';
+const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button><button onclick="moKhoNT()">🛋<span>Nội thất</span></button><button onclick="mo3D()">🧊<span>3D</span></button>';
 function chonCong(t) {
   if (t !== 'net') ketThucChuoi(true);
   if (CAD) { CAD = false; if (VS) V = VS; }
@@ -509,6 +512,7 @@ cv.addEventListener('pointermove', e => {
   if (gest && gest.k === 'pinch') { capNhatPinch(); return; }
   if (!gest) return;
   if (gest.k === 'mbKeo') { mbMove(e); return; }
+  if (gest.k === 'ntKeo') { ntMove(e); return; }
   if (gest.k === 'pan') { const dx = e.offsetX - gest.x, dy = e.offsetY - gest.y; if (Math.abs(dx) + Math.abs(dy) > 6) gest.moved = true; if (gest.moved) { V.tx = gest.tx + dx; V.ty = gest.ty + dy; ve(); } }
   else if (gest.k === 'dời' || gest.k === 'dời chữ') {
     if (!gest.moved && Math.abs(e.offsetX - gest.x) + Math.abs(e.offsetY - gest.y) > 6) { gest.moved = true; chup(); }
@@ -789,7 +793,7 @@ function moCaiDat() {
 }
 
 // ============================================================ vẽ bản vẽ vector (dùng chung: xem CAD, mặt bằng, nền AutoCAD)
-const MAU_LOP = { NET: '#ffffff', KICH_THUOC: '#3ddc84', GHI_CHU: '#ffe27a', TIEU_DE: '#6fd3ff', DIEN_TICH: '#ff7ad9', TUONG: '#ffffff', CUA: '#ff8a7a', PHONG: '#ffe27a', LECH: '#ff5b4b' };
+const MAU_LOP = { NET: '#ffffff', KICH_THUOC: '#3ddc84', GHI_CHU: '#ffe27a', TIEU_DE: '#6fd3ff', DIEN_TICH: '#ff7ad9', TUONG: '#ffffff', CUA: '#ff8a7a', PHONG: '#ffe27a', LECH: '#ff5b4b', NOI_THAT: '#d9a46c' };
 // vẽ D (toạ độ mm, y lên) lên g với khung nhìn v: màn = (X*s+tx, ty-Y*s)
 function veD(g, D, v, mau, lw) {
   const X = x => x * v.s + v.tx, Y = y => v.ty - y * v.s;
@@ -872,7 +876,7 @@ function trangMatBang() {
   CT.trang.push(p); luu(); moTrang(CT.trang.length - 1);
   setTimeout(() => moPhongMoi(), 300);
 }
-function mbD() { return KS.planDrawing(PG.rooms, { day: PG.day || 100 }); }
+function mbD() { return KS.planDrawing(PG.rooms, { day: PG.day || 100, noiThat: PG.noiThat }); }
 function mbVua() {
   const r = $('cv').getBoundingClientRect();
   if (!PG.rooms.length) { V = { s: r.width / 8000, tx: r.width * 0.1, ty: r.height * 0.8 }; return; }
@@ -903,6 +907,9 @@ function veMB() {
     const w = KS.roomWorld(rs).pts, a = w[MB.wall], b = w[(MB.wall + 1) % w.length];
     if (a && b) { ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X(a.x), Y(a.y)); ctx.lineTo(X(b.x), Y(b.y)); ctx.stroke(); }
   }
+  // đồ nội thất đang chọn
+  const nts = (PG.noiThat || []).find(x => x.id === MB.nt);
+  if (nts) { const c = KS.ntCorners(nts); ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.beginPath(); c.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); }
   // ảnh gắn phòng + sai số khép kín
   const warn = [];
   for (const room of PG.rooms) {
@@ -913,8 +920,12 @@ function veMB() {
   const wEl = $('warns'); wEl.innerHTML = warn.map(esc).join('<br>'); wEl.style.display = warn.length ? 'block' : 'none';
   $('loupe').style.display = 'none'; $('doDai').style.display = 'none';
 }
-function mbTim(sx, sy) { // chạm: tường gần nhất, hoặc phòng chứa điểm
+function mbTim(sx, sy, boQuaNT) { // chạm: đồ nội thất, tường gần nhất, hoặc phòng chứa điểm
   const q = { x: (sx - V.tx) / V.s, y: (V.ty - sy) / V.s }, tol = 18 / V.s;
+  if (!boQuaNT) for (const it of (PG.noiThat || []).slice().reverse()) {
+    const r = -(it.rot || 0) * Math.PI / 180, dx = q.x - it.x, dy = q.y - it.y, lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r), m = 6 / V.s;
+    if (Math.abs(lx) < it.w / 2 - m && Math.abs(ly) < it.d / 2 - m) return { nt: it, q };
+  }
   let best = null, bd = tol;
   for (const room of PG.rooms) {
     const w = KS.roomWorld(room).pts;
@@ -926,12 +937,13 @@ function mbTim(sx, sy) { // chạm: tường gần nhất, hoặc phòng chứa 
 }
 function trongDaGiac(p, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
 function mbDown(e) {
-  const h = mbTim(e.offsetX, e.offsetY);
+  const h = mbTim(e.offsetX, e.offsetY, TOOL === 'cua' || TOOL === 'cuaso');
+  if (h.nt) { gest = { k: 'ntKeo', nt: h.nt, x: e.offsetX, y: e.offsetY, x0: h.nt.x, y0: h.nt.y, moved: false }; return; }
   if (TOOL === 'cua' || TOOL === 'cuaso') {
     if (h.room && h.wall != null) themMo(h.room, h.wall, h.q, TOOL); else toast('Chạm vào một bức tường để đặt ' + (TOOL === 'cua' ? 'cửa đi' : 'cửa sổ'));
     gest = null; return;
   }
-  if (h.room) { gest = { k: 'mbKeo', room: h.room, wall: h.wall, x: e.offsetX, y: e.offsetY, x0: h.room.x || 0, y0: h.room.y || 0, moved: false }; return; }
+  if (h.room) { const w = KS.roomWorld(h.room).pts, kem = (PG.noiThat || []).filter(it => trongDaGiac(it, w)).map(it => [it, it.x, it.y]); gest = { k: 'mbKeo', room: h.room, wall: h.wall, x: e.offsetX, y: e.offsetY, x0: h.room.x || 0, y0: h.room.y || 0, kem, moved: false }; return; }
   gest = { k: 'pan', x: e.offsetX, y: e.offsetY, tx: V.tx, ty: V.ty, moved: false, mbTrong: true };
 }
 function mbMove(e) {
@@ -939,7 +951,18 @@ function mbMove(e) {
   if (!g.moved && Math.abs(dx) + Math.abs(dy) > 6) { g.moved = true; chupMB(); MB.sel = g.room.id; MB.wall = null; }
   if (!g.moved) return;
   g.room.x = g.x0 + dx / V.s; g.room.y = g.y0 - dy / V.s;
-  hutPhong(g.room); ve();
+  hutPhong(g.room);
+  (g.kem || []).forEach(([it, x, y]) => { it.x = x + g.room.x - g.x0; it.y = y + g.room.y - g.y0; }); // đồ trong phòng đi theo phòng
+  ve();
+}
+function ntMove(e) {
+  const g = gest, dx = e.offsetX - g.x, dy = e.offsetY - g.y;
+  if (!g.moved && Math.abs(dx) + Math.abs(dy) > 6) { g.moved = true; chupMB(); MB.nt = g.nt.id; MB.sel = null; MB.wall = null; }
+  if (!g.moved) return;
+  g.nt.x = g.x0 + dx / V.s; g.nt.y = g.y0 - dy / V.s;
+  const sn = KS.ntSnapWall(g.nt, PG.rooms, 28 / V.s); // gần tường: tự quay lưng vào tường và áp sát
+  if (sn) { g.nt.x = sn.x; g.nt.y = sn.y; g.nt.rot = sn.rot; }
+  ve();
 }
 // hút phòng theo từng trục: mép trong phòng đang kéo khớp mép ngoài phòng khác (tường dùng chung) hoặc thẳng mép trong
 function hutPhong(room) {
@@ -956,15 +979,56 @@ function hutPhong(room) {
   if (bx != null) room.x += bx; if (by != null) room.y += by;
 }
 function mbUp(g) {
+  if (g.k === 'ntKeo') { if (g.moved) { luu(); ve(); return; } MB.nt = g.nt.id; MB.sel = null; MB.wall = null; ve(); moNT(g.nt); return; }
   if (g.k === 'mbKeo') {
     if (g.moved) { luu(); ve(); return; }
     MB.sel = g.room.id; MB.wall = g.wall; ve();
     if (g.wall != null) moTuong(g.room, g.wall); else moPhong(g.room);
     return;
   }
-  if (g.k === 'pan' && !g.moved) { MB.sel = null; MB.wall = null; ve(); }
+  if (g.k === 'pan' && !g.moved) { MB.sel = null; MB.wall = null; MB.nt = null; ve(); }
 }
-const chupMB = () => { undo.push(JSON.stringify({ rooms: PG.rooms })); if (undo.length > 80) undo.shift(); redo = []; };
+const chupMB = () => { undo.push(JSON.stringify({ rooms: PG.rooms, noiThat: PG.noiThat || [] })); if (undo.length > 80) undo.shift(); redo = []; };
+
+
+// ---- nội thất: thư viện, đặt, sửa
+const ICON_NT = { giuong_doi: '🛏', giuong_don: '🛏', tu_ao: '🚪', tab: '▫️', ban_phan: '🪞', sofa3: '🛋', sofa_l: '🛋', ghe_don: '💺', ban_tra: '☕', ke_tv: '📺', tham: '🟫', tu_bep: '🍳', tu_bep_tren: '🗄', tu_lanh: '🧊', ban_an4: '🍽', ban_an6: '🍽', ban_tron: '⭕', bon_cau: '🚽', lavabo: '🚰', tam_dung: '🚿', bon_tam: '🛁', may_giat: '🫧', ban_lv: '🖥', ghe: '🪑', ke_sach: '📚', cay: '🪴', dieu_hoa: '❄️' };
+function moKhoNT() {
+  if (!PG.rooms.length) { toast('Hãy tạo phòng trước'); return; }
+  let h = '<h2>🛋 Thêm nội thất <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted" style="margin-bottom:6px">Chọn món đồ. Kéo đồ lại gần tường, app tự quay lưng vào tường và áp sát. Chạm vào đồ để sửa kích thước, xoay.</div>';
+  KS.NOI_THAT.forEach(g => {
+    h += '<label class="f">' + esc(g.nhom) + '</label><div class="ntLuoi">' + g.ds.map(([k, ten, w, d]) => '<button onclick="themNT(\'' + k + '\')"><b>' + (ICON_NT[k] || '▫️') + '</b>' + esc(ten) + '<small>' + w + '×' + d + '</small></button>').join('') + '</div>';
+  });
+  moModal(h);
+}
+function themNT(loai) {
+  chupMB(); PG.noiThat = PG.noiThat || [];
+  const room = PG.rooms.find(r => r.id === MB.sel) || PG.rooms[0], c = KS.polyCentroid(KS.roomWorld(room).pts);
+  const it = KS.ntAutoPlace(KS.ntNew(loai, c.x, c.y, room.rot || 0), room, PG.noiThat);
+  PG.noiThat.push(it); MB.nt = it.id; MB.sel = null; MB.wall = null; luu(); dongModal(); ve();
+  toast(it.ten + ' · kéo để dời, chạm để sửa', 1500);
+}
+function moNT(it) {
+  O_LZ = null;
+  moModal('<h2>' + (ICON_NT[it.loai] || '▫️') + ' ' + esc(it.ten) + ' <button class="ib x" onclick="dongModal()">✕</button></h2>' + dongLz() +
+    '<label class="f">Tên</label><input type="text" id="ntTen" value="' + esc(it.ten) + '">' +
+    '<div class="row"><div style="flex:1">' + oSo('ntW', 'Ngang', it.w) + '</div><div style="flex:1">' + oSo('ntD', 'Sâu', it.d) + '</div><div style="flex:1">' + oSo('ntH', 'Cao', it.h) + '</div></div>' +
+    '<label class="f">Xoay</label><div class="row"><button class="btn sm" onclick="xoayNT(\'' + it.id + '\',-90)">⟲ 90°</button><button class="btn sm" onclick="xoayNT(\'' + it.id + '\',90)">⟳ 90°</button><button class="btn sm" onclick="xoayNT(\'' + it.id + '\',-15)">−15°</button><button class="btn sm" onclick="xoayNT(\'' + it.id + '\',15)">+15°</button><span class="muted">' + Math.round(it.rot || 0) + '°</span></div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn sm" onclick="nhanBanNT(\'' + it.id + '\')">⧉ Nhân bản</button><button class="btn sm bad" onclick="xoaNT(\'' + it.id + '\')">🗑 Xóa</button></div>' +
+    '<div style="height:10px"></div><button class="btn pri full" onclick="luuNT(\'' + it.id + '\')">✓ Lưu</button>');
+  setTimeout(() => { if (LZ.ok) O_LZ = $('ntW'); }, 50);
+}
+const timNT = id => (PG.noiThat || []).find(x => x.id === id);
+function luuNT(id) {
+  const it = timNT(id); if (!it) return; chupMB();
+  const v = k => docSo($(k).value); const w = v('ntW'), d = v('ntD'), h = v('ntH');
+  if (w > 0) it.w = w; if (d > 0) it.d = d; if (h > 0) it.h = h; it.ten = $('ntTen').value.trim() || it.ten;
+  const sn = KS.ntSnapWall(it, PG.rooms, 30); if (sn) Object.assign(it, { x: sn.x, y: sn.y, rot: sn.rot });
+  luu(); dongModal(); ve();
+}
+function xoayNT(id, g) { const it = timNT(id); if (!it) return; chupMB(); it.rot = (((it.rot || 0) + g) % 360 + 360) % 360; luu(); ve(); moNT(it); }
+function nhanBanNT(id) { const it = timNT(id); if (!it) return; chupMB(); const c = Object.assign({}, it, { id: 'n' + Math.random().toString(36).slice(2, 8) }); const r = (it.rot || 0) * Math.PI / 180; c.x += Math.cos(r) * (it.w + 50); c.y += Math.sin(r) * (it.w + 50); PG.noiThat.push(c); MB.nt = c.id; luu(); dongModal(); ve(); }
+function xoaNT(id) { chupMB(); PG.noiThat = (PG.noiThat || []).filter(x => x.id !== id); MB.nt = null; luu(); dongModal(); ve(); }
 
 // ---- nhập số (ô đang chọn nhận số từ thước laser, rồi nhảy sang ô kế)
 let O_LZ = null; // ô input đang nhận số laser
@@ -1161,7 +1225,7 @@ function xuatAnh() {
   if (PG.kind === 'mb') {
     const D = mbD(), b = KS.boxOf(D), W = 2400, H = Math.round(W * Math.max(0.4, (b.y1 - b.y0) / Math.max(1, b.x1 - b.x0)));
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    veD(g, D, khungD(D, W, H, 0.92), l => l === 'PHONG' ? '#b35c00' : l === 'CUA' ? '#c0392b' : l === 'KICH_THUOC' ? '#1f7a3f' : '#111', 2.2);
+    veD(g, D, khungD(D, W, H, 0.92), l => l === 'NOI_THAT' ? '#8a5a2b' : l === 'PHONG' ? '#b35c00' : l === 'CUA' ? '#c0392b' : l === 'KICH_THUOC' ? '#1f7a3f' : '#111', 2.2);
     c.toBlob(bl => guiFile(bl, tenFile(CT.ten + '-' + PG.ten) + '.png'), 'image/png'); return;
   }
   const c = document.createElement('canvas'); c.width = PG.w; c.height = PG.h;
@@ -1198,7 +1262,7 @@ function mo3D() {
 }
 function dong3D() { $('v3d').classList.remove('on'); }
 function dung3D(khung) {
-  V3.M = KS.plan3D(PG.rooms, { day: PG.day || 100, catCao: V3.cat ? 1200 : 0 });
+  V3.M = KS.plan3D(PG.rooms, { day: PG.day || 100, catCao: V3.cat ? 1200 : 0, noiThat: PG.noiThat });
   $('v3Cat').classList.toggle('act', V3.cat);
   // chia mặt dài thành đoạn ngắn để vẽ chồng đúng thứ tự
   const F = [];
@@ -1208,11 +1272,11 @@ function dung3D(khung) {
       const L = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), n = Math.min(12, Math.ceil(L / 700));
       if (n > 1) {
         const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-        for (let i = 0; i < n; i++) F.push({ k: f.k, p: [lerp(p[0], p[1], i / n), lerp(p[0], p[1], (i + 1) / n), lerp(p[3], p[2], (i + 1) / n), lerp(p[3], p[2], i / n)], e: [1, i === n - 1, 1, i === 0] });
+        for (let i = 0; i < n; i++) F.push({ k: f.k, c: f.c, p: [lerp(p[0], p[1], i / n), lerp(p[0], p[1], (i + 1) / n), lerp(p[3], p[2], (i + 1) / n), lerp(p[3], p[2], i / n)], e: [1, i === n - 1, 1, i === 0] });
         continue;
       }
     }
-    F.push({ k: f.k, p, e: p.map(() => 1) });
+    F.push({ k: f.k, c: f.c, p, e: p.map(() => 1) });
   }
   F.forEach(f => { // pháp tuyến cho đổ bóng
     const [a, b, c] = f.p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -1261,7 +1325,7 @@ function ve3D(cv, nen, sc) {
   const san = ds.filter(d => d.f.k === 'san'), khac = ds.filter(d => d.f.k !== 'san').sort((a, b) => b.z - a.z);
   g.lineJoin = 'round';
   for (const d of san.concat(khac)) {
-    const c = MAU3[d.f.k], k = d.f.sh;
+    const c = d.f.c || MAU3[d.f.k], k = d.f.sh;
     g.beginPath(); d.q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
     g.fillStyle = d.f.k === 'kinh' ? 'rgba(120,190,255,.38)' : 'rgb(' + c.map(v => Math.round(v * k)).join(',') + ')';
     g.fill();
@@ -1320,15 +1384,15 @@ function glKhoi() {
 function glDung() {
   const gl = glKhoi(); if (!gl) return;
   const nhom = { dac: [], kinh: [], canh: [] };
-  const mau = (k, sh) => (k === 'kinh' ? [0.47, 0.75, 1] : MAU3[k].map(v => v * sh / 255));
+  const mau = (k, sh, c) => (k === 'kinh' ? [0.47, 0.75, 1] : (c || MAU3[k]).map(v => v * sh / 255));
   const day = (arr, q, c) => arr.push(q[0], q[1], q[2], c[0], c[1], c[2]);
   for (const f of V3.M.faces) {
     const [a, b, c] = f.p, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1;
-    const sh = 0.62 + 0.38 * Math.abs((n[0] * 0.35 + n[1] * 0.55 + n[2] * 0.76) / l), col = mau(f.k, sh);
+    const sh = 0.62 + 0.38 * Math.abs((n[0] * 0.35 + n[1] * 0.55 + n[2] * 0.76) / l), col = mau(f.k, sh, f.c);
     const arr = f.k === 'kinh' ? nhom.kinh : nhom.dac;
     for (let i = 1; i < f.p.length - 1; i++) { day(arr, f.p[0], col); day(arr, f.p[i], col); day(arr, f.p[i + 1], col); }
-    if (f.k !== 'san' && f.k !== 'kinh') { const ce = [0.2, 0.2, 0.2]; f.p.forEach((q, i) => { day(nhom.canh, q, ce); day(nhom.canh, f.p[(i + 1) % f.p.length], ce); }); }
+    if (f.k !== 'san' && f.k !== 'kinh') { const ce = f.k === 'nt' ? [0.35, 0.3, 0.25] : [0.2, 0.2, 0.2]; f.p.forEach((q, i) => { day(nhom.canh, q, ce); day(nhom.canh, f.p[(i + 1) % f.p.length], ce); }); }
   }
   for (const k in nhom) {
     if (!G3.b[k]) G3.b[k] = gl.createBuffer();
@@ -1371,7 +1435,7 @@ function veNhan3D(g, C) {
 }
 function xuat3D() {
   if (!PG || PG.kind !== 'mb' || !PG.rooms.length) { toast('Chưa có phòng nào'); return; }
-  const dxf = KS.plan3DDxf(PG.rooms, { day: PG.day || 100 });
+  const dxf = KS.plan3DDxf(PG.rooms, { day: PG.day || 100, noiThat: PG.noiThat });
   guiFile(new Blob([dxf], { type: 'application/dxf' }), tenFile(CT.ten + '-' + PG.ten) + '-3D.dxf');
 }
 function anh3D() {

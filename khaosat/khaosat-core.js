@@ -197,7 +197,7 @@
     let ox = 0;
     for (const pg of pages) {
       if (pg.kind === 'mb') { // mặt bằng
-        const P = planDrawing(pg.rooms || [], { day: pg.day || 100, title: pg.name });
+        const P = planDrawing(pg.rooms || [], { day: pg.day || 100, title: pg.name, noiThat: pg.noiThat });
         const b = boxOf(P); mergeShift(D, P, ox - b.x0, -b.y0); ox += (b.x1 - b.x0) + opts.gap; continue;
       }
       const bg = pg.cad && opts.bg && opts.bg[pg.id];
@@ -313,7 +313,7 @@
     return o;
   }
 
-  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6], ['TUONG', 7], ['CUA', 1], ['PHONG', 2], ['LECH', 1], ['TUONG_3D', 8], ['SAN_3D', 9], ['KINH_3D', 5]];
+  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6], ['TUONG', 7], ['CUA', 1], ['PHONG', 2], ['LECH', 1], ['TUONG_3D', 8], ['SAN_3D', 9], ['KINH_3D', 5], ['NOI_THAT', 30], ['NOI_THAT_3D', 30]];
 
   function toDxf(D) {
     const o = [];
@@ -482,6 +482,16 @@
         khoi(t0, L, 0, H, catH);
       }
     }
+    for (const it of opts.noiThat || []) {
+      const T = ntXform(it);
+      for (const [x0, y0, z0, x1, y1, z1, c] of ntBoxes(it)) {
+        const p = [T(x0, y0), T(x1, y0), T(x1, y1), T(x0, y1)], P = (q, z) => [q.x, q.y, z];
+        const add = (...q) => F.push({ k: 'nt', c, p: q });
+        add(P(p[0], z1), P(p[1], z1), P(p[2], z1), P(p[3], z1));
+        if (z0 > 1) add(P(p[0], z0), P(p[1], z0), P(p[2], z0), P(p[3], z0));
+        for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; add(P(a, z0), P(b, z0), P(b, z1), P(a, z1)); }
+      }
+    }
     return { faces: F, labels };
   }
   // chia đa giác đơn thành tam giác (cắt tai)
@@ -504,7 +514,7 @@
   }
   // DXF 3D (3DFACE) từ mô hình 3D
   function plan3DDxf(rooms, opts) {
-    const M = plan3D(rooms, opts), lay = { tuong: 'TUONG_3D', cat: 'TUONG_3D', san: 'SAN_3D', kinh: 'KINH_3D' };
+    const M = plan3D(rooms, opts), lay = { tuong: 'TUONG_3D', cat: 'TUONG_3D', san: 'SAN_3D', kinh: 'KINH_3D', nt: 'NOI_THAT_3D' };
     const faces = [];
     M.faces.forEach(f => { (f.p.length <= 4 ? [f.p] : triangulate(f.p.map(q => ({ x: q[0], y: q[1], z: q[2] }))).map(t => t.map(q => [q.x, q.y, q.z]))).forEach(p => faces.push({ p, layer: lay[f.k] })); });
     return toDxf({ lines: [], arcs: [], texts: M.labels.map(l => ({ x: l.x, y: l.y, h: 200, s: l.s, rot: 0, layer: 'PHONG', align: 1 })), faces });
@@ -524,6 +534,170 @@
     const u = m[2] || (/\//.test(m[1]) ? 'in' : (macDinh || 'mm'));
     const k = { mm: 1, cm: 10, dm: 100, m: 1000, in: 25.4, inch: 25.4, '"': 25.4, ft: 304.8, "'": 304.8 }[u];
     return v * k;
+  }
+
+
+  // ------------------------------------------------------------------ nội thất (đồ đặt trên mặt bằng)
+  // món đồ: { id, loai, ten, x, y (tâm, mm), rot (độ), w (ngang), d (sâu), h (cao) } — lưng ở phía -d/2 (sát tường)
+  const NOI_THAT = [
+    { nhom: 'Phòng ngủ', ds: [['giuong_doi', 'Giường đôi', 1600, 2000, 450], ['giuong_don', 'Giường đơn', 1200, 2000, 450], ['tu_ao', 'Tủ quần áo', 1800, 600, 2200], ['tab', 'Tab đầu giường', 450, 400, 500], ['ban_phan', 'Bàn phấn', 1000, 450, 750]] },
+    { nhom: 'Phòng khách', ds: [['sofa3', 'Sofa 3 chỗ', 2100, 900, 850], ['sofa_l', 'Sofa góc L', 2600, 1700, 850], ['ghe_don', 'Ghế bành', 850, 850, 850], ['ban_tra', 'Bàn trà', 1100, 600, 420], ['ke_tv', 'Kệ TV', 1800, 400, 500], ['tham', 'Thảm', 2000, 1400, 10]] },
+    { nhom: 'Bếp & ăn', ds: [['tu_bep', 'Tủ bếp dưới', 2400, 600, 850], ['tu_bep_tren', 'Tủ bếp trên', 2400, 350, 700], ['tu_lanh', 'Tủ lạnh', 700, 700, 1800], ['ban_an4', 'Bàn ăn 4 ghế', 1400, 800, 750], ['ban_an6', 'Bàn ăn 6 ghế', 1800, 900, 750], ['ban_tron', 'Bàn tròn', 1000, 1000, 750]] },
+    { nhom: 'Vệ sinh', ds: [['bon_cau', 'Bồn cầu', 400, 700, 750], ['lavabo', 'Lavabo', 600, 450, 850], ['tam_dung', 'Tắm đứng', 900, 900, 2000], ['bon_tam', 'Bồn tắm', 1600, 750, 550], ['may_giat', 'Máy giặt', 600, 600, 850]] },
+    { nhom: 'Làm việc & khác', ds: [['ban_lv', 'Bàn làm việc', 1200, 600, 750], ['ghe', 'Ghế', 450, 450, 850], ['ke_sach', 'Kệ sách', 900, 350, 1800], ['cay', 'Chậu cây', 500, 500, 1200], ['dieu_hoa', 'Điều hòa', 900, 250, 300]] },
+  ];
+  const NT = {}; NOI_THAT.forEach(g => g.ds.forEach(([loai, ten, w, d, h]) => { NT[loai] = { loai, ten, w, d, h, nhom: g.nhom }; }));
+  function ntNew(loai, x, y, rot) { const m = NT[loai] || { loai, ten: loai, w: 600, d: 600, h: 750 }; return { id: 'n' + Math.random().toString(36).slice(2, 8), loai: m.loai, ten: m.ten, x: x || 0, y: y || 0, rot: rot || 0, w: m.w, d: m.d, h: m.h }; }
+  function ntXform(it) { const r = (it.rot || 0) * DEG, c = Math.cos(r), s = Math.sin(r); return (lx, ly) => ({ x: it.x + lx * c - ly * s, y: it.y + lx * s + ly * c }); }
+  function ntCorners(it) { const T = ntXform(it), w = it.w / 2, d = it.d / 2; return [T(-w, -d), T(w, -d), T(w, d), T(-w, d)]; }
+  // ký hiệu 2D (toạ độ cục bộ): đoạn thẳng + vòng tròn
+  function ntSymbol(it) {
+    const w = it.w / 2, d = it.d / 2, L = [], C = [];
+    const R = (x0, y0, x1, y1) => { L.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]); };
+    const ln = (a, b, c, e) => L.push([a, b, c, e]);
+    switch (it.loai) {
+      case 'giuong_doi': case 'giuong_don': {
+        R(-w, -d, w, d); const pw = it.loai === 'giuong_doi' ? (it.w - 300) / 2 : it.w - 300;
+        R(-w, -d, w, -d + 60); // đầu giường
+        if (it.loai === 'giuong_doi') { R(-w + 100, -d + 110, -w + 100 + pw, -d + 450); R(w - 100 - pw, -d + 110, w - 100, -d + 450); } else R(-w + 150, -d + 110, w - 150, -d + 450);
+        ln(-w, -d + it.d * 0.35, w, -d + it.d * 0.35); ln(-w, -d + it.d * 0.35, -w + 250, -d + it.d * 0.35 + 250); break;
+      }
+      case 'sofa3': case 'ghe_don': {
+        R(-w, -d, w, d); const a = Math.min(180, it.w * 0.12), b = Math.min(220, it.d * 0.25);
+        R(-w, -d, w, -d + b); R(-w, -d + b, -w + a, d); R(w - a, -d + b, w, d);
+        if (it.loai === 'sofa3') { const k = (it.w - 2 * a) / 3; ln(-w + a + k, -d + b, -w + a + k, d); ln(-w + a + 2 * k, -d + b, -w + a + 2 * k, d); }
+        break;
+      }
+      case 'sofa_l': { const b = 220, s = 900; L.push([-w, -d, w, -d], [w, -d, w, -d + s], [w, -d + s, -w + s, -d + s], [-w + s, -d + s, -w + s, d], [-w + s, d, -w, d], [-w, d, -w, -d]); L.push([-w, -d + b, w, -d + b], [-w + b, -d + b, -w + b, d]); break; }
+      case 'ban_an4': case 'ban_an6': {
+        R(-w, -d, w, d); const n = it.loai === 'ban_an6' ? 3 : 2, cw = 420, cd = 400, gap = it.w / n;
+        for (let i = 0; i < n; i++) { const cx = -w + gap * (i + 0.5); R(cx - cw / 2, -d - cd - 50, cx + cw / 2, -d - 50); R(cx - cw / 2, d + 50, cx + cw / 2, d + cd + 50); }
+        break;
+      }
+      case 'ban_tron': C.push([0, 0, Math.min(w, d)]); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, r = Math.min(w, d) + 250; C.push([Math.cos(a) * r, Math.sin(a) * r, 210]); } break;
+      case 'tu_ao': case 'ke_sach': R(-w, -d, w, d); ln(-w, d, w, -d); if (it.loai === 'tu_ao') ln(0, -d, 0, d); break;
+      case 'tu_lanh': case 'may_giat': R(-w, -d, w, d); if (it.loai === 'tu_lanh') { ln(-w, -d, w, d); ln(-w, d, w, -d); } else C.push([0, 40, Math.min(w, d) * 0.65]); break;
+      case 'tu_bep': { R(-w, -d, w, d); ln(-w, d - 40, w, d - 40); const k = Math.min(260, it.w / 6); if (it.w >= 1800) { [[-w + 500, -60], [-w + 500 + 2 * k, -60]].forEach(([cx, cy]) => { C.push([cx, cy, 90]); }); R(w - 1000, -d + 80, w - 200, d - 120); } break; }
+      case 'tu_bep_tren': case 'dieu_hoa': R(-w, -d, w, d); L.push([-w, -d, w, d]); break;
+      case 'bon_cau': R(-w, -d, w, -d + 200); C.push([0, -d + 200 + (it.d - 200) / 2, Math.min(w * 0.9, (it.d - 200) / 2)]); break;
+      case 'lavabo': R(-w, -d, w, d); C.push([0, 20, Math.min(w, d) * 0.6]); break;
+      case 'tam_dung': R(-w, -d, w, d); ln(-w, -d, w, d); C.push([0, 0, 40]); break;
+      case 'bon_tam': R(-w, -d, w, d); R(-w + 80, -d + 80, w - 80, d - 80); C.push([w - 250, 0, 35]); break;
+      case 'cay': C.push([0, 0, Math.min(w, d)]); C.push([0, 0, Math.min(w, d) * 0.45]); break;
+      case 'ghe': R(-w, -d, w, d); R(-w, -d, w, -d + 80); break;
+      case 'ke_tv': R(-w, -d, w, d); ln(-w * 0.8, -d + 40, w * 0.8, -d + 40); break;
+      default: R(-w, -d, w, d);
+    }
+    return { L, C };
+  }
+  // khối 3D cục bộ [x0,y0,z0,x1,y1,z1, màu]
+  function ntBoxes(it) {
+    const w = it.w / 2, d = it.d / 2, h = it.h || 750, B = [];
+    const go = [168, 124, 82], trang = [235, 235, 232], vai = [120, 128, 150], ga = [226, 222, 214], ti = [90, 92, 98], xanh = [96, 150, 90];
+    const b = (x0, y0, z0, x1, y1, z1, c) => B.push([x0, y0, z0, x1, y1, z1, c]);
+    const chan4 = (x0, y0, x1, y1, z1, t, c) => { b(x0, y0, 0, x0 + t, y0 + t, z1, c); b(x1 - t, y0, 0, x1, y0 + t, z1, c); b(x0, y1 - t, 0, x0 + t, y1, z1, c); b(x1 - t, y1 - t, 0, x1, y1, z1, c); };
+    switch (it.loai) {
+      case 'giuong_doi': case 'giuong_don': b(-w, -d, 0, w, d, 300, go); b(-w + 20, -d + 60, 300, w - 20, d - 20, h, ga); b(-w, -d, 0, w, -d + 60, 1000, go);
+        if (it.loai === 'giuong_doi') { const pw = (it.w - 300) / 2; b(-w + 100, -d + 110, h, -w + 100 + pw, -d + 450, h + 120, trang); b(w - 100 - pw, -d + 110, h, w - 100, -d + 450, h + 120, trang); } else b(-w + 150, -d + 110, h, w - 150, -d + 450, h + 120, trang);
+        b(-w + 10, -d + it.d * 0.35, h, w - 10, d - 10, h + 40, [150, 170, 200]); break;
+      case 'sofa3': case 'ghe_don': { const a = Math.min(180, it.w * 0.12), bb = Math.min(220, it.d * 0.25); b(-w, -d, 0, w, d, 420, vai); b(-w, -d, 420, w, -d + bb, h, vai); b(-w, -d + bb, 420, -w + a, d, 600, vai); b(w - a, -d + bb, 420, w, d, 600, vai); break; }
+      case 'sofa_l': { const s = 900; b(-w, -d, 0, w, -d + s, 420, vai); b(-w, -d + s, 0, -w + s, d, 420, vai); b(-w, -d, 420, w, -d + 220, h, vai); b(-w, -d + 220, 420, -w + 220, d, h, vai); break; }
+      case 'ban_an4': case 'ban_an6': case 'ban_lv': case 'ban_tra': case 'ban_phan': {
+        b(-w, -d, h - 30, w, d, h, go); chan4(-w + 30, -d + 30, w - 30, d - 30, h - 30, 50, go);
+        if (it.loai === 'ban_an4' || it.loai === 'ban_an6') { const n = it.loai === 'ban_an6' ? 3 : 2, gap = it.w / n; for (let i = 0; i < n; i++) { const cx = -w + gap * (i + 0.5); [[-d - 450, -d - 50, -d - 450], [d + 50, d + 450, d + 410]].forEach(([y0, y1, yb]) => { b(cx - 210, y0, 0, cx + 210, y1, 450, vai); b(cx - 210, yb, 450, cx + 210, yb + 40, 900, vai); }); } }
+        break;
+      }
+      case 'ban_tron': { const r = Math.min(w, d) * 0.7; b(-r, -r, h - 30, r, r, h, go); b(-40, -40, 0, 40, 40, h - 30, go); break; }
+      case 'tu_bep': b(-w, -d, 0, w, d, h - 30, trang); b(-w, -d, h - 30, w, d + 20, h, ti); break;
+      case 'tu_bep_tren': b(-w, -d, 1500, w, d, 1500 + h, trang); break;
+      case 'dieu_hoa': b(-w, -d, 2200, w, d, 2200 + h, trang); break;
+      case 'tu_lanh': case 'may_giat': case 'lavabo': b(-w, -d, 0, w, d, h, it.loai === 'tu_lanh' ? [200, 204, 210] : trang); break;
+      case 'bon_cau': b(-w, -d, 0, w, -d + 200, h, trang); b(-w + 20, -d + 200, 0, w - 20, d, 400, trang); break;
+      case 'tam_dung': b(-w, -d, 0, w, d, 60, trang); b(-w, d - 10, 60, w, d, h, [170, 210, 235]); b(w - 10, -d, 60, w, d, h, [170, 210, 235]); break;
+      case 'bon_tam': b(-w, -d, 0, w, d, h, trang); break;
+      case 'tham': b(-w, -d, 0, w, d, Math.max(5, h), [178, 90, 70]); break;
+      case 'cay': { const r = Math.min(w, d); b(-r * 0.5, -r * 0.5, 0, r * 0.5, r * 0.5, 350, [140, 90, 60]); b(-r, -r, 350, r, r, h, xanh); break; }
+      case 'ghe': b(-w, -d, 0, w, d, 450, vai); b(-w, -d, 450, w, -d + 60, h, vai); break;
+      case 'tu_ao': case 'ke_sach': case 'ke_tv': case 'tab': b(-w, -d, 0, w, d, h, go); break;
+      default: b(-w, -d, 0, w, d, h, go);
+    }
+    return B;
+  }
+  // tự áp sát tường: lưng đồ (phía -d/2) dựa vào tường gần nhất trong khoảng tol (mm)
+  function ntSnapWall(it, rooms, tol) {
+    let best = null;
+    for (const room of rooms) {
+      const pin = roomWorld(room).pts, n = pin.length, sg = polyArea(pin) >= 0 ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const a = pin[i], b = pin[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1) continue;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy * sg, ny = ux * sg; // pháp tuyến vào trong phòng
+        const t = (it.x - a.x) * ux + (it.y - a.y) * uy, dist = (it.x - a.x) * nx + (it.y - a.y) * ny;
+        if (t < -it.w / 2 || t > L + it.w / 2) continue;
+        // quay đồ: trục +y cục bộ trùng pháp tuyến vào phòng
+        const rot = Math.atan2(ny, nx) / DEG - 90;
+        const err = Math.abs(dist - it.d / 2);
+        if (err < tol && (!best || err < best.err)) best = { err, rot, x: a.x + ux * t + nx * it.d / 2, y: a.y + uy * t + ny * it.d / 2, wall: i, room: room.id, t, L, ux, uy };
+      }
+    }
+    if (!best) return null;
+    // không cho thò ra ngoài hai đầu tường
+    let t = best.t; t = Math.max(it.w / 2, Math.min(best.L - it.w / 2, t));
+    const dt = t - best.t;
+    return { rot: Math.round(((best.rot % 360) + 360) % 360 * 100) / 100, x: best.x + best.ux * dt, y: best.y + best.uy * dt, room: best.room, wall: best.wall };
+  }
+  // hai hình chữ nhật xoay có chồng lên nhau không (trục tách)
+  function ntOverlap(a, b, gap) {
+    const A = ntCorners(a), B = ntCorners(b), g = gap || 0;
+    for (const P of [A, B]) for (let i = 0; i < 4; i++) {
+      const p = P[i], q = P[(i + 1) % 4], nx = -(q.y - p.y), ny = q.x - p.x, L = Math.hypot(nx, ny) || 1;
+      const pr = Z => Z.map(c => (c.x * nx + c.y * ny) / L);
+      const a1 = pr(A), b1 = pr(B);
+      if (Math.max(...a1) + g <= Math.min(...b1) || Math.max(...b1) + g <= Math.min(...a1)) return false;
+    }
+    return true;
+  }
+  // tìm chỗ trống sát tường trong phòng cho món đồ (tường dài trước, gần giữa tường trước)
+  const NT_GIUA = ['ban_tra', 'ban_an4', 'ban_an6', 'ban_tron', 'tham'];
+  function ntAutoPlace(it, room, others) {
+    const pin = roomWorld(room).pts, n = pin.length, sg = polyArea(pin) >= 0 ? 1 : -1;
+    // vùng cấm: cánh cửa đi quét, trước cửa sổ (với đồ cao hơn bậu cửa)
+    const cam = [];
+    (room.mo || []).forEach(m => {
+      const a = pin[m.wall], b = pin[(m.wall + 1) % n]; if (!a || !b) return;
+      const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy * sg, ny = ux * sg;
+      const t = (m.cach || 0) + (m.rong || 0) / 2, dd = m.loai === 'cuaso' ? 300 : (m.rong || 900);
+      cam.push({ x: a.x + ux * t + nx * dd / 2, y: a.y + uy * t + ny * dd / 2, w: (m.rong || 900) + (m.loai === 'cuaso' ? 0 : 100), d: dd, rot: Math.atan2(uy, ux) / DEG, cs: m.loai === 'cuaso' ? (m.ngach == null ? 900 : m.ngach) : -1 });
+    });
+    const ok = cand => ntCorners(cand).every(c => pointInPoly(c, pin, 2)) && !(others || []).some(o => o.loai !== 'tham' && cand.loai !== 'tham' && ntOverlap(cand, o, 1))
+      && !(cand.loai !== 'tham' && cam.some(z => (z.cs < 0 || (cand.h || 0) > z.cs) && ntOverlap(cand, z, 1)));
+    if (NT_GIUA.includes(it.loai)) {
+      const c = polyCentroid(pin);
+      for (let r = 0; r < 4000; r += 200) for (let k = 0; k < (r ? 8 : 1); k++) { const a = k * Math.PI / 4, cand = Object.assign({}, it, { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, rot: room.rot || 0 }); if (ok(cand)) return cand; }
+      return Object.assign({}, it, { x: c.x, y: c.y });
+    }
+    const walls = [];
+    for (let i = 0; i < n; i++) { const a = pin[i], b = pin[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (L >= it.w) walls.push({ a, b, L }); }
+    walls.sort((p, q) => q.L - p.L);
+    for (const { a, b, L } of walls) {
+      const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy * sg, ny = ux * sg, rot = ((Math.atan2(ny, nx) / DEG - 90) % 360 + 360) % 360;
+      const ts = []; for (let t = it.w / 2; t <= L - it.w / 2 + 1e-6; t += 50) ts.push(t);
+      ts.sort((p, q) => Math.abs(p - L / 2) - Math.abs(q - L / 2));
+      for (const t of ts) { const cand = Object.assign({}, it, { rot: Math.round(rot * 100) / 100, x: a.x + ux * t + nx * it.d / 2, y: a.y + uy * t + ny * it.d / 2 }); if (ok(cand)) return cand; }
+    }
+    const c = polyCentroid(pin); return Object.assign({}, it, { x: c.x, y: c.y });
+  }
+  function pointInPoly(p, pts, tol) {
+    let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; }
+    if (c) return true;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2)); if (Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y)) <= (tol || 0)) return true; }
+    return false;
+  }
+  function ntDrawing(items, D, th) {
+    for (const it of items || []) {
+      const T = ntXform(it), S = ntSymbol(it);
+      S.L.forEach(([x1, y1, x2, y2]) => { const a = T(x1, y1), b = T(x2, y2); D.lines.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: 'NOI_THAT' }); });
+      S.C.forEach(([x, y, r]) => { const c = T(x, y); D.arcs.push({ x: c.x, y: c.y, r, a1: 0, a2: 360, layer: 'NOI_THAT' }); });
+    }
   }
 
   // bản vẽ mặt bằng: tường 2 nét có độ dày, cửa đi (cánh + cung), cửa sổ, tên + diện tích phòng, kích thước lọt lòng
@@ -582,6 +756,7 @@
       D.texts.push({ x: c.x, y: c.y + th * 0.4, h: th * 1.3, s: room.ten || 'Phòng', rot: 0, layer: 'PHONG', align: 1 });
       D.texts.push({ x: c.x, y: c.y - th * 1.4, h: th, s: st.dienTich.toFixed(2) + ' m2', rot: 0, layer: 'PHONG', align: 1 });
     }
+    ntDrawing(opts.noiThat, D, th);
     if (opts.title) D.texts.push({ x: minx, y: miny - th * 7, h: th * 1.6, s: opts.title, rot: 0, layer: 'TIEU_DE', align: 0 });
     return D;
   }
@@ -953,7 +1128,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { ntOverlap, ntAutoPlace, NOI_THAT, NT, ntNew, ntCorners, ntSymbol, ntBoxes, ntSnapWall, ntXform, plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
