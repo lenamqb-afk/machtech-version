@@ -1552,6 +1552,7 @@ function xuatCsvPhong() {
 
 // ------------------------------------------------------------ xuất file
 async function guiFile(blob, ten) {
+  if (window.ksNativeFile) return window.ksNativeFile(blob, ten); // bản app Android
   const f = new File([blob], ten, { type: blob.type });
   try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: ten }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = ten; document.body.appendChild(a); a.click();

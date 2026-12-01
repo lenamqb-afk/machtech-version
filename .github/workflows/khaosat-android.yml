@@ -1,0 +1,38 @@
+# Build file .apk Android cho "MachTech Khảo sát" (thư mục khaosat/ bọc bằng Capacitor ở khaosat-app/).
+name: Khao sat Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-xazbc7]
+    paths: ['khaosat/**', 'khaosat-app/**', '.github/workflows/khaosat-android.yml']
+
+concurrency:
+  group: khaosat-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: khaosat-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: khaosat-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: node ../khaosat/test/khaosat-core.test.js
+      - run: npm run www
+      - run: npx cap add android && node scripts/prep-android.js
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#0f1720' --splashBackgroundColor '#0f1720'
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug --no-daemon -q
+      - name: Đặt tên file
+        run: |
+          VER=$(grep -o "PHIEN_BAN = '[0-9.]*'" ../khaosat/index.html | grep -o "[0-9.]*[0-9]")
+          mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk "out/MachTech-KhaoSat-$VER.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhaoSat-Android-apk
+          path: khaosat-app/out/*.apk

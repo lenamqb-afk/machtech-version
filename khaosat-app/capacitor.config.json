@@ -1,0 +1,9 @@
+{
+  "appId": "vn.machtech.khaosat",
+  "appName": "MachTech Khảo sát",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0f1720" },
+  "plugins": {
+    "BluetoothLe": { "displayStrings": { "scanning": "Đang tìm thước...", "cancel": "Huỷ", "availableDevices": "Thiết bị Bluetooth", "noDeviceFound": "Không thấy thiết bị" } }
+  }
+}
