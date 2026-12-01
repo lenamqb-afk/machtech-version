@@ -83,4 +83,20 @@ t('tam giác: cạnh chéo đo được dựng đúng góc', () => {
   assert.strictEqual(r.warn.length, 0, r.warn.join());
 });
 
+t('diện tích vòng khép kín', () => {
+  const r = KS.solvePage(rect);
+  assert.strictEqual(r.areas.length, 1);
+  near(r.areas[0].area / 1e6, 3.6 * 2.7, 0.02);
+});
+
+t('điểm bắt vào nét nằm đúng trên nét sau khi dựng', () => {
+  const pg = JSON.parse(JSON.stringify(rect));
+  // cửa sổ: điểm e nằm trên cạnh đáy a-b, đo a-e = 1000
+  pg.pts.push({ id: 'e', x: 260, y: 497, on: 's1' }, { id: 'f', x: 262, y: 300 });
+  pg.segs.push({ id: 'k1', a: 'a', b: 'e', type: 'dim', val: 1000 }, { id: 'k2', a: 'e', b: 'f', type: 'dim', val: 2000 });
+  const r = KS.solvePage(pg), p = r.pos;
+  near(p.e.y, p.a.y, 0.05); near(p.e.x - p.a.x, 1000, 1); near(p.f.y - p.e.y, 2000, 1); near(p.f.x, p.e.x, 0.05);
+  assert.strictEqual(r.warn.length, 0, r.warn.join());
+});
+
 console.log(n + ' bài kiểm tra đạt');

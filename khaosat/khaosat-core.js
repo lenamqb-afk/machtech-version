@@ -85,6 +85,10 @@
     const par = pts.map((_, i) => i);
     const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
     for (const it of info) par[find(idx[it.s.a])] = find(idx[it.s.b]);
+    // điểm nằm trên một nét (bắt vào nét khi vẽ): giữ nằm trên đường thẳng của nét đó
+    const infoById = {}; info.forEach(it => { infoById[it.s.id] = it; });
+    const onLine = pts.map((p, k) => (p.on && infoById[p.on] && infoById[p.on].s.a !== p.id && infoById[p.on].s.b !== p.id) ? [k, infoById[p.on]] : null).filter(Boolean);
+    onLine.forEach(([k, it]) => { par[find(k)] = find(idx[it.s.a]); });
     let cur = null;
     for (let iter = 0; iter < 8; iter++) {
       const A = [], B = new Array(N2).fill(0);
@@ -110,6 +114,11 @@
         if (wPerp) eq(i, j, -uy, ux, 0, wPerp);
         if (!it.sn.snapped && it.val) it.sn = { ang, snapped: false };
       }
+      for (const [k, it] of onLine) {
+        const i = idx[it.s.a]; let ang = it.sn.ang;
+        if (cur && !it.sn.snapped) { const j = idx[it.s.b], dx = cur[2 * j] - cur[2 * i], dy = cur[2 * j + 1] - cur[2 * i + 1]; if (Math.hypot(dx, dy) > 1e-6) ang = Math.atan2(dy, dx); }
+        eq(i, k, -Math.sin(ang), Math.cos(ang), 0, it.sn.snapped ? 1000 : 1);
+      }
       // neo điểm đầu mỗi cụm nét liền nhau về vị trí trên ảnh (các cụm rời giữ chỗ) + neo rất nhẹ mọi điểm
       const anchored = {};
       pts.forEach((p, i) => {
@@ -119,7 +128,7 @@
       const X = solveDense(A, B);
       const moved = cur ? Math.max(...X.map((v, k) => Math.abs(v - cur[k]))) : Infinity;
       cur = X;
-      if (!info.some(it => it.val && !it.sn.snapped) || moved < 0.01) break;
+      if (!info.some(it => it.val && !it.sn.snapped) && !onLine.some(o => !o[1].sn.snapped) || moved < 0.01) break;
     }
     pts.forEach((p, i) => { pos[p.id] = { x: cur[2 * i], y: cur[2 * i + 1] }; });
 
@@ -131,7 +140,35 @@
         warn.push('Đoạn ' + (it.s.name || it.s.id) + ': đo ' + fmt(it.val) + ' nhưng dựng ra ' + fmt(len) + ' (lệch ' + fmt(resid) + ' mm) – kiểm tra số đo hoặc nét vẽ.');
       return { id: it.s.id, len, val: it.val, ang: it.sn.ang, snapped: it.sn.snapped, resid, type: it.s.type };
     });
-    return { pos, scale, segs: out, warn };
+    return { pos, scale, segs: out, warn, areas: findAreas(page, pos) };
+  }
+
+  // vòng nét khép kín (mỗi điểm nối đúng 2 nét) -> diện tích (mm²) và trọng tâm
+  function findAreas(page, pos) {
+    const adj = {};
+    for (const s of (page.segs || [])) {
+      if (s.type === 'dim' || s.a === s.b || !pos[s.a] || !pos[s.b]) continue;
+      (adj[s.a] = adj[s.a] || []).push(s.b); (adj[s.b] = adj[s.b] || []).push(s.a);
+    }
+    const seen = {}, out = [];
+    for (const st in adj) {
+      if (seen[st]) continue;
+      // gom cụm
+      const comp = [], stack = [st]; seen[st] = 1;
+      while (stack.length) { const v = stack.pop(); comp.push(v); for (const w of adj[v]) if (!seen[w]) { seen[w] = 1; stack.push(w); } }
+      if (comp.length < 3 || comp.some(v => adj[v].length !== 2)) continue;
+      const ring = [st]; let prev = null, v = st;
+      for (let n = 0; n < comp.length; n++) { const nx = adj[v][0] !== prev ? adj[v][0] : adj[v][1]; if (nx === st) break; ring.push(nx); prev = v; v = nx; }
+      if (ring.length !== comp.length) continue;
+      let A = 0, cx = 0, cy = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const p = pos[ring[i]], q = pos[ring[(i + 1) % ring.length]], c = p.x * q.y - q.x * p.y;
+        A += c; cx += (p.x + q.x) * c; cy += (p.y + q.y) * c;
+      }
+      if (Math.abs(A) < 1e-6) continue;
+      out.push({ ids: ring, area: Math.abs(A) / 2, cx: cx / (3 * A), cy: cy / (3 * A) });
+    }
+    return out;
   }
 
   function fmt(v) { return (Math.round(v * 10) / 10).toString(); }
@@ -179,8 +216,12 @@
           const label = r.val ? fmtMM(r.val) : '';
           const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
           const out = ((a.x + b.x) / 2 - cx) * nx + ((a.y + b.y) / 2 - cy) * ny >= 0 ? 1 : -1;
-          if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 1.6);
+          if (label || s.type === 'dim') addDim(D, a, b, label || fmtMM(r.len), th, out * (s.side || 1), s.type === 'dim' ? 0.5 : 2.8);
         }
+      }
+      for (const ar of sol.areas) {
+        const c = T({ x: ar.cx, y: ar.cy });
+        D.texts.push({ x: c.x, y: c.y, h: th * 1.2, s: 'S = ' + (ar.area / 1e6).toFixed(2) + ' m2', rot: 0, layer: 'DIEN_TICH', align: 1 });
       }
       const aff = fitAffine(pg.pts || [], sol.pos, sol.scale);
       for (const t of (pg.texts || [])) {
@@ -238,7 +279,7 @@
     return o;
   }
 
-  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4]];
+  const LAYERS = [['NET', 7], ['KICH_THUOC', 3], ['GHI_CHU', 2], ['TIEU_DE', 4], ['DIEN_TICH', 6]];
 
   function toDxf(D) {
     const o = [];
@@ -512,7 +553,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
