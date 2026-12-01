@@ -193,4 +193,13 @@ t('nội thất: áp sát tường, 2D, 3D, DXF', () => {
   for (let i = 0; i < ds.length; i++) { KS.ntCorners(ds[i]).forEach(c => assert.ok(c.x > -1 && c.x < 4001 && c.y > -1 && c.y < 3001, ds[i].loai)); for (let j = 0; j < i; j++) assert.ok(!KS.ntOverlap(ds[i], ds[j]), ds[i].loai + '/' + ds[j].loai); }
 });
 
+t('vẽ tay mặt bằng → phòng', () => {
+  const pts = [{ x: 1000, y: 1000 }, { x: 1000, y: 4000 }, { x: 5000, y: 4000 }, { x: 5000, y: 2500 }, { x: 3000, y: 2500 }, { x: 3000, y: 1000 }]; // chữ L vẽ theo chiều kim đồng hồ
+  const r = KS.polyToRoom(pts);
+  const w = KS.roomWorld(r).pts, st = KS.roomStats(r);
+  near(st.dienTich, (3 * 2 + 1.5 * 2), 1e-6); near(st.closeErr, 0, 1e-6);
+  pts.forEach(p => assert.ok(w.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 1e-6), JSON.stringify(p)));
+  const r2 = KS.polyToRoom([{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 3000 }, { x: 0, y: 3000 }]);
+  assert.deepStrictEqual(r2.walls.map(x => x.turn), [90, 90, 90, 90]); near(r2.rot, 0, 1e-9);
+});
 console.log(n + ' bài kiểm tra đạt');

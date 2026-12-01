@@ -419,6 +419,20 @@
     const mo = (room.mo || []).reduce((t, m) => t + (m.rong || 0) * (m.cao || 0), 0);
     return { dienTich: A / 1e6, chuVi: per / 1000, tuong: cao ? Math.max(0, per * cao - mo) / 1e6 : 0, theTich: cao ? A * cao / 1e9 : 0, closeErr: W.closeErr };
   }
+  // đa giác vẽ tay (toạ độ thế giới) → phòng {x, y, rot, walls}; tự đổi sang ngược chiều kim đồng hồ
+  function polyToRoom(pts) {
+    let P = pts.map(p => ({ x: p.x, y: p.y })).filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 1);
+    if (P.length > 2 && Math.hypot(P[0].x - P[P.length - 1].x, P[0].y - P[P.length - 1].y) < 1) P.pop();
+    if (P.length < 3) return null;
+    if (polyArea(P) < 0) P = [P[0]].concat(P.slice(1).reverse());
+    const n = P.length, head = i => { const a = P[i], b = P[(i + 1) % n]; return Math.atan2(b.y - a.y, b.x - a.x) / DEG; };
+    const walls = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[(i + 1) % n]; let t = head((i + 1) % n) - head(i); t = ((t + 540) % 360) - 180;
+      walls.push({ len: Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 10) / 10, turn: Math.round(t * 100) / 100 });
+    }
+    return { x: P[0].x, y: P[0].y, rot: Math.round(head(0) * 100) / 100, walls };
+  }
   // khung chữ nhật / chữ L
   function roomRect(dai, rong) { return [{ len: dai, turn: 90 }, { len: rong, turn: 90 }, { len: dai, turn: 90 }, { len: rong, turn: 90 }]; }
   // chữ L: tổng dài A, tổng rộng B, khuyết a x b ở góc trên phải
@@ -1128,7 +1142,7 @@
   function errText(e) { if (!e) return 'lỗi'; return (e.message || e.name || String(e)); }
   function withTimeout(p, ms, what) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Quá thời gian: ' + what)), ms))]); }
 
-  const api = { ntOverlap, ntAutoPlace, NOI_THAT, NT, ntNew, ntCorners, ntSymbol, ntBoxes, ntSnapWall, ntXform, plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
+  const api = { polyToRoom, ntOverlap, ntAutoPlace, NOI_THAT, NT, ntNew, ntCorners, ntSymbol, ntBoxes, ntSnapWall, ntXform, plan3D, plan3DDxf, triangulate, parseKeyed, cadSolve, boxOf, parseDxf, cleanText, roomLocal, roomWorld, roomStats, roomRect, roomL, closeRoom, offsetPoly, polyArea, polyCentroid, planDrawing, findAreas, photoDir, snapAngle, solvePage, solveDense, fitAffine, drawingFromPages, toDxf, pagesToDxf, dxfStr,
     fullUuid, PROFILES, ALL_SVCS, hex, decodePacket, parseAscii, learnRule, applyRule, ruleText, profileFor, LaserBle, f32, uint };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

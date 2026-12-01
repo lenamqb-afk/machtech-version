@@ -79,7 +79,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 .term .m{color:#c8f7c5}.term .e{color:#ff8d8d}
 .menu button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:transparent;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px;text-align:left;cursor:pointer}
 .menu button:last-child{border-bottom:0}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:50;display:none;max-width:90%;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:50;display:none;max-width:90%;text-align:center;pointer-events:none}
 .chk{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:14px}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 .brands{font-size:13px;color:var(--muted);margin:6px 0 0 18px;padding:0}
@@ -146,7 +146,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.4.0';
+const PHIEN_BAN = '1.4.1';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -320,7 +320,7 @@ const toImg = (x, y) => ({ x: (x - V.tx) / V.s, y: (y - V.ty) / V.s });
 const P = id => PG.pts.find(p => p.id === id);
 
 const TOOLS_ANH = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn</span></button><button data-t="dim" onclick="chonCong(\'dim\')">📏<span>Kích thước</span></button><button data-t="net" onclick="chonCong(\'net\')">✏️<span>Nét</span></button><button data-t="chu" onclick="chonCong(\'chu\')">🔤<span>Chữ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button data-t="cad" onclick="batCad()">📐<span>Bản vẽ</span></button>';
-const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button><button onclick="moKhoNT()">🛋<span>Nội thất</span></button><button onclick="mo3D()">🧊<span>3D</span></button>';
+const TOOLS_MB = '<button data-t="chon" onclick="chonCong(\'chon\')">✋<span>Chọn/kéo</span></button><button onclick="moPhongMoi()">➕<span>Phòng</span></button><button data-t="ve" onclick="chonCong(\'ve\')">✏️<span>Vẽ phòng</span></button><button data-t="cua" onclick="chonCong(\'cua\')">🚪<span>Cửa đi</span></button><button data-t="cuaso" onclick="chonCong(\'cuaso\')">🪟<span>Cửa sổ</span></button><button onclick="hoanTac()">↶<span>Hoàn tác</span></button><button onclick="moBangPhong()">📋<span>Diện tích</span></button><button onclick="moKhoNT()">🛋<span>Nội thất</span></button><button onclick="mo3D()">🧊<span>3D</span></button>';
 function chonCong(t) {
   if (t !== 'net') ketThucChuoi(true);
   if (CAD) { CAD = false; if (VS) V = VS; }
@@ -329,14 +329,16 @@ function chonCong(t) {
   goiY(); ve();
 }
 function goiY() {
-  const h = PG && PG.kind === 'mb' ? (TOOL === 'cua' ? 'Chạm vào tường để đặt cửa đi' : TOOL === 'cuaso' ? 'Chạm vào tường để đặt cửa sổ' : 'Chạm tường/phòng để sửa · kéo phòng để ghép') :
+  const h = PG && PG.kind === 'mb' ? (TOOL === 've' ? (MB.ve && MB.ve.pts.length ? 'Chạm góc tiếp theo (tự bắt vuông) · chạm góc đầu để khép phòng' : 'Chạm góc đầu tiên của phòng · 2 ngón để phóng to/kéo') : TOOL === 'cua' ? 'Chạm vào tường để đặt cửa đi' : TOOL === 'cuaso' ? 'Chạm vào tường để đặt cửa sổ' : 'Chạm tường/phòng để sửa · kéo phòng để ghép') :
     CAD ? 'Bản vẽ dựng theo số đo' :
     TOOL === 'dim' ? (pending ? 'Chạm điểm cuối' : 'Chạm điểm đầu của kích thước') :
     TOOL === 'net' ? (pending ? 'Chạm điểm tiếp · chạm điểm đầu để khép kín' : 'Chạm điểm đầu của nét') :
     TOOL === 'chu' ? 'Chạm vào chỗ cần ghi chú' :
     'Chạm để sửa · kéo điểm/số đo để dời · 2 ngón phóng to';
   $('hint').textContent = h;
-  $('chainDone').style.display = TOOL === 'net' && pending && !CAD ? 'inline-flex' : 'none';
+  const mbVe = PG && PG.kind === 'mb' && TOOL === 've' && MB.ve && MB.ve.pts.length >= 3;
+  $('chainDone').textContent = mbVe ? '✓ Xong phòng' : '✓ Xong nét';
+  $('chainDone').style.display = (TOOL === 'net' && pending && !CAD) || mbVe ? 'inline-flex' : 'none';
 }
 
 // ---- vẽ
@@ -513,6 +515,7 @@ cv.addEventListener('pointermove', e => {
   if (!gest) return;
   if (gest.k === 'mbKeo') { mbMove(e); return; }
   if (gest.k === 'ntKeo') { ntMove(e); return; }
+  if (gest.k === 've') { MB.ve.cur = hutVe(e.offsetX, e.offsetY); ve(); return; }
   if (gest.k === 'pan') { const dx = e.offsetX - gest.x, dy = e.offsetY - gest.y; if (Math.abs(dx) + Math.abs(dy) > 6) gest.moved = true; if (gest.moved) { V.tx = gest.tx + dx; V.ty = gest.ty + dy; ve(); } }
   else if (gest.k === 'dời' || gest.k === 'dời chữ') {
     if (!gest.moved && Math.abs(e.offsetX - gest.x) + Math.abs(e.offsetY - gest.y) > 6) { gest.moved = true; chup(); }
@@ -619,6 +622,7 @@ function datDiem(a) {
 }
 function tenMoi(pre) { let n = 1; const ten = new Set(PG.segs.map(s => s.name)); while (ten.has(pre + n)) n++; return pre + n; }
 function ketThucChuoi(silent) {
+  if (PG && PG.kind === 'mb') { if (!silent && MB.ve) xongVe(); else if (silent) { MB.ve = null; } return; }
   if (!pending) return;
   // xoá điểm đầu lẻ chưa nối nét nào
   const lone = pending.last === pending.first && !PG.segs.some(s => s.a === pending.first || s.b === pending.first);
@@ -918,6 +922,7 @@ function veMB() {
     if (st.closeErr > 5) warn.push((room.ten || 'Phòng') + ': tường chưa khép kín, hở ' + Math.round(st.closeErr) + ' mm');
   }
   const wEl = $('warns'); wEl.innerHTML = warn.map(esc).join('<br>'); wEl.style.display = warn.length ? 'block' : 'none';
+  veNetVe();
   $('loupe').style.display = 'none'; $('doDai').style.display = 'none';
 }
 function mbTim(sx, sy, boQuaNT) { // chạm: đồ nội thất, tường gần nhất, hoặc phòng chứa điểm
@@ -938,6 +943,7 @@ function mbTim(sx, sy, boQuaNT) { // chạm: đồ nội thất, tường gần 
 function trongDaGiac(p, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
 function mbDown(e) {
   const h = mbTim(e.offsetX, e.offsetY, TOOL === 'cua' || TOOL === 'cuaso');
+  if (TOOL === 've') { MB.ve = MB.ve || { pts: [] }; MB.ve.cur = hutVe(e.offsetX, e.offsetY); gest = { k: 've', x: e.offsetX, y: e.offsetY }; ve(); return; }
   if (h.nt) { gest = { k: 'ntKeo', nt: h.nt, x: e.offsetX, y: e.offsetY, x0: h.nt.x, y0: h.nt.y, moved: false }; return; }
   if (TOOL === 'cua' || TOOL === 'cuaso') {
     if (h.room && h.wall != null) themMo(h.room, h.wall, h.q, TOOL); else toast('Chạm vào một bức tường để đặt ' + (TOOL === 'cua' ? 'cửa đi' : 'cửa sổ'));
@@ -979,6 +985,13 @@ function hutPhong(room) {
   if (bx != null) room.x += bx; if (by != null) room.y += by;
 }
 function mbUp(g) {
+  if (g.k === 've') {
+    const v = MB.ve, c = v.cur; v.cur = null; if (!c) return;
+    if (v.pts.length >= 3 && Math.hypot((c.x - v.pts[0].x) * V.s, (c.y - v.pts[0].y) * V.s) < 26) { xongVe(); return; }
+    const last = v.pts[v.pts.length - 1];
+    if (!last || Math.hypot(c.x - last.x, c.y - last.y) > 50) v.pts.push(c);
+    goiY(); ve(); return;
+  }
   if (g.k === 'ntKeo') { if (g.moved) { luu(); ve(); return; } MB.nt = g.nt.id; MB.sel = null; MB.wall = null; ve(); moNT(g.nt); return; }
   if (g.k === 'mbKeo') {
     if (g.moved) { luu(); ve(); return; }
@@ -990,6 +1003,57 @@ function mbUp(g) {
 }
 const chupMB = () => { undo.push(JSON.stringify({ rooms: PG.rooms, noiThat: PG.noiThat || [] })); if (undo.length > 80) undo.shift(); redo = []; };
 
+
+
+// ---- vẽ phòng bằng tay (chạm từng góc), tự bắt vuông góc, bắt góc phòng có sẵn
+function hutVe(sx, sy) {
+  const q = { x: (sx - V.tx) / V.s, y: (V.ty - sy) / V.s }, tol = 22 / V.s, v = MB.ve || { pts: [] };
+  // góc phòng có sẵn (mép trong & mép ngoài tường) và góc đầu của nét đang vẽ
+  let best = null, bd = tol;
+  const cands = v.pts.slice(0, 1);
+  PG.rooms.forEach(r => { const w = KS.roomWorld(r).pts; cands.push(...w, ...KS.offsetPoly(w, PG.day || 100)); });
+  cands.forEach(c => { const d = Math.hypot(c.x - q.x, c.y - q.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, hut: 1 }; } });
+  if (best) return best;
+  const last = v.pts[v.pts.length - 1];
+  if (!last) return { x: Math.round(q.x / 50) * 50, y: Math.round(q.y / 50) * 50 };
+  let dx = q.x - last.x, dy = q.y - last.y;
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI, k = Math.round(ang / 90) * 90;
+  if (Math.abs(ang - k) < 9) { // bắt ngang/dọc, làm tròn chiều dài 10 mm
+    const L = Math.round(Math.hypot(dx, dy) / 10) * 10, r = k * Math.PI / 180;
+    let p = { x: last.x + Math.round(Math.cos(r)) * L, y: last.y + Math.round(Math.sin(r)) * L, vuong: 1 };
+    // gióng thẳng với góc đầu (để khép kín vuông)
+    // gióng thẳng hàng với góc đầu hoặc góc phòng có sẵn (để khép kín vuông, ghép tường thẳng)
+    const ngang = Math.abs(Math.round(Math.cos(r))) === 1, gion = v.pts.length >= 2 ? cands : cands.slice(1);
+    let bx = tol, by = tol, gx = null, gy = null;
+    gion.forEach(c => { if (ngang && Math.abs(p.x - c.x) < bx) { bx = Math.abs(p.x - c.x); gx = c.x; } if (!ngang && Math.abs(p.y - c.y) < by) { by = Math.abs(p.y - c.y); gy = c.y; } });
+    if (gx != null) p.x = gx; if (gy != null) p.y = gy;
+    return p;
+  }
+  return { x: Math.round(q.x / 10) * 10, y: Math.round(q.y / 10) * 10 };
+}
+function veNetVe() {
+  const v = MB.ve; if (!v || (!v.pts.length && !v.cur)) return;
+  const X = x => x * V.s + V.tx, Y = y => V.ty - y * V.s, P = v.pts.concat(v.cur ? [v.cur] : []);
+  ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 3; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.stroke();
+  if (v.pts.length >= 2 && v.cur) { ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(v.cur.x), Y(v.cur.y)); ctx.lineTo(X(v.pts[0].x), Y(v.pts[0].y)); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.font = '600 12px -apple-system,sans-serif'; ctx.textAlign = 'center';
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1) continue;
+    const t = soHien(L), mx = X((a.x + b.x) / 2), my = Y((a.y + b.y) / 2), w = ctx.measureText(t).width + 10;
+    ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(mx - w / 2, my - 18, w, 17); ctx.fillStyle = '#ffd08a'; ctx.fillText(t, mx, my - 5);
+  }
+  P.forEach((p, i) => { ctx.fillStyle = i === 0 ? '#2fc477' : '#ff8a1f'; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), i === 0 ? 7 : 4.5, 0, 7); ctx.fill(); });
+  if (v.cur && (v.cur.vuong || v.cur.hut)) { ctx.fillStyle = '#fff'; ctx.fillText(v.cur.hut ? '◎' : '⟂', X(v.cur.x) + 14, Y(v.cur.y) - 10); }
+}
+function xongVe() {
+  const v = MB.ve; if (!v || v.pts.length < 3) { toast('Cần ít nhất 3 góc'); return; }
+  const r = KS.polyToRoom(v.pts); if (!r) { toast('Hình chưa đúng'); return; }
+  chupMB();
+  const room = Object.assign({ id: uid(), ten: 'Phòng ' + (PG.rooms.length + 1), cao: DB.cfg.caoTran || 3000, mo: [], kieu: 'td', anh: [] }, r);
+  PG.rooms.push(room); MB.ve = null; MB.sel = room.id; MB.wall = null; luu();
+  chonCong('chon'); ve();
+  toast('Đã tạo ' + room.ten + ' (' + r.walls.length + ' tường). Chạm từng tường để nhập số đo thật, chạm giữa phòng để đổi tên.', 4500);
+}
 
 // ---- nội thất: thư viện, đặt, sửa
 const ICON_NT = { giuong_doi: '🛏', giuong_don: '🛏', tu_ao: '🚪', tab: '▫️', ban_phan: '🪞', sofa3: '🛋', sofa_l: '🛋', ghe_don: '💺', ban_tra: '☕', ke_tv: '📺', tham: '🟫', tu_bep: '🍳', tu_bep_tren: '🗄', tu_lanh: '🧊', ban_an4: '🍽', ban_an6: '🍽', ban_tron: '⭕', bon_cau: '🚽', lavabo: '🚰', tam_dung: '🚿', bon_tam: '🛁', may_giat: '🫧', ban_lv: '🖥', ghe: '🪑', ke_sach: '📚', cay: '🪴', dieu_hoa: '❄️' };
@@ -1056,7 +1120,8 @@ function moPhongMoi() {
 function vePhongMoi() {
   let h = '<h2>➕ Phòng mới <button class="ib x" onclick="dongModal()">✕</button></h2>' +
     '<label class="f">Tên phòng</label><input type="text" id="pmTen" list="dsTenPhong" placeholder="Phòng khách" value="' + esc(PM.ten || '') + '" oninput="PM.ten=this.value"><datalist id="dsTenPhong">' + TEN_PHONG.map(t => '<option value="' + t + '">').join('') + '</datalist>' +
-    '<label class="f">Hình dạng</label><div class="seg">' + [['cn', '▭ Chữ nhật'], ['l', '⌐ Chữ L'], ['td', '✎ Tự do']].map(([k, t]) => '<button class="' + (PM.kieu === k ? 'act' : '') + '" onclick="PM.kieu=\'' + k + '\';vePhongMoi()">' + t + '</button>').join('') + '</div>';
+    '<label class="f">Hình dạng</label><div class="seg">' + [['cn', '▭ Chữ nhật'], ['l', '⌐ Chữ L'], ['td', '✎ Tự do']].map(([k, t]) => '<button class="' + (PM.kieu === k ? 'act' : '') + '" onclick="PM.kieu=\'' + k + '\';vePhongMoi()">' + t + '</button>').join('') + '</div>' +
+    '<button class="btn full" style="margin-top:8px" onclick="dongModal();chonCong(\'ve\')">✏️ Hoặc vẽ tay trên màn hình ' + info('Chạm từng góc phòng trên lưới, app tự bắt vuông góc và làm tròn 10 mm. Sau đó chạm từng tường để nhập số đo thật.') + '</button>';
   h += dongLz();
   if (PM.kieu === 'cn') h += '<div class="row"><div style="flex:1">' + oSo('pmA', 'Dài (tường 1)') + '</div><div style="flex:1">' + oSo('pmB', 'Rộng (tường 2)') + '</div></div>';
   else if (PM.kieu === 'l') h += '<div class="muted" style="margin-top:8px">Đo lọt lòng: tổng dài, tổng rộng, và phần khuyết ở góc.</div><div class="row"><div style="flex:1">' + oSo('pmA', 'Tổng dài') + '</div><div style="flex:1">' + oSo('pmB', 'Tổng rộng') + '</div></div><div class="row"><div style="flex:1">' + oSo('pmC', 'Khuyết dài') + '</div><div style="flex:1">' + oSo('pmD', 'Khuyết rộng') + '</div></div>';
