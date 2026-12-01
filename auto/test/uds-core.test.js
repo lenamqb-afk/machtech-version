@@ -1,0 +1,90 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const O = require('../obd-core.js');
+const U = require('../uds-core.js');
+
+async function connectedElm() {
+  const sim = new O.SimCar();
+  const elm = new O.Elm327(sim);
+  await elm.init();
+  return { sim, elm };
+}
+
+test('udsDtc3 giải mã mã 3 byte', () => {
+  assert.strictEqual(U.udsDtc3(0x03, 0x01, 0x08), 'P030108');
+  assert.strictEqual(U.udsDtc3(0x40, 0x35, 0x11), 'C003511');
+  assert.strictEqual(U.udsDtc3(0xC1, 0x00, 0x00), 'U010000');
+});
+
+test('session + đọc DTC của hộp động cơ', async () => {
+  const { elm } = await connectedElm();
+  const uds = new U.Uds(elm);
+  await uds.setHeader('7E0', '7E8');
+  const s = await uds.session(0x03);
+  assert.strictEqual(s.ok, true);
+  const r = await uds.readDtc();
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.dtcs.map(d => d.code), ['P030108', 'P017104']);
+});
+
+test('routine bị từ chối khi chưa mở phiên mở rộng', async () => {
+  const { elm } = await connectedElm();
+  const uds = new U.Uds(elm);
+  await uds.setHeader('7E0', '7E8');
+  const r = await uds.routine(0x01, 0x01A9);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.nrc, 0x7F);
+  assert.ok(r.nrcText.includes('phiên'));
+});
+
+test('security access trả về cần mã PIN (0x33)', async () => {
+  const { elm } = await connectedElm();
+  const uds = new U.Uds(elm);
+  await uds.setHeader('7E0', '7E8');
+  const r = await uds.request([0x27, 0x01]);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.nrc, 0x33);
+  assert.ok(r.nrcText.includes('PIN'));
+});
+
+test('quét tất cả các hộp: chỉ hộp có mặt mới hiện', async () => {
+  const { elm } = await connectedElm();
+  const run = new U.SpecialRunner(elm);
+  const res = await run.quetHet();
+  const present = res.filter(x => x.present).map(x => x.ecu.id);
+  assert.deepStrictEqual(present.sort(), ['abs', 'engine', 'ipc', 'srs']);
+  const eng = res.find(x => x.ecu.id === 'engine');
+  assert.deepStrictEqual(eng.dtcs.map(d => d.code), ['P030108', 'P017104']);
+  const abs = res.find(x => x.ecu.id === 'abs');
+  assert.deepStrictEqual(abs.dtcs.map(d => d.code), ['C003511']);
+  const srs = res.find(x => x.ecu.id === 'srs');
+  assert.deepStrictEqual(srs.dtcs, []);
+});
+
+test('xóa lỗi tất cả các hộp', async () => {
+  const { elm } = await connectedElm();
+  const run = new U.SpecialRunner(elm);
+  const res = await run.xoaHet();
+  assert.ok(res.every(x => x.ok));
+  const after = await run.quetHet();
+  assert.strictEqual(after.find(x => x.ecu.id === 'engine').dtcs.length, 0);
+});
+
+test('chạy chức năng học bướm ga Toyota (có xác nhận)', async () => {
+  const { elm } = await connectedElm();
+  const run = new U.SpecialRunner(elm);
+  const fn = U.BRANDS.toyota.functions.find(f => f.id === 'throttle');
+  const steps = [];
+  const fast = { ...fn, steps: fn.steps.map(s => s.s === 'delay' ? { ...s, ms: 10 } : s) };
+  const r = await run.run(fast, { step: s => steps.push(s), confirm: async () => true });
+  assert.strictEqual(r.ok, true);
+  assert.ok(steps.some(s => s.includes('Hoàn tất')));
+});
+
+test('hủy khi người dùng không xác nhận', async () => {
+  const { elm } = await connectedElm();
+  const run = new U.SpecialRunner(elm);
+  const fn = U.BRANDS.toyota.functions.find(f => f.id === 'throttle');
+  const r = await run.run(fn, { confirm: async () => false });
+  assert.strictEqual(r.aborted, true);
+});

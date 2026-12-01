@@ -85,6 +85,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <button data-t="chart">Đồ thị</button>
     <button data-t="ready">Sẵn sàng</button>
     <button data-t="car">Xe</button>
+    <button data-t="special">Chức năng</button>
     <button data-t="report">Báo cáo</button>
     <button data-t="term">Lệnh</button>
   </nav>
@@ -161,6 +162,27 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
   <div class="card"><h2>Lịch sử chẩn đoán</h2><div id="hist" class="muted">Chưa có.</div></div>
 </section>
 
+<!-- CHỨC NĂNG ĐẶC BIỆT -->
+<section id="tab-special">
+  <div class="card">
+    <h2>Chức năng đặc biệt</h2>
+    <p class="muted">Đọc/xóa lỗi các hộp (ABS, túi khí, hộp số…), reset bảo dưỡng, học bướm ga. Chỉ chạy trên xe đời CAN (khoảng 2008 trở lên). Chọn đúng hãng xe.</p>
+    <div class="row">
+      <select id="brand" style="flex:1;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px"></select>
+    </div>
+    <p class="muted" id="brandNote"></p>
+    <div id="fnList"></div>
+  </div>
+  <div class="card" id="cFnRun" style="display:none">
+    <h2 id="fnTitle"></h2>
+    <p class="muted" id="fnNote"></p>
+    <div class="warnbox" id="fnWarn" style="display:none"></div>
+    <button class="btn pri full" id="bFnGo">Bắt đầu</button>
+    <div class="steps" id="fnSteps" style="margin-top:10px"></div>
+    <div id="fnResult"></div>
+  </div>
+</section>
+
 <!-- BÁO CÁO -->
 <section id="tab-report">
   <div class="row noprint" style="margin-bottom:12px">
@@ -193,9 +215,10 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <div class="toast" id="toast"></div>
 
 <script src="obd-core.js"></script>
+<script src="uds-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.0.6';
+const PHIEN_BAN = '1.1.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem('mtauto_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -544,6 +567,67 @@ $('cmd').addEventListener('keydown', e => { if (e.key === 'Enter') $('bSend').cl
 document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => sendCmd(b.dataset.c));
 $('bClrTerm').onclick = () => { termLines.length = 0; renderTerm(); };
 document.querySelector('nav [data-t=term]').addEventListener('click', renderTerm);
+
+// ---------- chức năng đặc biệt (UDS)
+let curBrand = ls.get('brand', 'chung'), curFn = null, fnBusy = false;
+function initSpecial() {
+  const sel = $('brand');
+  sel.innerHTML = Object.keys(UDS.BRANDS).map(k => '<option value="' + k + '"' + (k === curBrand ? ' selected' : '') + '>' + esc(UDS.BRANDS[k].name) + '</option>').join('');
+  sel.onchange = () => { curBrand = sel.value; ls.set('brand', curBrand); renderFnList(); };
+  renderFnList();
+}
+function renderFnList() {
+  const b = UDS.BRANDS[curBrand];
+  $('brandNote').textContent = b.note || '';
+  $('fnList').innerHTML = b.functions.map((f, i) =>
+    '<button class="btn full" data-fn="' + i + '" style="text-align:left;justify-content:flex-start">' + esc(f.name) + '</button>').join('');
+  $('fnList').querySelectorAll('[data-fn]').forEach(btn => btn.onclick = () => openFn(b.functions[+btn.dataset.fn]));
+  $('cFnRun').style.display = 'none';
+}
+function openFn(f) {
+  curFn = f;
+  $('fnTitle').textContent = f.name;
+  $('fnNote').textContent = f.note || '';
+  const warns = [];
+  if (f.needRunning) warns.push('Cần để máy nổ không tải.');
+  if (f.needKeyOn) warns.push('Cần bật chìa khóa ON, KHÔNG nổ máy.');
+  if (f.kind === 'clearAll') warns.push('Chỉ xóa lỗi sau khi đã sửa xong hư hỏng, nếu không đèn sẽ sáng lại.');
+  if (f.danger) warns.push(f.danger);
+  $('fnWarn').style.display = warns.length ? '' : 'none';
+  $('fnWarn').innerHTML = warns.map(esc).join('<br>');
+  $('fnSteps').innerHTML = ''; $('fnResult').innerHTML = '';
+  $('cFnRun').style.display = '';
+  $('cFnRun').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function fnStep(txt, cls) { const d = document.createElement('div'); d.className = cls || 'info'; d.textContent = txt; $('fnSteps').appendChild(d); }
+$('bFnGo').onclick = async () => {
+  if (!need() || fnBusy) return;
+  if (!OBD.isCan(elm.proto)) { toast('Chức năng này chỉ chạy trên xe CAN (đời mới)'); return; }
+  fnBusy = true; $('bFnGo').disabled = true; $('fnSteps').innerHTML = ''; $('fnResult').innerHTML = '';
+  const runner = new UDS.SpecialRunner(elm, () => {});
+  try {
+    const r = await runner.run(curFn, {
+      step: s => fnStep(s),
+      confirm: txt => Promise.resolve(confirm(txt)),
+    });
+    if (r.kind === 'scan') renderScan(r.result);
+    else if (r.kind === 'clearAll') $('fnResult').innerHTML = '<p>' + (r.result.length ? 'Đã xử lý ' + r.result.length + ' hộp.' : 'Không hộp nào trả lời.') + '</p>';
+    else if (r.aborted) fnStep('Đã hủy', 'info');
+    else if (r.ok) fnStep('✓ Thành công', 'ok');
+    else fnStep('✗ Không thành công: ' + (r.detail || 'xem lý do ở trên') + '. Có thể đời xe này không hỗ trợ qua OBD, hoặc chưa đủ điều kiện.', 'err');
+  } catch (e) { fnStep('Lỗi: ' + OBD.errText(e), 'err'); }
+  finally { await elm.setHeaderDefault(); fnBusy = false; $('bFnGo').disabled = false; }
+};
+function renderScan(list) {
+  const present = list.filter(x => x.present);
+  $('fnResult').innerHTML = '<h3>Kết quả (' + present.length + ' hộp trả lời)</h3>' + list.map(x => {
+    if (!x.present) return '<div class="mon"><span>' + esc(x.ecu.name) + '</span><span class="st khong">không có</span></div>';
+    if (!x.dtcs.length) return '<div class="mon"><span>' + esc(x.ecu.name) + '</span><span class="st xong">không lỗi</span></div>';
+    return '<div class="dtc"><b>' + esc(x.ecu.name) + '</b> — ' + x.dtcs.length + ' lỗi' +
+      x.dtcs.map(d => { const x2 = OBD.dtcDescribe(d.code.slice(0, 5)); return '<div class="d"><b>' + d.code + '</b> ' + esc(x2.text || '') + '</div>'; }).join('') + '</div>';
+  }).join('');
+}
+initSpecial();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

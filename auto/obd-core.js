@@ -422,6 +422,8 @@
       const raw = await this.send(cmd, timeout || 5000);
       return parseResponse(raw, this.proto);
     }
+    // trả ELM về trạng thái hỏi OBD thường (sau khi làm UDS theo từng hộp)
+    async setHeaderDefault() { try { await this.send('ATCRA', 1500); await this.send('ATSH7DF', 1500); } catch (e) {} }
     async init(progress, info) {
       const step = progress || (() => {}), note = info || (() => {});
       const short = t => String(t).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || '(trống)';
@@ -563,8 +565,40 @@
       this.freeze = { dtc: 'P0301', 0x04: 46, 0x05: 88, 0x0C: 1830, 0x0D: 42, 0x0F: 34, 0x11: 18 };
       const v = 'MR0EX3CD0E0123456'; this.vin = v.slice(0, 8) + vinCheckDigit(v) + v.slice(9);
       this.distSinceClear = 1240; this.milDist = 86;
+      this.txHeader = '7DF';
+      // các hộp có mặt trên "xe mô phỏng" và lỗi UDS của chúng (mã 3 byte: 2 byte chuẩn + loại hư)
+      this.udsEcus = {
+        '7E0': { resp: '7E8', session: 1, dtcs: [[0x03, 0x01, 0x08], [0x01, 0x71, 0x04]] }, // động cơ: P030108, P017104
+        '7E2': { resp: '7EA', session: 1, dtcs: [[0x40, 0x35, 0x11]] }, // ABS: C003511
+        '7E3': { resp: '7EB', session: 1, dtcs: [] }, // túi khí: không lỗi
+        '7E5': { resp: '7ED', session: 1, dtcs: [] }, // đồng hồ
+      };
     }
     name() { return 'Xe mô phỏng'; }
+    udsRespond(hdr, b) {
+      const ecu = this.udsEcus[hdr];
+      if (!ecu) return []; // hộp không có mặt -> im lặng
+      const R = ecu.resp, mode = b[0];
+      const neg = nrc => [this.single(R, [0x7F, mode, nrc])];
+      if (mode === 0x10) { ecu.session = b[1]; return [this.single(R, [0x50, b[1], 0x00, 0x32, 0x01, 0xF4])]; }
+      if (mode === 0x3E) return [this.single(R, [0x7E, b[1] || 0])];
+      if (mode === 0x11) return [this.single(R, [0x51, b[1] || 1])];
+      if (mode === 0x14) { ecu.dtcs = []; return [this.single(R, [0x54])]; }
+      if (mode === 0x19) {
+        if (b[1] !== 0x02) return neg(0x12);
+        const data = [0x59, 0x02, 0xFF];
+        ecu.dtcs.forEach(d => data.push(d[0], d[1], d[2], 0x09));
+        return data.length <= 7 ? [this.single(R, data)] : this.frames(R, data);
+      }
+      if (mode === 0x31) {
+        if (ecu.session < 2 && ecu.session !== 3) return neg(0x7F); // cần phiên mở rộng
+        return [this.single(R, [0x71, b[1], b[2], b[3], 0x00])];
+      }
+      if (mode === 0x22) return [this.single(R, [0x62, b[1], b[2], 0x00, 0x00])];
+      if (mode === 0x2E) { if (ecu.session < 2 && ecu.session !== 3) return neg(0x7F); return [this.single(R, [0x6E, b[1], b[2]])]; }
+      if (mode === 0x27) return neg(0x33); // cần mã bảo mật hãng
+      return neg(0x11);
+    }
     async connect() { this.connected = true; }
     async close() { this.connected = false; }
     state() {
@@ -677,7 +711,9 @@
         if (/^SP[0-9A-C]$/.test(a) || /^TP[0-9A-C]$/.test(a)) { this.proto = a[2] === '0' ? '0' : a[2]; return 'OK'; }
         if (a === 'DPN') return this.proto === '0' || this.proto === 'A6' ? 'A6' : this.proto;
         if (a === 'DP') return 'AUTO, ISO 15765-4 (CAN 11/500)';
-        if (/^(AT[0-2]|ST..|D|PC|M[01]|CAF[01]|CFC[01]|AL|NL|R[01]|SH.+|CRA.*|FC.*)$/.test(a)) return 'OK';
+        if (/^SH/.test(a)) { this.txHeader = a.slice(2); return 'OK'; }
+        if (/^CRA/.test(a)) { this.rxFilter = a.length > 3 ? a.slice(3) : null; return 'OK'; }
+        if (/^(AT[0-2]|ST..|D|PC|M[01]|CAF[01]|CFC[01]|AL|NL|R[01]|FC.*)$/.test(a)) return 'OK';
         return '?';
       }
       if (!/^[0-9A-F]+$/.test(c) || c.length % 2) return '?';
@@ -686,6 +722,11 @@
       const b = hexToBytes(c); const mode = b[0];
       const E = '7E8', T = '7E9';
       const lines = [];
+      // UDS (chẩn đoán hộp riêng) khi app đã đặt ATSH tới địa chỉ hộp
+      if ([0x10, 0x11, 0x14, 0x19, 0x22, 0x27, 0x2E, 0x31, 0x3E].includes(mode)) {
+        const u = this.udsRespond(this.txHeader || '7DF', b);
+        return pre + (u.length ? u.join('\r') : 'NO DATA');
+      }
       if (mode === 0x01) {
         const pids = b.slice(1);
         if (!pids.length) return pre + '?';
