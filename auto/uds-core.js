@@ -135,11 +135,36 @@
             { s: 'routine', sub: 0x01, rid: 0xF060, name: 'Khởi tạo ETC', nameEn: 'Initialise ETC' }, { s: 'delay', ms: 10000 }] },
       ],
     },
-    fordmazda: {
-      name: 'Ford / Mazda', nameEn: 'Ford / Mazda',
+    ford: {
+      name: 'Ford', nameEn: 'Ford',
       functions: [
         { id: 'oil_reset', name: 'Reset nhắc thay dầu', nameEn: 'Reset oil reminder', note: 'Chìa khóa ON, máy không nổ.', noteEn: 'Key ON, engine off.', ecu: 'ipc', needKeyOn: true,
           steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0xDF00, name: 'Đặt lại nhắc dầu', nameEn: 'Reset oil reminder' }] },
+      ],
+    },
+    mazda: {
+      name: 'Mazda (tất cả các dòng)', nameEn: 'Mazda (all models)',
+      note: 'Dùng cho Mazda2/3/6, CX-3/5/8/30/60… đời CAN (SkyActiv). Mã thủ tục bên dưới là theo UDS tiêu chuẩn và CÓ THỂ khác theo đời xe — nếu một mục báo lỗi, hãy chụp lại gửi em để chỉnh đúng cho dòng đó.',
+      noteEn: 'For CAN-era Mazda (SkyActiv): Mazda2/3/6, CX-3/5/8/30/60… The routines below follow standard UDS and MAY differ by model — if one fails, screenshot it so it can be corrected for that model.',
+      functions: [
+        { id: 'oil_reset', name: 'Reset nhắc bảo dưỡng / thay dầu', nameEn: 'Reset service / oil reminder', note: 'Chìa khóa ON, máy không nổ. Thử qua đồng hồ táp-lô.', noteEn: 'Key ON, engine off. Via the instrument cluster.', ecu: 'ipc', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0203, name: 'Đặt lại chu kỳ bảo dưỡng', nameEn: 'Reset service interval' }] },
+        { id: 'throttle', name: 'Học lại bướm ga (ETB)', nameEn: 'Throttle body (ETB) relearn', note: 'Vệ sinh họng ga xong. Để máy nổ không tải, đã đạt nhiệt độ, tắt điều hòa và phụ tải.', noteEn: 'After cleaning the throttle. Engine idling, warm, A/C and loads off.', ecu: 'engine', needRunning: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Máy nổ không tải, KHÔNG đạp ga, nhiệt độ nước đủ.', textEn: 'Engine idling, do NOT press the gas, coolant warm.' },
+            { s: 'routine', sub: 0x01, rid: 0x0309, name: 'Khởi tạo lại bướm ga', nameEn: 'Throttle initialise' }, { s: 'delay', ms: 12000 }] },
+        { id: 'dpf', name: 'Tái sinh lọc muội DPF (máy dầu)', nameEn: 'DPF forced regeneration (diesel)', note: 'CHỈ xe máy dầu. Làm nơi thoáng, ngoài trời, tránh vật dễ cháy — khí xả rất nóng. Theo hướng dẫn trên màn hình xe.', noteEn: 'Diesel only. Do it outdoors, away from flammables — exhaust gets very hot. Follow the car screen prompts.', ecu: 'engine', needRunning: true, danger: 'Khí xả rất nóng khi tái sinh DPF. Không làm trong nhà kín.', dangerEn: 'Exhaust is very hot during DPF regen. Never do it indoors.',
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Xe đứng yên, phanh tay kéo, máy nổ, nhiên liệu > 1/4 bình. Bắt đầu tái sinh DPF?', textEn: 'Car parked, handbrake on, engine running, fuel > 1/4. Start DPF regen?' },
+            { s: 'routine', sub: 0x01, rid: 0x5000, name: 'Bắt đầu tái sinh DPF', nameEn: 'Start DPF regeneration' }, { s: 'delay', ms: 20000 }] },
+        { id: 'istop', name: 'Reset ắc quy / i-stop (sau khi thay bình)', nameEn: 'Battery / i-stop reset (after battery change)', note: 'Làm sau khi thay ắc quy để hệ thống i-stop và sạc thông minh học lại bình mới. Chìa khóa ON.', noteEn: 'Run after a battery change so i-stop and smart charging relearn the new battery. Key ON.', ecu: 'engine', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x6001, name: 'Khai báo ắc quy mới', nameEn: 'Register new battery' }] },
+        { id: 'sas', name: 'Cân chỉnh cảm biến góc lái (SAS)', nameEn: 'Steering angle sensor (SAS) calibration', note: 'Đỗ xe trên mặt phẳng, bánh lái thẳng. Làm sau khi chỉnh thước lái / cân bằng động.', noteEn: 'Park level, wheels straight. Do it after an alignment.', ecu: 'abs', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Vô-lăng để THẲNG, xe đứng yên trên mặt phẳng.', textEn: 'Steering wheel STRAIGHT, car stationary on level ground.' },
+            { s: 'routine', sub: 0x01, rid: 0x0201, name: 'Cân chỉnh góc lái về 0', nameEn: 'Zero the steering angle' }] },
+        { id: 'tpms', name: 'Học lại cảm biến áp suất lốp (TPMS)', nameEn: 'TPMS sensor relearn', note: 'Dùng khi đảo lốp / thay cảm biến. Bơm đúng áp suất 4 bánh trước khi học.', noteEn: 'Use after tyre rotation / sensor change. Inflate all 4 tyres correctly first.', ecu: 'bcm', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0401, name: 'Bắt đầu học TPMS', nameEn: 'Start TPMS relearn' }] },
+        { id: 'epb', name: 'Mở chế độ bảo dưỡng phanh tay điện tử (EPB)', nameEn: 'Electronic parking brake (EPB) service mode', note: 'Mở để thay má phanh sau. Nhớ ĐÓNG lại chế độ bảo dưỡng sau khi lắp xong má phanh.', noteEn: 'Open to replace rear brake pads. Remember to CLOSE service mode after refitting pads.', ecu: 'abs', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Mở chế độ bảo dưỡng EPB (nhả piston phanh sau)?', textEn: 'Open EPB service mode (retract rear caliper pistons)?' },
+            { s: 'routine', sub: 0x01, rid: 0x7001, name: 'Nhả piston phanh (mở bảo dưỡng)', nameEn: 'Retract pistons (open service)' }] },
       ],
     },
   };

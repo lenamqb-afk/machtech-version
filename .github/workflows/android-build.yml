@@ -37,7 +37,16 @@ jobs:
 
       - name: Build APK (debug)
         working-directory: auto-native/android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          for i in 1 2 3 4; do
+            echo "=== Lần build thứ $i ==="
+            if ./gradlew assembleDebug --no-daemon --stacktrace; then
+              echo "Build thành công"; exit 0
+            fi
+            echo "Build lỗi (có thể do tải thư viện bị giới hạn), chờ rồi thử lại…"
+            sleep $((i * 30))
+          done
+          echo "Build vẫn lỗi sau 4 lần"; exit 1
 
       - name: Tải APK lên artifact
         uses: actions/upload-artifact@v4

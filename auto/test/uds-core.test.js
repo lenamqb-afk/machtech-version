@@ -88,3 +88,19 @@ test('hủy khi người dùng không xác nhận', async () => {
   const r = await run.run(fn, { confirm: async () => false });
   assert.strictEqual(r.aborted, true);
 });
+
+test('hãng Mazda có đủ chức năng cho tất cả các dòng', () => {
+  const m = U.BRANDS.mazda;
+  assert.ok(m, 'phải có hãng mazda');
+  const ids = m.functions.map(f => f.id);
+  for (const want of ['oil_reset', 'throttle', 'dpf', 'istop', 'sas', 'tpms', 'epb']) assert.ok(ids.includes(want), 'thiếu chức năng ' + want);
+  for (const f of m.functions) { assert.ok(f.nameEn, f.id + ' thiếu tên tiếng Anh'); assert.ok(Array.isArray(f.steps) && f.steps.length, f.id + ' thiếu steps'); }
+});
+
+test('chức năng Mazda chạy được qua SpecialRunner (xử lý khi hộp từ chối)', async () => {
+  const { elm } = await connectedElm();
+  const run = new U.SpecialRunner(elm);
+  const fn = U.BRANDS.mazda.functions.find(f => f.id === 'oil_reset');
+  const r = await run.run(fn, { confirm: async () => true });
+  assert.strictEqual(typeof r.ok, 'boolean');   // không ném lỗi dù hộp mô phỏng không hỗ trợ routine
+});
