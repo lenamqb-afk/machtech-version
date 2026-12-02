@@ -432,7 +432,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.9.0';
+const PHIEN_BAN = '1.9.1';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -478,25 +478,22 @@ const elmLog = (dir, txt) => termAdd(dir === '>' ? 'o' : dir === '!' ? 'e' : 'i'
 // ---------- kết nối
 if (!navigator.bluetooth && !window.MT_IS_NATIVE) { $('noBle').style.display = 'block'; }
 if (!navigator.serial || window.MT_IS_NATIVE) $('bSerial').style.display = 'none';
-async function gateConnect(mk) {
-  if (await LICENSE.ok()) { connect(mk()); return; }
-  toast(T('lic_gate')); openLic();
-}
 function makeBle() {
   const logStep = s => { step(s, 'info'); termAdd('i', s); };
   return (window.MT_IS_NATIVE && window.NativeBleTransport) ? new window.NativeBleTransport(logStep) : new OBD.BleTransport(logStep);
 }
-$('bBle').onclick = () => gateConnect(() => makeBle());
-$('bSerial').onclick = () => gateConnect(() => new OBD.SerialTransport(38400));
+// Khóa theo mã phần cứng cục ELM: kết nối cục trước (đọc mã cục), rồi mới kiểm tra key.
+$('bBle').onclick = () => connect(makeBle());
+$('bSerial').onclick = () => connect(new OBD.SerialTransport(38400));
 $('bSim').onclick = () => connect(new OBD.SimCar());
 $('bDisc').onclick = () => disconnect();
 
 // ---------- bản quyền
 function openLic() {
-  $('licDev').textContent = LICENSE.deviceId(); $('licMsg').textContent = '';
+  $('licDev').textContent = LICENSE.code(); $('licMsg').textContent = '';
   const off = LICENSE.mode === 'offline';
   $('bLicTrial').style.display = off ? 'none' : '';
-  $('licIntro').textContent = T(off ? 'lic_intro_offline' : 'lic_intro');
+  $('licIntro').textContent = T(off ? (LICENSE.hasAdapter() ? 'lic_intro_offline' : 'lic_intro_noelm') : 'lic_intro');
   $('mLic').classList.add('on');
 }
 $('bLicCopy').onclick = async () => {
@@ -556,6 +553,16 @@ async function connect(t) {
     await t.connect(() => { if (connected) { toast(T('t_lostconn')); disconnect(true); } });
     elm = new OBD.Elm327(t, elmLog);
     connInfo = await elm.init(s => step(s), s => { step(s, 'info'); });
+    // Khóa bản quyền theo mã phần cứng cục ELM (Xe mô phỏng miễn phí)
+    if (LICENSE.enabled && !(t instanceof OBD.SimCar)) {
+      await LICENSE.setAdapter(connInfo.adapterSig || '');
+      if (!(await LICENSE.ok())) {
+        step(T('lic_gate'), 'err');
+        await disconnect(true);
+        openLic();
+        return;
+      }
+    }
     step(elm.supported.size ? T('step_ready') : T('step_notready'), elm.supported.size ? 'ok' : 'err');
     const sup = [...elm.supported].filter(p => OBD.PIDS[p]);
     $('kvInfo').innerHTML = kv([
@@ -573,7 +580,10 @@ async function connect(t) {
     const m = OBD.errText(e);
     step(T('err_prefix') + m, 'err');
     termAdd('e', m);
+    const sig = elm && elm.adapterSig;
     await disconnect(true);
+    // Dù xe chưa trả lời, nếu đã đọc được mã cục thì vẫn cho xem để lấy key
+    if (LICENSE.enabled && !(t instanceof OBD.SimCar) && sig) { await LICENSE.setAdapter(sig); if (!(await LICENSE.ok())) openLic(); }
   }
 }
 async function disconnect(silent) {

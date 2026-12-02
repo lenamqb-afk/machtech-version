@@ -48,16 +48,33 @@
   function touchClock() { const seen = ls.get('seen') || 0; if (now() > seen) ls.set('seen', now()); }
   function clockRolledBack() { const seen = ls.get('seen') || 0; return seen && now() + 2 * DAY < seen; }
 
+  // mã phần cứng cục ELM (khóa bản quyền theo cục). Rút gọn adapterSig thành mã ngắn dễ đọc.
+  let hwCode = null;
+  async function setAdapter(sig) {
+    sig = String(sig || '').trim();
+    if (!sig) { hwCode = null; return null; }
+    try {
+      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sig));
+      const hex = [...new Uint8Array(h)].slice(0, 6).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('');
+      hwCode = 'ELM-' + hex.slice(0, 4) + '-' + hex.slice(4, 8) + '-' + hex.slice(8, 12);
+    } catch (e) { hwCode = null; }
+    return hwCode;
+  }
+
   const LIC = root.LICENSE = {
     enabled: ENABLED,
     mode: MODE,
     deviceId,
+    setAdapter,
+    hasAdapter() { return !!hwCode; },
+    // mã để cấp key: ưu tiên mã cục ELM, chưa có cục thì dùng mã máy
+    code() { return hwCode || deviceId(); },
     payload: null,
     async status() {
       if (!ENABLED) return { state: 'off' };
       const tok = ls.get('token'); if (!tok) return { state: 'none' };
       const p = await verify(tok);
-      if (!p || p.dev !== deviceId()) return { state: 'none' };
+      if (!p || p.dev !== this.code()) return { state: 'none' };
       this.payload = p;
       if (MODE === 'offline') {
         if (clockRolledBack()) return { state: 'expired', p };   // đồng hồ bị chỉnh lùi
@@ -97,7 +114,7 @@
       if (MODE === 'offline') {
         const p = await verify(key);
         if (!p) return { ok: false, error: 'Key không hợp lệ (sai hoặc bị sửa)' };
-        if (p.dev && p.dev !== deviceId()) return { ok: false, error: 'Key này cấp cho máy khác. Kiểm tra lại mã thiết bị.' };
+        if (p.dev && p.dev !== this.code()) return { ok: false, error: 'Key này cấp cho cục/máy khác. Kiểm tra lại mã cục.' };
         if (p.lic && now() > p.lic) return { ok: false, error: 'Key đã hết hạn' };
         ls.set('token', key); ls.set('key', 'OFFLINE'); ls.set('seen', now()); this.payload = p;
         return { ok: true };

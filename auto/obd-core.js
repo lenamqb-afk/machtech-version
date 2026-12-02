@@ -474,6 +474,23 @@
           if (/STN2\d{3}/i.test(this.stnVersion)) this.canFd = true;
         }
       } catch (e) {}
+      // mã phần cứng của cục ELM (để khóa bản quyền theo cục). STN/OBDLink có serial riêng;
+      // ELM327 nhái thường chỉ có AT@1/AT@2. Đọc sớm, trước khi dò xe, để luôn lấy được.
+      this.adapterSig = '';
+      try {
+        const parts = [];
+        const clean = t => String(t).replace(/[\r\n>]+/g, ' ').replace(/\s+/g, ' ').trim();
+        const okv = v => v && !/^\?|unable|error|no data|searching/i.test(v) && v.length <= 60;
+        if (this.version) parts.push('V:' + this.version);
+        for (const [tag, cmd] of [['D1', 'AT@1'], ['D2', 'AT@2']]) {
+          try { const v = clean(await this.send(cmd, 2500)); if (okv(v)) parts.push(tag + ':' + v); } catch (e) {}
+        }
+        if (this.stn) for (const [tag, cmd] of [['HW', 'STDI'], ['SN', 'STSN']]) {
+          try { const v = clean(await this.send(cmd, 2500)); if (okv(v)) parts.push(tag + ':' + v); } catch (e) {}
+        }
+        this.adapterSig = parts.join('|');
+        if (this.adapterSig) note('Mã cục: ' + this.adapterSig.slice(0, 60));
+      } catch (e) {}
       try { this.voltage = (await this.send('ATRV', 3000)).trim(); } catch (e) { this.voltage = ''; }
       note('Điện áp: ' + (this.voltage || '?'));
       const tryProto = async (sp, timeout) => {
@@ -501,7 +518,7 @@
       this.ecus = Object.keys(res.ecus);
       step('Đọc danh sách PID xe hỗ trợ');
       await this.readSupported(res);
-      return { version: this.version, voltage: this.voltage, proto: this.proto, protoName: PROTOCOLS[this.proto] || this.proto, ecus: this.ecus, stn: this.stn, stnVersion: this.stnVersion, canFd: this.canFd };
+      return { version: this.version, voltage: this.voltage, proto: this.proto, protoName: PROTOCOLS[this.proto] || this.proto, ecus: this.ecus, stn: this.stn, stnVersion: this.stnVersion, canFd: this.canFd, adapterSig: this.adapterSig };
     }
     async readSupported(first) {
       this.supported = new Set();
