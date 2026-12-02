@@ -60,6 +60,8 @@
     t_cleared: ['Đã xóa mã lỗi', 'Codes cleared'],
     t_clearNo: ['Xe không xác nhận xóa', 'Car did not confirm clear'],
     device: ['Thiết bị', 'Device'], version: ['Phiên bản', 'Version'], clone: [' (có thể là bản nhái)', ' (may be a clone)'],
+    chip: ['Loại chip', 'Chip'], chip_stn: ['OBDLink chính hãng (STN)', 'Genuine OBDLink (STN)'],
+    canfd: ['CAN-FD', 'CAN-FD'], canfd_yes: ['Có (xe đời mới 2020+)', 'Yes (2020+ cars)'],
     voltage: ['Điện áp ắc quy', 'Battery voltage'], protocol: ['Giao thức', 'Protocol'],
     ecus_resp: ['Hộp ECU trả lời', 'Responding ECUs'], pids_count: ['Thông số đọc được', 'Readable parameters'],
     pids_unit: ['loại', 'types'],

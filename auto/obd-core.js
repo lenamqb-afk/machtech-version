@@ -461,6 +461,18 @@
       note('ATZ → ' + short(r));
       await sleep(300);
       for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1', 'ATST96']) await this.send(c, 3000).catch(() => {});
+      // nhận diện chip STN (OBDLink CX/MX+/EX) qua lệnh STI — ELM327 nhái trả '?' nên bỏ qua
+      this.stn = false; this.stnVersion = ''; this.canFd = false;
+      try {
+        const sti = (await this.send('STI', 2500)).replace(/[\r\n]+/g, ' ').trim();
+        if (/STN\w*/i.test(sti)) {
+          this.stn = true;
+          this.stnVersion = (sti.match(/STN\w*\s*v?[\d.]+\w*/i) || [sti])[0].trim();
+          note('Chip STN (OBDLink): ' + this.stnVersion);
+          // STN22xx (OBDLink CX) hỗ trợ CAN-FD
+          if (/STN2\d{3}/i.test(this.stnVersion)) this.canFd = true;
+        }
+      } catch (e) {}
       try { this.voltage = (await this.send('ATRV', 3000)).trim(); } catch (e) { this.voltage = ''; }
       note('Điện áp: ' + (this.voltage || '?'));
       const tryProto = async (sp, timeout) => {
@@ -488,7 +500,7 @@
       this.ecus = Object.keys(res.ecus);
       step('Đọc danh sách PID xe hỗ trợ');
       await this.readSupported(res);
-      return { version: this.version, voltage: this.voltage, proto: this.proto, protoName: PROTOCOLS[this.proto] || this.proto, ecus: this.ecus };
+      return { version: this.version, voltage: this.voltage, proto: this.proto, protoName: PROTOCOLS[this.proto] || this.proto, ecus: this.ecus, stn: this.stn, stnVersion: this.stnVersion, canFd: this.canFd };
     }
     async readSupported(first) {
       this.supported = new Set();

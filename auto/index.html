@@ -220,7 +220,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <script src="i18n.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.2.0';
+const PHIEN_BAN = '1.2.1';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -295,6 +295,8 @@ async function connect(t) {
     const sup = [...elm.supported].filter(p => OBD.PIDS[p]);
     $('kvInfo').innerHTML = kv([
       [T('device'), t.name ? t.name() : ''], [T('version'), connInfo.version + (/v(1\.5|2\.1)\b/i.test(connInfo.version) ? T('clone') : '')],
+      [T('chip'), connInfo.stn ? T('chip_stn') + (connInfo.stnVersion ? ' · ' + connInfo.stnVersion : '') : ''],
+      [T('canfd'), connInfo.canFd ? T('canfd_yes') : ''],
       [T('voltage'), connInfo.voltage || '–'], [T('protocol'), connInfo.protoName],
       [T('ecus_resp'), connInfo.ecus.map(OBD.ecuName).join(', ')], [T('pids_count'), sup.length + ' ' + T('pids_unit')]]);
     $('cInfo').style.display = '';
