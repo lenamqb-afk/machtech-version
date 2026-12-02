@@ -1,0 +1,15 @@
+{
+  "appId": "com.machtech.auto",
+  "appName": "MachTech Auto",
+  "webDir": "www",
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Đang tìm thiết bị…",
+        "cancel": "Hủy",
+        "availableDevices": "Thiết bị ELM327",
+        "noDeviceFound": "Không tìm thấy thiết bị"
+      }
+    }
+  }
+}

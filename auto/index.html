@@ -232,6 +232,11 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <script src="license.js"></script>
 <script src="i18n.js"></script>
 <script>
+// Trong app native (Capacitor), nạp cầu nối Bluetooth native (Web Bluetooth không có trong WebView)
+window.MT_IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src = 'native-bridge.js'; document.head.appendChild(mts); }
+</script>
+<script>
 'use strict';
 const PHIEN_BAN = '1.3.0';
 const $ = id => document.getElementById(id);
@@ -276,13 +281,17 @@ function renderTerm() {
 const elmLog = (dir, txt) => termAdd(dir === '>' ? 'o' : dir === '!' ? 'e' : 'i', txt);
 
 // ---------- kết nối
-if (!navigator.bluetooth) { $('noBle').style.display = 'block'; }
-if (!navigator.serial) $('bSerial').style.display = 'none';
+if (!navigator.bluetooth && !window.MT_IS_NATIVE) { $('noBle').style.display = 'block'; }
+if (!navigator.serial || window.MT_IS_NATIVE) $('bSerial').style.display = 'none';
 async function gateConnect(mk) {
   if (await LICENSE.ok()) { connect(mk()); return; }
   toast(T('lic_gate')); openLic();
 }
-$('bBle').onclick = () => gateConnect(() => new OBD.BleTransport(s => { step(s, 'info'); termAdd('i', s); }));
+function makeBle() {
+  const logStep = s => { step(s, 'info'); termAdd('i', s); };
+  return (window.MT_IS_NATIVE && window.NativeBleTransport) ? new window.NativeBleTransport(logStep) : new OBD.BleTransport(logStep);
+}
+$('bBle').onclick = () => gateConnect(() => makeBle());
 $('bSerial').onclick = () => gateConnect(() => new OBD.SerialTransport(38400));
 $('bSim').onclick = () => connect(new OBD.SimCar());
 $('bDisc').onclick = () => disconnect();
