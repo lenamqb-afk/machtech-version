@@ -214,7 +214,8 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <section id="tab-report">
   <div class="row noprint" style="margin-bottom:12px">
     <button class="btn pri" id="bRep" data-i18n="btn_rep">Tạo báo cáo</button>
-    <button class="btn" id="bPrint" data-i18n="btn_print">In / Lưu PDF</button>
+    <button class="btn" id="bPdf" data-i18n="btn_pdf">Xuất PDF</button>
+    <button class="btn" id="bPrint" data-i18n="btn_print">In</button>
     <button class="btn" id="bShare" data-i18n="btn_share">Chia sẻ</button>
   </div>
   <div id="report"><p style="color:#666" data-i18n="report_placeholder">Bấm "Tạo báo cáo" để đọc toàn bộ xe và lập báo cáo cho khách.</p></div>
@@ -263,7 +264,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.5.0';
+const PHIEN_BAN = '1.6.0';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -641,6 +642,34 @@ $('bShare').onclick = () => {
   const txt = $('report').innerText;
   if (navigator.share) navigator.share({ title: T('rep_share_title'), text: txt }).catch(() => {});
   else saveFile(T('rep_scan_html'), '<meta charset="utf-8">' + $('report').innerHTML, 'text/html');
+};
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); }); }
+async function savePdfBlob(name, blob) {
+  try { if (navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: 'application/pdf' })] })) { await navigator.share({ files: [new File([blob], name, { type: 'application/pdf' })], title: name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('bPdf').onclick = async () => {
+  if (!lastCar && !lastDtc) { toast(T('pdf_first')); return; }
+  const b = $('bPdf'); b.disabled = true; const old = b.textContent; b.textContent = T('pdf_making');
+  try {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const canvas = await window.html2canvas($('report'), { scale: 2, backgroundColor: '#ffffff' });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), m = 8;
+    const iw = pw - m * 2, ih = canvas.height * iw / canvas.width;
+    const img = canvas.toDataURL('image/jpeg', 0.92);
+    const usable = ph - m * 2;
+    if (ih <= usable) pdf.addImage(img, 'JPEG', m, m, iw, ih);
+    else {
+      let left = ih;
+      pdf.addImage(img, 'JPEG', m, m, iw, ih); left -= usable;
+      while (left > 0) { pdf.addPage(); pdf.addImage(img, 'JPEG', m, m - (ih - left), iw, ih); left -= usable; }
+    }
+    await savePdfBlob('phieu-chan-doan-' + new Date().toISOString().slice(0, 10) + '.pdf', pdf.output('blob'));
+  } catch (e) { toast(T('pdf_err')); termAdd('e', 'PDF: ' + OBD.errText(e)); }
+  finally { b.disabled = false; b.textContent = old; }
 };
 
 // ---------- lệnh
