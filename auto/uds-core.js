@@ -289,6 +289,29 @@
     }
   }
 
-  const api = { lang: 'vi', Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3, ecuName, tx, brandName: b => tx(b, 'name'), brandNote: b => tx(b, 'note'), fnName: f => tx(f, 'name'), fnNote: f => tx(f, 'note') };
+  // ------------------------------------------------- thông số hộp số (TCM)
+  // DID là BEST-GUESS theo chuẩn UDS, KHÁC theo hãng/đời. App đọc thử nhiều mã
+  // ứng viên, hiện giá trị ĐOÁN + byte thô để kỹ thuật viên xác minh.
+  const TRANS_PARAMS = [
+    { id: 'gear', name: 'Cấp số đang gài', nameEn: 'Current gear', kind: 'gear', unit: '', dids: [0xF40C, 0x1901, 0x02A4, 0xD001] },
+    { id: 'atf', name: 'Nhiệt độ dầu hộp số (ATF)', nameEn: 'ATF temperature', kind: 'temp', unit: '°C', dids: [0x1935, 0x02A1, 0xF446, 0x1E1C, 0xD010] },
+    { id: 'in', name: 'Vòng tua trục sơ cấp (vào)', nameEn: 'Input shaft speed', kind: 'rpm', unit: 'v/p', dids: [0x1902, 0x02A2, 0xD002] },
+    { id: 'out', name: 'Vòng tua trục thứ cấp (ra)', nameEn: 'Output shaft speed', kind: 'rpm', unit: 'v/p', dids: [0x1903, 0x02A3, 0xD003] },
+    { id: 'tps', name: 'Tải / bướm ga (TCM thấy)', nameEn: 'Throttle/load (seen by TCM)', kind: 'pct', unit: '%', dids: [0x1121, 0x02A5] },
+    { id: 'tcc', name: 'Ly hợp biến mô (lockup)', nameEn: 'Torque-converter clutch', kind: 'pct', unit: '%', dids: [0x1940, 0x02A6] },
+  ];
+  // bytes = phần dữ liệu sau 2 byte DID. Trả {value, unit} đoán theo kind.
+  function transDecode(kind, bytes, unit) {
+    if (!bytes || !bytes.length) return null;
+    const b = bytes, n2 = (b[0] << 8) + (b[1] || 0);
+    if (kind === 'gear') return { value: b[0], unit: '' };
+    if (kind === 'temp') { const v = b.length >= 2 && b[0] <= 3 ? (n2 - 400) / 10 : b[0] - 40; return { value: Math.round(v * 10) / 10, unit: '°C' }; }
+    if (kind === 'rpm') return { value: n2, unit: 'v/p' };
+    if (kind === 'pct') return { value: Math.round(b[0] * 100 / 255), unit: '%' };
+    return { value: b.map(hex2).join(' '), unit: unit || '' };
+  }
+  const transName = p => tx(p, 'name');
+
+  const api = { lang: 'vi', Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3, ecuName, tx, brandName: b => tx(b, 'name'), brandNote: b => tx(b, 'note'), fnName: f => tx(f, 'name'), fnNote: f => tx(f, 'note'), TRANS_PARAMS, transDecode, transName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.UDS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

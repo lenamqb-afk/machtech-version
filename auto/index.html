@@ -95,6 +95,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <button data-t="chart" data-i18n="nav_chart">Đồ thị</button>
     <button data-t="ready" data-i18n="nav_ready">Sẵn sàng</button>
     <button data-t="car" data-i18n="nav_car">Xe</button>
+    <button data-t="trans" data-i18n="nav_trans">Hộp số</button>
     <button data-t="special" data-i18n="nav_special">Chức năng</button>
     <button data-t="report" data-i18n="nav_report">Báo cáo</button>
     <button data-t="code" data-i18n="nav_code">Lập trình</button>
@@ -199,6 +200,35 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <div id="svcList" style="margin-top:10px"></div>
   </div>
   <div class="card"><h2 data-i18n="hist_title">Lịch sử chẩn đoán</h2><div id="hist" class="muted" data-i18n="hist_empty">Chưa có.</div></div>
+</section>
+
+<!-- HỘP SỐ -->
+<section id="tab-trans">
+  <div class="card">
+    <h2 data-i18n="trans_title">Dữ liệu hộp số</h2>
+    <p class="muted" data-i18n="trans_help"></p>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="trans_std">Thông số chuẩn OBD</h3>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn pri" id="bTrStd" data-i18n="trans_read_std">Đọc cấp số + vòng tua</button>
+      <button class="btn" id="bTrLive" data-i18n="trans_live">Đọc liên tục</button>
+    </div>
+    <div class="kv" id="trStd"></div>
+    <p class="muted" id="trStdNote"></p>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="trans_scan">Dò thông số TCM (quét DID)</h3>
+    <button class="btn pri full" id="bTrScan" data-i18n="trans_scan">Dò thông số TCM (quét DID)</button>
+    <div id="trScan" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn" id="bTrFaults" data-i18n="trans_read_faults">Đọc lỗi hộp số</button>
+      <button class="btn" id="bTrCoding" data-i18n="trans_to_coding">Mở tab Lập trình</button>
+    </div>
+    <div id="trFaults"></div>
+  </div>
 </section>
 
 <!-- CHỨC NĂNG ĐẶC BIỆT -->
@@ -394,7 +424,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.7.2';
+const PHIEN_BAN = '1.7.3';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -420,6 +450,7 @@ $('nav').addEventListener('click', e => { const b = e.target.closest('button'); 
 function showTab(t) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.t === t));
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('act', s.id === 'tab-' + t));
+  if (t !== 'trans' && trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); }
   if (t === 'chart') drawCharts();
 }
 
@@ -528,6 +559,7 @@ async function connect(t) {
 }
 async function disconnect(silent) {
   liveOn = false; $('bLive').textContent = T('live_start');
+  trLiveOn = false; if ($('bTrLive')) $('bTrLive').textContent = T('trans_live');
   connected = false; connInfo = null; setStat();
   if (transport) { try { await transport.close(); } catch (e) {} }
   transport = null; elm = null;
@@ -603,6 +635,7 @@ $('bLive').onclick = () => { if (liveOn) { liveOn = false; $('bLive').textConten
 async function startLive() {
   if (!need()) return;
   if (!liveSel.length) { toast(T('t_pickfirst')); return; }
+  if (trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); }
   liveOn = true; $('bLive').textContent = T('live_stop');
   let n = 0, t0 = performance.now();
   while (liveOn && elm) {
@@ -953,6 +986,76 @@ $('bAdvGo').onclick = async () => {
   finally { try { await elm.setHeaderDefault(); } catch (e2) {} $('bAdvGo').disabled = false; }
 };
 
+// ---------- hộp số (TCM)
+let trLiveOn = false;
+async function trReadStd() {
+  const want = [0xA4, 0x0C, 0x0D].filter(p => !elm.supported.size || elm.supported.has(p));
+  const v = await elm.readPids(want.length ? want : [0xA4, 0x0C, 0x0D]);
+  const rows = [];
+  if (v[0xA4] !== undefined && !isNaN(v[0xA4])) rows.push([T('trans_gear'), v[0xA4]]);
+  if (v[0x0C] !== undefined) rows.push([OBD.pidName(0x0C), fmt(v[0x0C], 0x0C) + ' ' + OBD.PIDS[0x0C].unit]);
+  if (v[0x0D] !== undefined) rows.push([OBD.pidName(0x0D), fmt(v[0x0D], 0x0D) + ' ' + OBD.PIDS[0x0D].unit]);
+  $('trStd').innerHTML = kv(rows);
+  $('trStdNote').textContent = (v[0xA4] === undefined || isNaN(v[0xA4])) ? T('trans_nogear') : '';
+  return v;
+}
+$('bTrStd').onclick = async () => {
+  if (!need()) return;
+  const b = $('bTrStd'); b.disabled = true;
+  try { await trReadStd(); } catch (e) { toast(e.message); }
+  b.disabled = false;
+};
+$('bTrLive').onclick = async () => {
+  if (!need()) return;
+  if (trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); return; }
+  if (liveOn) { liveOn = false; $('bLive').textContent = T('live_start'); }
+  trLiveOn = true; $('bTrLive').textContent = T('live_stop');
+  while (trLiveOn && elm) { try { await trReadStd(); } catch (e) {} await new Promise(r => setTimeout(r, 300)); }
+};
+$('bTrScan').onclick = async () => {
+  if (!need()) return;
+  if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
+  const b = $('bTrScan'); b.disabled = true; const old = b.textContent; b.textContent = T('trans_scanning');
+  $('trScan').innerHTML = '<p class="muted">' + T('trans_scanning') + '</p>';
+  const tcm = UDS.STD_ECUS.find(e => e.id === 'tcm');
+  const out = [];
+  try {
+    const u = new UDS.Uds(elm); await u.setHeader(tcm.req, tcm.resp);
+    await u.session(0x03).catch(() => {});
+    for (const p of UDS.TRANS_PARAMS) {
+      let hit = null;
+      for (const did of p.dids) {
+        const r = await u.readDataById(did);
+        if (r.ok && r.data && r.data.length > 2) { hit = { did, bytes: r.data.slice(2) }; break; }
+        await u.testerPresent().catch(() => {});
+      }
+      if (hit) { const dec = UDS.transDecode(p.kind, hit.bytes, p.unit); out.push({ p, did: hit.did, dec, raw: hit.bytes }); }
+    }
+  } catch (e) { termAdd('e', 'TCM: ' + OBD.errText(e)); }
+  finally { try { await elm.setHeaderDefault(); } catch (e2) {} b.disabled = false; b.textContent = old; }
+  if (!out.length) { $('trScan').innerHTML = '<div class="warnbox">' + T('trans_no_resp') + '</div>'; return; }
+  $('trScan').innerHTML = out.map(o =>
+    '<div class="mon"><span>' + esc(UDS.transName(o.p)) + ' <span class="muted" style="font-size:11px">DID ' + OBD.hex2(o.did >> 8) + OBD.hex2(o.did & 255) + '</span></span>' +
+    '<span class="st xong">' + esc(o.dec.value + (o.dec.unit ? ' ' + o.dec.unit : '')) + ' <span class="muted">(' + T('trans_guess') + ')</span></span></div>' +
+    '<div class="muted" style="font-size:11px;padding:0 0 6px">' + T('trans_raw') + ': ' + esc(o.raw.map(OBD.hex2).join(' ')) + '</div>').join('');
+};
+$('bTrFaults').onclick = async () => {
+  if (!need()) return;
+  if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
+  const b = $('bTrFaults'); b.disabled = true;
+  const tcm = UDS.STD_ECUS.find(e => e.id === 'tcm');
+  try {
+    const u = new UDS.Uds(elm); await u.setHeader(tcm.req, tcm.resp);
+    await u.session(0x03).catch(() => {});
+    const r = await u.readDtc();
+    if (r.ok && r.dtcs) {
+      $('trFaults').innerHTML = r.dtcs.length ? ('<h3>' + r.dtcs.length + ' ' + T('dtc_codes') + '</h3>' + r.dtcs.map(d => { const x = OBD.dtcDescribe(d.code.slice(0, 5)); return '<div class="dtc"><span class="c">' + d.code + '</span><div class="d">' + esc(x.text || '') + '</div></div>'; }).join('')) : '<p class="st xong">' + T('fn_noFault') + '</p>';
+    } else $('trFaults').innerHTML = '<p class="muted">' + (r.nrcText || r.error || T('fn_noResp')) + '</p>';
+  } catch (e) { toast(e.message); }
+  finally { try { await elm.setHeaderDefault(); } catch (e2) {} b.disabled = false; }
+};
+$('bTrCoding').onclick = () => { showTab('code'); const s = $('cdEcu'); if (s) { s.value = 'tcm'; } };
+
 // ---------- lập trình / thay học hộp
 function initCoding() {
   $('cdEcu').innerHTML = UDS.STD_ECUS.map(e => '<option value="' + e.id + '">' + esc(UDS.ecuName(e)) + ' (' + e.req + ')</option>').join('');
@@ -1120,6 +1223,7 @@ window.onLangChange = function () {
   $('langBtn').textContent = I18N.lang === 'en' ? 'EN' : 'VI';
   setStat();
   if (!liveOn) $('bLive').textContent = T('live_start');
+  if (!trLiveOn) $('bTrLive').textContent = T('trans_live');
   if (recording) $('bRec').textContent = T('btn_rec_stop');
   buildGauges();
   if (lastDtc || lastMon) renderDtc();

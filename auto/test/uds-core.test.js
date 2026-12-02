@@ -117,3 +117,18 @@ test('mở rộng nhiều hãng với bộ chức năng đầy đủ', () => {
     assert.strictEqual(U.BRANDS[k].functions[0].id, 'scan_all', k + ': scan_all phải đứng đầu');
   }
 });
+
+test('thông số hộp số TCM: catalog hợp lệ + giải mã', () => {
+  assert.ok(U.TRANS_PARAMS.length >= 4, 'thiếu thông số hộp số');
+  for (const p of U.TRANS_PARAMS) {
+    assert.ok(p.id && p.name && p.nameEn && p.kind, 'thông số thiếu trường: ' + JSON.stringify(p));
+    assert.ok(Array.isArray(p.dids) && p.dids.length, p.id + ' thiếu DID ứng viên');
+    for (const d of p.dids) assert.ok(d >= 0 && d <= 0xFFFF, p.id + ' DID ngoài 16-bit');
+  }
+  assert.strictEqual(U.transDecode('temp', [0x64]).value, 60);        // 1 byte: 100-40
+  assert.strictEqual(U.transDecode('temp', [0x02, 0xA0]).value, 27.2); // 2 byte: (672-400)/10
+  assert.strictEqual(U.transDecode('rpm', [0x0A, 0x00]).value, 2560);
+  assert.strictEqual(U.transDecode('gear', [0x04]).value, 4);
+  assert.strictEqual(U.transDecode('pct', [0xFF]).value, 100);
+  assert.strictEqual(U.transDecode('temp', []), null);
+});

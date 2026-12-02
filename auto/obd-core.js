@@ -69,6 +69,7 @@
     [0x62, 'Mô-men xoắn thực', '%', 1, a => a - 125, -125, 130],
     [0x63, 'Mô-men xoắn tham chiếu', 'Nm', 2, (a, b) => a * 256 + b, 0, 65535],
     [0xA6, 'Tổng quãng đường (ODO)', 'km', 4, (a, b, c, d) => ((a * 16777216) + (b << 16) + (c << 8) + d) / 10, 0, 1e7],
+    [0xA4, 'Cấp số đang gài', '', 4, (a, b, c, d) => b, 0, 10],
   ];
   const PIDS = {};
   for (const [pid, name, unit, len, f, min, max] of P) PIDS[pid] = { pid, name, unit, len, f, min, max };
@@ -88,7 +89,7 @@
     0x49: 'Accelerator pedal D', 0x4A: 'Accelerator pedal E', 0x4C: 'Commanded throttle', 0x4D: 'Time with MIL on',
     0x4E: 'Time since clear', 0x52: 'Ethanol percentage', 0x59: 'Fuel rail pressure (abs.)', 0x5A: 'Relative pedal',
     0x5B: 'Hybrid battery remaining', 0x5C: 'Engine oil temperature', 0x5E: 'Fuel rate', 0x61: 'Demanded torque',
-    0x62: 'Actual torque', 0x63: 'Reference torque', 0xA6: 'Odometer',
+    0x62: 'Actual torque', 0x63: 'Reference torque', 0xA6: 'Odometer', 0xA4: 'Transmission gear',
   };
   function pidName(pid) { return (api.lang === 'en' && PID_EN[pid]) ? PID_EN[pid] : (PIDS[pid] ? PIDS[pid].name : ''); }
 
