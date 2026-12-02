@@ -120,6 +120,23 @@
     fn_failSeeAbove: ['xem lý do ở trên', 'see reason above'],
     fn_dot: ['. ', '. '],
     unit_fault: [' lỗi', ' faults'],
+    // bản quyền
+    lic_title: ['Kích hoạt bản quyền', 'Activate license'],
+    lic_intro: ['Nhập mã kích hoạt để dùng đầy đủ tính năng với xe thật. Xe mô phỏng dùng thử miễn phí.', 'Enter your activation key to use all features on a real car. The simulated car is free to try.'],
+    lic_key_ph: ['Mã kích hoạt (MTA-XXXX-XXXX-XXXX-XXXX)', 'Activation key (MTA-XXXX-XXXX-XXXX-XXXX)'],
+    lic_activate: ['Kích hoạt', 'Activate'], lic_trial: ['Dùng thử 7 ngày', 'Try 7 days free'],
+    lic_device: ['Mã thiết bị', 'Device ID'], lic_close: ['Đóng', 'Close'],
+    lic_demo: ['Dùng bản mô phỏng', 'Use the simulator'],
+    lic_activating: ['Đang kích hoạt…', 'Activating…'],
+    lic_ok: ['Đã kích hoạt. Cảm ơn anh/chị!', 'Activated. Thank you!'],
+    lic_needNet: ['Cần kết nối mạng để kích hoạt / gia hạn. Hãy bật Wi-Fi hoặc 4G rồi thử lại.', 'Internet is needed to activate / renew. Turn on Wi-Fi or mobile data and retry.'],
+    lic_gate: ['Tính năng này cần bản quyền. Hãy kích hoạt để kết nối xe thật.', 'This feature needs a license. Activate to connect to a real car.'],
+    lic_status_active: ['Bản quyền: còn ', 'License: '],
+    lic_status_days: [' ngày', ' days left'],
+    lic_status_trial: ['Dùng thử: còn ', 'Trial: '],
+    lic_status_none: ['Chưa kích hoạt', 'Not activated'],
+    lic_status_expired: ['Bản quyền đã hết hạn', 'License expired'],
+    lic_buy: ['Mua bản quyền: 0911 337 373', 'Buy a license: 0911 337 373'],
   };
   const L = root.I18N = {
     lang: 'vi',

@@ -105,6 +105,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
   </div>
   <div class="card" id="cInit" style="display:none"><h2 data-i18n="init_title">Tiến trình</h2><div class="steps" id="steps"></div></div>
   <div class="card" id="cInfo" style="display:none"><h2 data-i18n="info_title">Thông tin kết nối</h2><div class="kv" id="kvInfo"></div></div>
+  <p class="muted" style="text-align:center" id="licLine"><span id="licStatus"></span></p>
   <p class="muted" style="text-align:center">MachTech Auto <span id="ver"></span> · <span data-i18n="support">Hỗ trợ</span>: <a href="tel:0911337373" style="color:var(--acc)">0911 337 373</a></p>
 </section>
 
@@ -213,14 +214,26 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
   <p class="muted" data-i18n="pick_help">Đọc càng ít thông số thì cập nhật càng nhanh.</p>
   <div id="pickList"></div>
 </div></div>
+<div class="modal" id="mLic"><div class="sheet">
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0" data-i18n="lic_title">Kích hoạt bản quyền</h2><button class="btn" id="bLicClose" data-i18n="lic_close">Đóng</button></div>
+  <p class="muted" data-i18n="lic_intro"></p>
+  <input type="text" id="licKey" data-i18n-ph="lic_key_ph" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+  <button class="btn pri full" id="bLicGo" data-i18n="lic_activate">Kích hoạt</button>
+  <button class="btn full" id="bLicTrial" data-i18n="lic_trial">Dùng thử 7 ngày</button>
+  <button class="btn full" id="bLicDemo" data-i18n="lic_demo">Dùng bản mô phỏng</button>
+  <p class="muted" id="licMsg" style="min-height:18px"></p>
+  <p class="muted" style="font-size:12px"><span data-i18n="lic_device">Mã thiết bị</span>: <span id="licDev" style="font-family:ui-monospace,monospace"></span></p>
+  <p class="muted" style="font-size:12px" data-i18n="lic_buy">Mua bản quyền: 0911 337 373</p>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script src="obd-core.js"></script>
 <script src="uds-core.js"></script>
+<script src="license.js"></script>
 <script src="i18n.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.2.1';
+const PHIEN_BAN = '1.3.0';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -265,10 +278,47 @@ const elmLog = (dir, txt) => termAdd(dir === '>' ? 'o' : dir === '!' ? 'e' : 'i'
 // ---------- kết nối
 if (!navigator.bluetooth) { $('noBle').style.display = 'block'; }
 if (!navigator.serial) $('bSerial').style.display = 'none';
-$('bBle').onclick = () => connect(new OBD.BleTransport(s => { step(s, 'info'); termAdd('i', s); }));
-$('bSerial').onclick = () => connect(new OBD.SerialTransport(38400));
+async function gateConnect(mk) {
+  if (await LICENSE.ok()) { connect(mk()); return; }
+  toast(T('lic_gate')); openLic();
+}
+$('bBle').onclick = () => gateConnect(() => new OBD.BleTransport(s => { step(s, 'info'); termAdd('i', s); }));
+$('bSerial').onclick = () => gateConnect(() => new OBD.SerialTransport(38400));
 $('bSim').onclick = () => connect(new OBD.SimCar());
 $('bDisc').onclick = () => disconnect();
+
+// ---------- bản quyền
+function openLic() { $('licDev').textContent = LICENSE.deviceId(); $('licMsg').textContent = ''; $('mLic').classList.add('on'); }
+$('bLicClose').onclick = () => $('mLic').classList.remove('on');
+$('bLicDemo').onclick = () => { $('mLic').classList.remove('on'); connect(new OBD.SimCar()); };
+$('mLic').onclick = e => { if (e.target.id === 'mLic') $('mLic').classList.remove('on'); };
+$('bLicGo').onclick = async () => {
+  const k = $('licKey').value.trim(); if (!k) return;
+  $('licMsg').textContent = T('lic_activating'); $('bLicGo').disabled = true;
+  const r = await LICENSE.activate(k);
+  $('bLicGo').disabled = false;
+  if (r.ok) { $('licMsg').textContent = T('lic_ok'); renderLic(); setTimeout(() => $('mLic').classList.remove('on'), 1200); }
+  else $('licMsg').textContent = r.error;
+};
+$('bLicTrial').onclick = async () => {
+  $('licMsg').textContent = T('lic_activating'); $('bLicTrial').disabled = true;
+  const r = await LICENSE.trial();
+  $('bLicTrial').disabled = false;
+  if (r.ok) { $('licMsg').textContent = T('lic_ok'); renderLic(); setTimeout(() => $('mLic').classList.remove('on'), 1200); }
+  else $('licMsg').textContent = r.error;
+};
+async function renderLic() {
+  if (!LICENSE.enabled) { $('licLine').style.display = 'none'; return; }
+  $('licLine').style.display = '';
+  const s = await LICENSE.status();
+  const el = $('licStatus');
+  if (s.state === 'active') el.textContent = T('lic_status_active') + LICENSE.daysLeft() + T('lic_status_days');
+  else if (s.state === 'trial') el.textContent = T('lic_status_trial') + LICENSE.daysLeft() + T('lic_status_days');
+  else if (s.state === 'expired') el.innerHTML = '<a href="#" id="licOpen" style="color:var(--bad)">' + T('lic_status_expired') + '</a>';
+  else el.innerHTML = '<a href="#" id="licOpen" style="color:var(--acc)">' + T('lic_status_none') + '</a>';
+  const o = $('licOpen'); if (o) o.onclick = e => { e.preventDefault(); openLic(); };
+}
+renderLic();
 
 function setStat() {
   const s = $('stat');
@@ -647,6 +697,7 @@ window.onLangChange = function () {
   if (lastCar) renderCar();
   renderHist();
   initSpecial();
+  renderLic();
   if ($('tab-chart').classList.contains('act')) { $('charts').dataset.k = ''; drawCharts(); }
 };
 $('langBtn').onclick = () => I18N.set(I18N.lang === 'en' ? 'vi' : 'en');

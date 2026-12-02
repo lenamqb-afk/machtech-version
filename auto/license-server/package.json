@@ -1,0 +1,12 @@
+{
+  "name": "machtech-auto-license",
+  "version": "1.0.0",
+  "description": "MachTech Auto license server (ECDSA P-256, online activation + offline grace)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=16" },
+  "license": "UNLICENSED",
+  "private": true
+}
