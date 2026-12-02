@@ -172,6 +172,32 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <button class="btn pri" id="bCar" data-i18n="btn_car">Đọc VIN và thông tin ECU</button>
     <div class="kv" id="kvCar" style="margin-top:12px"></div>
   </div>
+  <div class="card">
+    <h2 data-i18n="odo_title">Số km hiện tại</h2>
+    <div class="row">
+      <button class="btn pri" id="bOdo" data-i18n="odo_read">Đọc số km (ODO)</button>
+      <span class="big" id="odoVal" style="font-size:24px"></span>
+    </div>
+    <p class="muted" id="odoNote"></p>
+  </div>
+  <div class="card">
+    <h2 data-i18n="svc_title">Sổ sửa chữa / thay phụ tùng</h2>
+    <p class="muted" data-i18n="svc_help"></p>
+    <p class="muted" id="svcVin"></p>
+    <div class="row" style="margin-bottom:8px">
+      <div style="flex:1;min-width:120px"><label class="muted" style="font-size:12px" data-i18n="svc_date">Ngày</label>
+        <input type="date" id="svcDate" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font-size:15px"></div>
+      <div style="flex:1;min-width:120px"><label class="muted" style="font-size:12px" data-i18n="svc_km">Số km</label>
+        <input type="text" id="svcKm" inputmode="numeric" autocomplete="off" style="width:100%"></div>
+    </div>
+    <button class="btn" id="bSvcUseOdo" style="font-size:13px;padding:6px 12px;margin-bottom:8px" data-i18n="svc_use_odo">Dùng số km vừa đọc</button>
+    <label class="muted" style="font-size:12px" data-i18n="svc_parts">Phụ tùng / hạng mục thay</label>
+    <input type="text" id="svcParts" data-i18n-ph="svc_parts_ph" autocomplete="off" style="width:100%;margin-bottom:8px">
+    <label class="muted" style="font-size:12px" data-i18n="svc_note">Ghi chú</label>
+    <input type="text" id="svcNoteIn" data-i18n-ph="svc_note_ph" autocomplete="off" style="width:100%;margin-bottom:8px">
+    <button class="btn pri full" id="bSvcAdd" data-i18n="svc_add">Thêm vào sổ</button>
+    <div id="svcList" style="margin-top:10px"></div>
+  </div>
   <div class="card"><h2 data-i18n="hist_title">Lịch sử chẩn đoán</h2><div id="hist" class="muted" data-i18n="hist_empty">Chưa có.</div></div>
 </section>
 
@@ -368,7 +394,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.7.1';
+const PHIEN_BAN = '1.7.2';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -695,6 +721,7 @@ function renderCar() {
     [T('car_year'), info && info.year], [T('car_check'), info ? (info.checkOk ? T('car_check_ok') : T('car_check_bad')) : ''],
     [T('car_obd'), vi.obdStd], [T('car_fuel'), vi.fuel], [T('car_calid'), vi.calid], [T('car_ecuNames'), (vi.ecuNames || []).join(' · ')],
     [T('protocol'), connInfo && connInfo.protoName]]);
+  renderService();
 }
 function saveHistory() {
   const vin = lastCar && lastCar.vi.vin; if (!vin && !lastDtc) return;
@@ -712,6 +739,51 @@ function renderHist() {
   $('hist').innerHTML = h.length ? h.map(x => '<div class="hist"><b>' + esc(x.vin) + '</b> · ' + esc(x.time) + '<br>' + (x.codes ? (x.codes.length ? esc(x.codes.join(', ')) : T('fn_noFault')) : T('dtc_nodesc')) + '</div>').join('') : T('hist_empty');
 }
 renderHist();
+
+// ---------- số km (ODO) + sổ sửa chữa
+let lastOdo = null;
+$('bOdo').onclick = async () => {
+  if (!need()) return;
+  const b = $('bOdo'); b.disabled = true; const old = b.textContent; b.textContent = T('odo_reading');
+  $('odoNote').textContent = '';
+  try {
+    const v = await elm.readPids([0xA6]);
+    if (v[0xA6] !== undefined && !isNaN(v[0xA6])) {
+      lastOdo = Math.round(v[0xA6]);
+      $('odoVal').textContent = lastOdo.toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN') + ' ' + T('odo_km');
+    } else { $('odoVal').textContent = ''; $('odoNote').textContent = T('odo_none'); }
+  } catch (e) { $('odoNote').textContent = T('odo_none'); termAdd('e', 'ODO: ' + OBD.errText(e)); }
+  b.disabled = false; b.textContent = old;
+};
+function curVin() { return (lastCar && lastCar.vi && lastCar.vi.vin) || ''; }
+function renderService() {
+  const vin = curVin();
+  $('svcVin').textContent = vin ? (T('car_vin') + ': ' + vin) : T('svc_novin');
+  const all = ls.get('service', {});
+  const list = vin ? (all[vin] || []) : [];
+  $('svcList').innerHTML = list.length ? list.map((e, i) =>
+    '<div class="hist"><div class="row" style="justify-content:space-between"><b>' + esc(e.date || '') + (e.km ? ' · ' + esc(String(e.km)) + ' ' + T('odo_km') : '') + '</b>' +
+    '<a href="#" data-del="' + i + '" style="color:var(--bad);font-size:12px">' + T('svc_del') + '</a></div>' +
+    esc(e.parts || '') + (e.note ? '<br><span class="muted">' + esc(e.note) + '</span>' : '') + '</div>').join('') : '<div class="muted">' + T('svc_empty') + '</div>';
+  $('svcList').querySelectorAll('[data-del]').forEach(a => a.onclick = ev => {
+    ev.preventDefault(); if (!confirm(T('svc_del_confirm'))) return;
+    const d = ls.get('service', {}); (d[vin] = d[vin] || []).splice(+a.dataset.del, 1); ls.set('service', d); renderService();
+  });
+  if (!$('svcDate').value) $('svcDate').value = new Date().toISOString().slice(0, 10);
+}
+$('bSvcUseOdo').onclick = () => { if (lastOdo != null) $('svcKm').value = lastOdo; };
+$('bSvcAdd').onclick = () => {
+  const vin = curVin(); if (!vin) { toast(T('svc_novin')); return; }
+  const parts = $('svcParts').value.trim(); if (!parts) { toast(T('svc_need_parts')); return; }
+  const km = ($('svcKm').value || '').replace(/[^\d]/g, '');
+  const entry = { date: $('svcDate').value || new Date().toISOString().slice(0, 10), km: km ? +km : null, parts, note: $('svcNoteIn').value.trim() };
+  const d = ls.get('service', {}); (d[vin] = d[vin] || []); d[vin].unshift(entry);
+  d[vin].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  ls.set('service', d);
+  $('svcParts').value = ''; $('svcNoteIn').value = ''; $('svcKm').value = '';
+  renderService(); toast(T('svc_add') + ' ✓');
+};
+renderService();
 
 // ---------- báo cáo
 $('bRep').onclick = async () => {
@@ -735,10 +807,12 @@ function buildReport(snap, pids) {
   const tr = cells => '<tr>' + cells.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>';
   return '<h1>' + T('rep_title') + '</h1><div style="color:#666;font-size:13px">MachTech Auto · ' + new Date().toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN') + ' · ' + T('rep_hotline') + '</div>' +
     '<h3 style="color:#111">' + T('rep_vehicle') + '</h3><table>' + tr([T('car_vin'), vi.vin || '–']) + tr([T('rep_make'), info && info.maker || '–']) + tr([T('rep_year'), info && info.year || '–']) +
-    tr([T('car_obd'), vi.obdStd || '–']) + tr([T('rep_proto'), connInfo ? connInfo.protoName : '–']) + tr([T('rep_volt'), connInfo && connInfo.voltage || '–']) + '</table>' +
+    tr([T('car_obd'), vi.obdStd || '–']) + tr([T('rep_proto'), connInfo ? connInfo.protoName : '–']) + tr([T('rep_volt'), connInfo && connInfo.voltage || '–']) +
+    (lastOdo != null ? tr([T('rep_odo'), lastOdo.toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN') + ' ' + T('odo_km')]) : '') + '</table>' +
     '<h3 style="color:#111">' + T('rep_codes') + ' (' + all.length + ')</h3>' + (all.length ? '<table><tr><th>' + T('rep_code') + '</th><th>' + T('rep_type') + '</th><th>' + T('rep_desc') + '</th><th>' + T('rep_unit') + '</th></tr>' + all.map(tr).join('') + '</table>' : '<p>' + T('rep_nocodes') + '</p>') +
     (lastMon ? '<h3 style="color:#111">' + T('rep_ready') + '</h3><table>' + lastMon.monitors.filter(m => m[1] !== 'khong').map(m => tr([m[0], m[1] === 'xong' ? T('mon_done') : T('mon_notdone')])).join('') + '</table>' : '') +
     (pids.length ? '<h3 style="color:#111">' + T('rep_snap') + '</h3><table>' + pids.filter(p => snap[p] !== undefined).map(p => tr([OBD.pidName(p), fmt(snap[p], p) + ' ' + OBD.PIDS[p].unit])).join('') + '</table>' : '') +
+    (function () { const vin = vi.vin, svc = vin ? (ls.get('service', {})[vin] || []) : []; return svc.length ? '<h3 style="color:#111">' + T('rep_service') + '</h3><table><tr><th>' + T('svc_date') + '</th><th>' + T('svc_km') + '</th><th>' + T('svc_parts') + '</th><th>' + T('svc_note') + '</th></tr>' + svc.map(e => tr([e.date || '', e.km != null ? e.km + ' ' + T('odo_km') : '', e.parts || '', e.note || ''])).join('') + '</table>' : ''; })() +
     '<p style="font-size:12px;color:#666">' + T('rep_foot') + '</p>';
 }
 $('bPrint').onclick = () => { showTab('report'); window.print(); };
@@ -1051,7 +1125,8 @@ window.onLangChange = function () {
   if (lastDtc || lastMon) renderDtc();
   if (lastMon) renderReady();
   if (lastCar) renderCar();
-  renderHist();
+  renderHist(); renderService();
+  if (lastOdo != null) $('odoVal').textContent = lastOdo.toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN') + ' ' + T('odo_km');
   initSpecial();
   initAdvanced();
   initCoding();
