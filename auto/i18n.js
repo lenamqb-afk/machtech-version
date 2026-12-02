@@ -137,6 +137,12 @@
     lic_status_none: ['Chưa kích hoạt', 'Not activated'],
     lic_status_expired: ['Bản quyền đã hết hạn', 'License expired'],
     lic_buy: ['Mua bản quyền: 0911 337 373', 'Buy a license: 0911 337 373'],
+    // UDS nâng cao
+    adv_title: ['Lệnh UDS nâng cao (kỹ thuật viên)', 'Advanced UDS (technician)'],
+    adv_help: ['Gửi lệnh UDS bất kỳ tới một hộp — dùng khi chức năng có sẵn chưa đúng với đời xe. Cần nắm quy trình của hãng trước khi dùng.', 'Send any UDS command to a unit — for procedures the presets do not cover. Know the OEM procedure first.'],
+    adv_ecu: ['Hộp', 'Unit'], adv_svc: ['Dịch vụ', 'Service'], adv_param: ['Tham số (hex)', 'Parameters (hex)'],
+    adv_run: ['Gửi lệnh', 'Send command'], adv_reply: ['Trả lời', 'Reply'], adv_sending: ['Đang gửi…', 'Sending…'],
+    adv_warn: ['Lệnh sai có thể làm hộp từ chối hoặc kích hoạt bộ phận ngoài ý muốn. Dùng khi đã hiểu quy trình.', 'A wrong command may be rejected or trigger an actuator unexpectedly. Use only if you know the procedure.'],
   };
   const L = root.I18N = {
     lang: 'vi',

@@ -94,7 +94,7 @@ test('hãng Mazda có đủ chức năng cho tất cả các dòng', () => {
   assert.ok(m, 'phải có hãng mazda');
   const ids = m.functions.map(f => f.id);
   for (const want of ['oil_reset', 'throttle', 'dpf', 'istop', 'sas', 'tpms', 'epb']) assert.ok(ids.includes(want), 'thiếu chức năng ' + want);
-  for (const f of m.functions) { assert.ok(f.nameEn, f.id + ' thiếu tên tiếng Anh'); assert.ok(Array.isArray(f.steps) && f.steps.length, f.id + ' thiếu steps'); }
+  for (const f of m.functions) { assert.ok(f.nameEn, f.id + ' thiếu tên tiếng Anh'); if (!f.kind) assert.ok(Array.isArray(f.steps) && f.steps.length, f.id + ' thiếu steps'); }
 });
 
 test('chức năng Mazda chạy được qua SpecialRunner (xử lý khi hộp từ chối)', async () => {
@@ -103,4 +103,17 @@ test('chức năng Mazda chạy được qua SpecialRunner (xử lý khi hộp t
   const fn = U.BRANDS.mazda.functions.find(f => f.id === 'oil_reset');
   const r = await run.run(fn, { confirm: async () => true });
   assert.strictEqual(typeof r.ok, 'boolean');   // không ném lỗi dù hộp mô phỏng không hỗ trợ routine
+});
+
+test('mở rộng nhiều hãng với bộ chức năng đầy đủ', () => {
+  for (const k of ['honda', 'nissan', 'mitsubishi', 'chevrolet', 'vwaudi', 'bmw', 'mercedes', 'subaru', 'suzuki', 'isuzu', 'mg', 'vinfast', 'other']) {
+    assert.ok(U.BRANDS[k], 'thiếu hãng ' + k);
+    const ids = U.BRANDS[k].functions.map(f => f.id);
+    assert.ok(ids.includes('scan_all') && ids.includes('clear_all'), k + ' thiếu quét/xóa lỗi');
+    for (const g of ['oil_reset', 'sas', 'bms', 'dpf', 'tpms', 'epb', 'abs_bleed']) assert.ok(ids.includes(g), k + ' thiếu ' + g);
+  }
+  // mọi hãng đều có Quét/Xóa đứng đầu
+  for (const k of Object.keys(U.BRANDS)) {
+    assert.strictEqual(U.BRANDS[k].functions[0].id, 'scan_all', k + ': scan_all phải đứng đầu');
+  }
 });

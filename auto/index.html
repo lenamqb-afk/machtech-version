@@ -183,6 +183,31 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <div class="steps" id="fnSteps" style="margin-top:10px"></div>
     <div id="fnResult"></div>
   </div>
+  <div class="card">
+    <h2 data-i18n="adv_title">Lệnh UDS nâng cao (kỹ thuật viên)</h2>
+    <p class="muted" data-i18n="adv_help"></p>
+    <div class="warnbox" data-i18n="adv_warn" style="margin-bottom:10px"></div>
+    <div class="row" style="margin-bottom:8px">
+      <div style="flex:1;min-width:140px"><label class="muted" style="font-size:12px" data-i18n="adv_ecu">Hộp</label>
+        <select id="advEcu" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font-size:15px"></select></div>
+      <div style="flex:1;min-width:140px"><label class="muted" style="font-size:12px" data-i18n="adv_svc">Dịch vụ</label>
+        <select id="advSvc" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:10px;font-size:15px">
+          <option value="10">10 — Mở phiên / Session</option>
+          <option value="31" selected>31 — Chạy thủ tục / Routine</option>
+          <option value="22">22 — Đọc dữ liệu / Read DID</option>
+          <option value="2E">2E — Ghi dữ liệu / Write DID</option>
+          <option value="19">19 — Đọc mã lỗi / Read DTC</option>
+          <option value="14">14 — Xóa mã lỗi / Clear DTC</option>
+          <option value="11">11 — Khởi động lại hộp / ECU reset</option>
+          <option value="27">27 — Mở khóa bảo mật / Security</option>
+          <option value="3E">3E — Tester present</option>
+        </select></div>
+    </div>
+    <label class="muted" style="font-size:12px" data-i18n="adv_param">Tham số (hex)</label>
+    <input type="text" id="advParam" placeholder="VD: 01 01 A9" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+    <button class="btn pri full" id="bAdvGo" data-i18n="adv_run">Gửi lệnh</button>
+    <div class="term" id="advReply" style="height:120px;margin-top:10px"></div>
+  </div>
 </section>
 
 <!-- BÁO CÁO -->
@@ -238,7 +263,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.4.0';
+const PHIEN_BAN = '1.5.0';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -694,6 +719,33 @@ function renderScan(list) {
 }
 initSpecial();
 
+// ---------- UDS nâng cao
+function initAdvanced() {
+  $('advEcu').innerHTML = UDS.STD_ECUS.map(e => '<option value="' + e.id + '">' + esc(UDS.ecuName(e)) + ' (' + e.req + ')</option>').join('');
+}
+initAdvanced();
+$('bAdvGo').onclick = async () => {
+  if (!need()) return;
+  if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
+  const svc = parseInt($('advSvc').value, 16);
+  const params = ($('advParam').value.match(/[0-9a-fA-F]{2}/g) || []).map(h => parseInt(h, 16));
+  const e = UDS.STD_ECUS.find(x => x.id === $('advEcu').value) || UDS.STD_ECUS[0];
+  const rep = $('advReply'), h2 = OBD.hex2;
+  rep.innerHTML = '<div class="o">' + esc(T('adv_sending')) + '</div>';
+  $('bAdvGo').disabled = true;
+  try {
+    const uds = new UDS.Uds(elm);
+    await uds.setHeader(e.req, e.resp);
+    const r = await uds.request([svc, ...params], 8000);
+    let line;
+    if (r.ok) line = '<div class="i">✓ ' + h2(r.sid) + ' ' + (r.data || []).map(h2).join(' ') + '</div>';
+    else if (r.nrc !== undefined) line = '<div class="e">✗ NRC ' + h2(r.nrc) + ' — ' + esc(r.nrcText) + '</div>';
+    else line = '<div class="e">✗ ' + esc(r.error || '?') + '</div>';
+    rep.innerHTML = '<div class="o">&gt; ' + h2(svc) + ' ' + params.map(h2).join(' ') + ' @ ' + e.req + '</div>' + line;
+  } catch (err) { rep.innerHTML = '<div class="e">' + esc(OBD.errText(err)) + '</div>'; }
+  finally { try { await elm.setHeaderDefault(); } catch (e2) {} $('bAdvGo').disabled = false; }
+};
+
 // ---------- song ngữ
 window.onLangChange = function () {
   $('langBtn').textContent = I18N.lang === 'en' ? 'EN' : 'VI';
@@ -706,6 +758,7 @@ window.onLangChange = function () {
   if (lastCar) renderCar();
   renderHist();
   initSpecial();
+  initAdvanced();
   renderLic();
   if ($('tab-chart').classList.contains('act')) { $('charts').dataset.k = ''; drawCharts(); }
 };

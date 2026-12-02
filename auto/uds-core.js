@@ -169,6 +169,73 @@
     },
   };
 
+  // ------------------------------------------------- danh mục chức năng kiểu Launch/Autel
+  // Áp dụng chung cho xe CAN. Mã thủ tục (RID) theo UDS tiêu chuẩn và là GIÁ TRỊ THAM KHẢO,
+  // có thể khác theo hãng/đời xe — mục nào báo lỗi thì xác minh lại trên xe thật.
+  const GEN_NOTE = ' (theo chuẩn UDS — xác minh theo đời xe)';
+  const GEN_NOTE_EN = ' (standard UDS — verify per model)';
+  function routineFn(o) {
+    const steps = [{ s: 'session', sub: o.sess || 0x03 }];
+    if (o.confirm) steps.push({ s: 'confirm', text: o.confirm, textEn: o.confirmEn });
+    if (o.svc === 'reset') steps.push({ s: 'reset', sub: o.sub || 0x01 });
+    else if (o.svc === 'write') steps.push({ s: 'write', did: o.did, data: o.data || [], name: o.action, nameEn: o.actionEn });
+    else steps.push({ s: 'routine', sub: o.sub || 0x01, rid: o.rid, data: o.data, name: o.action, nameEn: o.actionEn });
+    if (o.delay) steps.push({ s: 'delay', ms: o.delay });
+    const f = { id: o.id, name: o.name, nameEn: o.nameEn, note: (o.note || '') + GEN_NOTE, noteEn: (o.noteEn || '') + GEN_NOTE_EN, ecu: o.ecu || 'engine', steps };
+    if (o.needRunning) f.needRunning = true;
+    if (o.needKeyOn) f.needKeyOn = true;
+    if (o.danger) { f.danger = o.danger; f.dangerEn = o.dangerEn; }
+    return f;
+  }
+  // Bộ chức năng đặc biệt đầy đủ (giống Launch/Autel) dùng chung cho mọi hãng
+  const GENERIC = [
+    routineFn({ id: 'oil_reset', name: 'Reset nhắc bảo dưỡng / thay dầu', nameEn: 'Oil / service reset', ecu: 'ipc', needKeyOn: true, rid: 0x0203, note: 'Chìa khóa ON, máy không nổ.', noteEn: 'Key ON, engine off.', action: 'Đặt lại chu kỳ bảo dưỡng', actionEn: 'Reset service interval' }),
+    routineFn({ id: 'throttle', name: 'Học lại bướm ga (ETC)', nameEn: 'Throttle (ETC) relearn', ecu: 'engine', needRunning: true, rid: 0x0309, delay: 12000, confirm: 'Máy nổ không tải, KHÔNG đạp ga, nhiệt độ nước đủ.', confirmEn: 'Engine idling, do NOT press gas, warm.', note: 'Vệ sinh họng ga xong, tắt điều hòa và phụ tải.', noteEn: 'After cleaning the throttle, A/C and loads off.', action: 'Khởi tạo bướm ga', actionEn: 'Throttle init' }),
+    routineFn({ id: 'sas', name: 'Cân chỉnh cảm biến góc lái (SAS)', nameEn: 'Steering angle (SAS) calibration', ecu: 'abs', needKeyOn: true, rid: 0x0201, confirm: 'Vô-lăng để THẲNG, xe đứng yên trên mặt phẳng.', confirmEn: 'Steering STRAIGHT, car on level ground.', note: 'Làm sau khi chỉnh thước lái / cân bằng động.', noteEn: 'After an alignment.', action: 'Đưa góc lái về 0', actionEn: 'Zero steering angle' }),
+    routineFn({ id: 'bms', name: 'Khai báo ắc quy mới (BMS)', nameEn: 'Battery registration (BMS)', ecu: 'engine', needKeyOn: true, rid: 0x6001, note: 'Làm sau khi thay ắc quy để hệ thống sạc / i-stop học bình mới.', noteEn: 'After a battery change so charging / i-stop relearn.', action: 'Khai báo ắc quy', actionEn: 'Register battery' }),
+    routineFn({ id: 'dpf', name: 'Tái sinh lọc muội DPF (máy dầu)', nameEn: 'DPF forced regeneration (diesel)', ecu: 'engine', needRunning: true, rid: 0x5000, delay: 20000, danger: 'Khí xả rất nóng khi tái sinh. Làm ngoài trời, tránh vật dễ cháy, KHÔNG làm trong nhà kín.', dangerEn: 'Exhaust very hot during regen. Outdoors only, never indoors.', confirm: 'Xe đứng yên, phanh tay kéo, máy nổ, nhiên liệu > 1/4. Bắt đầu tái sinh DPF?', confirmEn: 'Parked, handbrake, engine on, fuel > 1/4. Start DPF regen?', note: 'CHỈ xe máy dầu.', noteEn: 'Diesel only.', action: 'Bắt đầu tái sinh DPF', actionEn: 'Start DPF regen' }),
+    routineFn({ id: 'gpf', name: 'Tái sinh lọc muội GPF (máy xăng phun trực tiếp)', nameEn: 'GPF regeneration (GDI petrol)', ecu: 'engine', needRunning: true, rid: 0x5002, delay: 20000, danger: 'Khí xả rất nóng. Làm ngoài trời.', dangerEn: 'Exhaust very hot. Outdoors only.', confirm: 'Xe đứng yên, máy nổ. Bắt đầu tái sinh GPF?', confirmEn: 'Parked, engine on. Start GPF regen?', note: 'Xe xăng phun trực tiếp có lọc hạt GPF.', noteEn: 'GDI petrol cars with a GPF.', action: 'Bắt đầu tái sinh GPF', actionEn: 'Start GPF regen' }),
+    routineFn({ id: 'tpms', name: 'Học cảm biến áp suất lốp (TPMS)', nameEn: 'TPMS relearn', ecu: 'bcm', needKeyOn: true, rid: 0x0401, note: 'Bơm đúng áp suất 4 bánh trước khi học.', noteEn: 'Inflate all 4 tyres correctly first.', action: 'Bắt đầu học TPMS', actionEn: 'Start TPMS relearn' }),
+    routineFn({ id: 'epb', name: 'Bảo dưỡng phanh tay điện tử (EPB)', nameEn: 'Electronic parking brake (EPB) service', ecu: 'abs', needKeyOn: true, rid: 0x7001, danger: 'Nhớ ĐÓNG lại chế độ bảo dưỡng sau khi lắp má phanh, nếu không phanh tay không hoạt động.', dangerEn: 'Remember to CLOSE service mode after refitting pads.', confirm: 'Mở chế độ bảo dưỡng EPB (nhả piston phanh sau)?', confirmEn: 'Open EPB service mode (retract rear pistons)?', note: 'Nhả piston để thay má phanh sau.', noteEn: 'Retract pistons to replace rear pads.', action: 'Nhả piston phanh', actionEn: 'Retract pistons' }),
+    routineFn({ id: 'abs_bleed', name: 'Xả gió phanh ABS', nameEn: 'ABS brake bleeding', ecu: 'abs', needKeyOn: true, rid: 0x0203, danger: 'Bơm/van ABS sẽ hoạt động. Làm đúng quy trình xả gió, có bình dầu phanh đầy đủ.', dangerEn: 'ABS pump/valves will cycle. Follow bleed procedure, keep reservoir full.', confirm: 'Kích hoạt bơm ABS để xả gió?', confirmEn: 'Activate ABS pump for bleeding?', note: 'Dùng khi thay dầu phanh / có khí trong hệ ABS.', noteEn: 'When changing brake fluid / air in ABS.', action: 'Chạy xả gió ABS', actionEn: 'Run ABS bleed' }),
+    routineFn({ id: 'gear_learn', name: 'Học lại hộp số (reset thích nghi)', nameEn: 'Transmission adaptation reset', ecu: 'tcm', needKeyOn: true, rid: 0x0301, note: 'Xóa giá trị thích nghi để hộp số học lại. Chạy thử nhẹ nhàng sau khi reset.', noteEn: 'Clears adaptation so the gearbox relearns. Drive gently afterwards.', action: 'Xóa thích nghi hộp số', actionEn: 'Clear transmission adaptation' }),
+    routineFn({ id: 'injector', name: 'Reset giá trị học kim phun', nameEn: 'Injector learned-value reset', ecu: 'engine', needKeyOn: true, rid: 0x0410, note: 'Xóa giá trị học của kim phun (dùng sau khi vệ sinh/đổi kim). Mã hiệu chỉnh riêng từng kim nhập ở mục Nâng cao.', noteEn: 'Clears injector learned values. Per-injector trim codes go in Advanced.', action: 'Reset học kim phun', actionEn: 'Reset injector learning' }),
+    routineFn({ id: 'egr', name: 'Reset / học lại van EGR', nameEn: 'EGR valve relearn', ecu: 'engine', needKeyOn: true, rid: 0x0500, note: 'Sau khi vệ sinh / thay van EGR.', noteEn: 'After cleaning / replacing the EGR valve.', action: 'Học lại EGR', actionEn: 'Relearn EGR' }),
+    routineFn({ id: 'adblue', name: 'Reset AdBlue / SCR (máy dầu)', nameEn: 'AdBlue / SCR reset (diesel)', ecu: 'engine', needKeyOn: true, rid: 0x5100, note: 'Sau khi đổ AdBlue / sửa hệ SCR. CHỈ xe máy dầu có AdBlue.', noteEn: 'After refilling AdBlue / SCR repair. Diesel with AdBlue only.', action: 'Reset SCR/AdBlue', actionEn: 'Reset SCR/AdBlue' }),
+    routineFn({ id: 'startstop', name: 'Reset hệ thống Start/Stop', nameEn: 'Start/Stop system reset', ecu: 'engine', needKeyOn: true, rid: 0x6002, note: 'Dùng kèm với khai báo ắc quy mới.', noteEn: 'Use together with battery registration.', action: 'Reset Start/Stop', actionEn: 'Reset Start/Stop' }),
+    routineFn({ id: 'afs', name: 'Khởi tạo đèn pha tự động (AFS)', nameEn: 'Adaptive headlight (AFS) init', ecu: 'bcm', needKeyOn: true, rid: 0x0700, note: 'Sau khi thay cụm đèn / cảm biến độ cao.', noteEn: 'After replacing a headlight / level sensor.', action: 'Khởi tạo AFS', actionEn: 'Init AFS' }),
+  ];
+
+  // các hãng phổ biến ở VN — dùng bộ chức năng chung (xác minh theo đời xe khi thử thực tế)
+  const MORE_BRANDS = {
+    honda: ['Honda / Acura', 'Honda / Acura'],
+    nissan: ['Nissan / Infiniti', 'Nissan / Infiniti'],
+    mitsubishi: ['Mitsubishi', 'Mitsubishi'],
+    chevrolet: ['Chevrolet / GM', 'Chevrolet / GM'],
+    vwaudi: ['Volkswagen / Audi / Škoda', 'Volkswagen / Audi / Škoda'],
+    bmw: ['BMW / Mini', 'BMW / Mini'],
+    mercedes: ['Mercedes-Benz', 'Mercedes-Benz'],
+    subaru: ['Subaru', 'Subaru'],
+    suzuki: ['Suzuki', 'Suzuki'],
+    isuzu: ['Isuzu', 'Isuzu'],
+    mg: ['MG / SAIC', 'MG / SAIC'],
+    vinfast: ['VinFast', 'VinFast'],
+    other: ['Hãng khác (UDS chuẩn)', 'Other brand (standard UDS)'],
+  };
+  for (const [k, nm] of Object.entries(MORE_BRANDS)) {
+    if (!BRANDS[k]) BRANDS[k] = { name: nm[0], nameEn: nm[1], functions: [] };
+  }
+  // gắn Quét/Xóa lỗi tất cả các hộp + bộ chức năng chung cho MỌI hãng (giữ nguyên chức năng đã tinh chỉnh)
+  const SCAN = BRANDS.chung.functions.find(f => f.id === 'scan_all');
+  const CLEAR = BRANDS.chung.functions.find(f => f.id === 'clear_all');
+  for (const k of Object.keys(BRANDS)) {
+    const b = BRANDS[k];
+    const tuned = b.functions.filter(f => f.id !== 'scan_all' && f.id !== 'clear_all');
+    const have = new Set(tuned.map(f => f.id));
+    const gen = GENERIC.filter(g => !have.has(g.id));
+    b.functions = [SCAN, CLEAR, ...tuned, ...gen];
+  }
+
   // ------------------------------------------------- bộ chạy chức năng
   class SpecialRunner {
     constructor(elm, log) { this.elm = elm; this.uds = new Uds(elm, log); this.log = log || (() => {}); }
