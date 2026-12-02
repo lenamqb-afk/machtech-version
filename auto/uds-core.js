@@ -303,15 +303,67 @@
   // bytes = phần dữ liệu sau 2 byte DID. Trả {value, unit} đoán theo kind.
   function transDecode(kind, bytes, unit) {
     if (!bytes || !bytes.length) return null;
-    const b = bytes, n2 = (b[0] << 8) + (b[1] || 0);
-    if (kind === 'gear') return { value: b[0], unit: '' };
-    if (kind === 'temp') { const v = b.length >= 2 && b[0] <= 3 ? (n2 - 400) / 10 : b[0] - 40; return { value: Math.round(v * 10) / 10, unit: '°C' }; }
+    const b = bytes, n2 = (b[0] << 8) + (b[1] || 0), r1 = x => Math.round(x * 10) / 10;
+    if (kind === 'gear' || kind === 'byte') return { value: b[0], unit: unit || '' };
+    if (kind === 'temp') { const v = b.length >= 2 && b[0] <= 3 ? (n2 - 400) / 10 : b[0] - 40; return { value: r1(v), unit: '°C' }; }
     if (kind === 'rpm') return { value: n2, unit: 'v/p' };
     if (kind === 'pct') return { value: Math.round(b[0] * 100 / 255), unit: '%' };
+    if (kind === 'volt') return { value: r1(b.length >= 2 ? n2 / 1000 : b[0] / 10), unit: 'V' };
+    if (kind === 'speed') return { value: b.length >= 2 ? n2 : b[0], unit: 'km/h' };
+    if (kind === 'press') return { value: b.length >= 2 ? n2 : b[0], unit: 'kPa' };
+    if (kind === 'angle') return { value: r1((n2 - 32768) / 10), unit: '°' };
     return { value: b.map(hex2).join(' '), unit: unit || '' };
   }
   const transName = p => tx(p, 'name');
 
-  const api = { lang: 'vi', Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3, ecuName, tx, brandName: b => tx(b, 'name'), brandNote: b => tx(b, 'note'), fnName: f => tx(f, 'name'), fnNote: f => tx(f, 'note'), TRANS_PARAMS, transDecode, transName };
+  // ------------------------------------------------- thông số theo từng hộp (DID best-guess)
+  // dùng cho tab "Hệ thống". Mỗi hộp một danh mục; app đọc thử + hiện byte thô để xác minh.
+  const SYS_PARAMS = {
+    tcm: TRANS_PARAMS,
+    hvac: [
+      { id: 'cabin', name: 'Nhiệt độ trong xe', nameEn: 'In-car temperature', kind: 'temp', unit: '°C', dids: [0x1121, 0x02C1, 0xD120] },
+      { id: 'ambient', name: 'Nhiệt độ ngoài trời', nameEn: 'Ambient temperature', kind: 'temp', unit: '°C', dids: [0x1122, 0x02C2, 0xD121] },
+      { id: 'evap', name: 'Nhiệt độ giàn lạnh', nameEn: 'Evaporator temperature', kind: 'temp', unit: '°C', dids: [0x1123, 0x02C3] },
+      { id: 'set', name: 'Nhiệt độ cài đặt', nameEn: 'Set temperature', kind: 'temp', unit: '°C', dids: [0x1124, 0x02C4] },
+      { id: 'blower', name: 'Quạt gió (mức/điện áp)', nameEn: 'Blower level/voltage', kind: 'volt', unit: 'V', dids: [0x1125, 0x02C5] },
+      { id: 'comp', name: 'Lốc lạnh (ON/tải)', nameEn: 'A/C compressor (on/duty)', kind: 'pct', unit: '%', dids: [0x1126, 0x02C6] },
+      { id: 'press', name: 'Áp suất ga lạnh', nameEn: 'Refrigerant pressure', kind: 'press', unit: 'kPa', dids: [0x1127, 0x02C7] },
+    ],
+    abs: [
+      { id: 'fl', name: 'Tốc độ bánh trước trái', nameEn: 'Wheel speed FL', kind: 'speed', unit: 'km/h', dids: [0x1801, 0x02B1] },
+      { id: 'fr', name: 'Tốc độ bánh trước phải', nameEn: 'Wheel speed FR', kind: 'speed', unit: 'km/h', dids: [0x1802, 0x02B2] },
+      { id: 'rl', name: 'Tốc độ bánh sau trái', nameEn: 'Wheel speed RL', kind: 'speed', unit: 'km/h', dids: [0x1803, 0x02B3] },
+      { id: 'rr', name: 'Tốc độ bánh sau phải', nameEn: 'Wheel speed RR', kind: 'speed', unit: 'km/h', dids: [0x1804, 0x02B4] },
+      { id: 'bp', name: 'Áp suất phanh', nameEn: 'Brake pressure', kind: 'press', unit: 'kPa', dids: [0x1805, 0x02B5] },
+      { id: 'yaw', name: 'Cảm biến xoay thân (yaw)', nameEn: 'Yaw rate', kind: 'raw', unit: '', dids: [0x1806, 0x02B6] },
+      { id: 'sas', name: 'Góc vô-lăng', nameEn: 'Steering angle', kind: 'angle', unit: '°', dids: [0x1807, 0x02B7] },
+    ],
+    bcm: [
+      { id: 'batt', name: 'Điện áp ắc quy', nameEn: 'Battery voltage', kind: 'volt', unit: 'V', dids: [0x1141, 0x02E1, 0xD100] },
+      { id: 'ign', name: 'Trạng thái chìa (IGN)', nameEn: 'Ignition state', kind: 'byte', unit: '', dids: [0x1142, 0x02E2] },
+      { id: 'doors', name: 'Trạng thái cửa', nameEn: 'Door status', kind: 'raw', unit: '', dids: [0x1143, 0x02E3] },
+      { id: 'lights', name: 'Trạng thái đèn', nameEn: 'Lights status', kind: 'raw', unit: '', dids: [0x1144, 0x02E4] },
+    ],
+    eps: [
+      { id: 'torque', name: 'Mô-men đánh lái', nameEn: 'Steering torque', kind: 'raw', unit: '', dids: [0x1161, 0x02F1] },
+      { id: 'angle', name: 'Góc vô-lăng', nameEn: 'Steering angle', kind: 'angle', unit: '°', dids: [0x1162, 0x02F2] },
+      { id: 'motor', name: 'Dòng mô-tơ trợ lực', nameEn: 'Assist motor current', kind: 'raw', unit: 'A', dids: [0x1163, 0x02F3] },
+      { id: 'temp', name: 'Nhiệt độ hộp lái', nameEn: 'EPS temperature', kind: 'temp', unit: '°C', dids: [0x1164, 0x02F4] },
+    ],
+    srs: [
+      { id: 'crash', name: 'Số lần va chạm ghi nhận', nameEn: 'Recorded crash count', kind: 'byte', unit: '', dids: [0x1151, 0x02D1] },
+      { id: 'ign', name: 'Số lần bật chìa (IGN cycle)', nameEn: 'Ignition cycle count', kind: 'raw', unit: '', dids: [0x1152, 0x02D2] },
+    ],
+    engine: [
+      { id: 'maf', name: 'Lưu lượng khí nạp (MAF)', nameEn: 'MAF', kind: 'raw', unit: '', dids: [0x1171, 0x02A7] },
+      { id: 'rail', name: 'Áp suất ray nhiên liệu', nameEn: 'Fuel rail pressure', kind: 'press', unit: 'kPa', dids: [0x1172, 0x02A8] },
+      { id: 'oilt', name: 'Nhiệt độ dầu máy', nameEn: 'Engine oil temperature', kind: 'temp', unit: '°C', dids: [0x1173, 0x02A9] },
+    ],
+  };
+  // các hộp có thể đọc thông số chuẩn OBD (PID mode 01)
+  const SYS_STD = { engine: [0x0C, 0x05, 0x04, 0x11, 0x0F, 0x10, 0x5C], tcm: [0xA4, 0x0C, 0x0D], hvac: [0x46] };
+  const sysParams = id => SYS_PARAMS[id] || null;
+
+  const api = { lang: 'vi', Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3, ecuName, tx, brandName: b => tx(b, 'name'), brandNote: b => tx(b, 'note'), fnName: f => tx(f, 'name'), fnNote: f => tx(f, 'note'), TRANS_PARAMS, SYS_PARAMS, SYS_STD, sysParams, transDecode, transName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.UDS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

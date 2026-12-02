@@ -132,3 +132,18 @@ test('thông số hộp số TCM: catalog hợp lệ + giải mã', () => {
   assert.strictEqual(U.transDecode('pct', [0xFF]).value, 100);
   assert.strictEqual(U.transDecode('temp', []), null);
 });
+
+test('SYS_PARAMS các hộp + giải mã mở rộng', () => {
+  for (const id of ['tcm', 'hvac', 'abs', 'bcm', 'eps', 'srs', 'engine']) {
+    const ps = U.sysParams(id);
+    assert.ok(ps && ps.length, 'thiếu danh mục ' + id);
+    for (const p of ps) { assert.ok(p.id && p.name && p.kind && Array.isArray(p.dids) && p.dids.length, id + ' param lỗi'); for (const d of p.dids) assert.ok(d >= 0 && d <= 0xFFFF); }
+  }
+  assert.strictEqual(U.transDecode('volt', [0x80]).value, 12.8);        // 1 byte /10
+  assert.strictEqual(U.transDecode('volt', [0x33, 0x14]).value, 13.1);  // 2 byte /1000 -> 13.076 ->13.1
+  assert.strictEqual(U.transDecode('speed', [0x3C]).value, 60);
+  assert.strictEqual(U.transDecode('press', [0x01, 0x90]).value, 400);
+  assert.strictEqual(U.transDecode('angle', [0x80, 0x00]).value, 0);     // (32768-32768)/10
+  assert.ok(U.SYS_STD.engine.includes(0x0C) && U.SYS_STD.tcm.includes(0xA4));
+  assert.strictEqual(U.sysParams('ipc'), null);
+}); 

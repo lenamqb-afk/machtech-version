@@ -256,6 +256,19 @@
     trans_to_coding: ['Mở tab Lập trình (đọc DID thủ công)', 'Open Coding tab (manual DID)'],
     trans_nogear: ['Xe không trả cấp số qua OBD chuẩn (thường xe đời cũ). Dùng phần "Dò thông số TCM" bên dưới.',
       'Car does not report gear over standard OBD (older cars). Use "Probe TCM data" below.'],
+    // Hệ thống (gộp dữ liệu theo từng hộp)
+    nav_sys: ['Hệ thống', 'Systems'],
+    sys_title: ['Hệ thống trên xe', 'Vehicle systems'],
+    sys_help: ['Chọn một hệ thống (điều hòa, hộp số, phanh ABS, túi khí, thân xe, trợ lực lái, động cơ) rồi đọc lỗi và thông số. Số liệu từng hộp đọc qua mã DID riêng của hãng nên là GIÁ TRỊ ĐOÁN — app hiện kèm byte thô để xác minh.',
+      'Pick a system (A/C, transmission, ABS, airbag, body, power steering, engine) then read its faults and data. Per-module values use OEM-specific DIDs so they are BEST-GUESS — raw bytes are shown to verify.'],
+    sys_pick: ['Chọn hệ thống', 'Select system'],
+    sys_std: ['Thông số chuẩn', 'Standard data'],
+    sys_scan: ['Dò thông số (DID)', 'Probe data (DID)'],
+    sys_faults: ['Đọc lỗi hộp', 'Read faults'],
+    sys_scanning: ['Đang dò…', 'Probing…'],
+    sys_no_resp: ['Hộp không trả mã nào trong danh sách. Thử tab Lập trình đọc DID thủ công, hoặc gửi em DID của hãng để em ghim.',
+      'The module answered none of the candidate DIDs. Try manual DID read on the Coding tab, or send the OEM DID to pin it.'],
+    sys_nostd: ['Hộp này không có thông số chuẩn OBD — dùng "Dò thông số (DID)".', 'This module has no standard OBD data — use "Probe data (DID)".'],
   };
   const L = root.I18N = {
     lang: 'vi',

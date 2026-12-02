@@ -22,9 +22,9 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(saf
 .title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .pill{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--card2);color:var(--muted);white-space:nowrap}
 .pill.on{background:#123524;color:var(--ok)}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+nav{display:flex;flex-wrap:nowrap;gap:6px;margin-top:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
 nav::-webkit-scrollbar{display:none}
-nav button{flex:none;border:0;background:var(--card);color:var(--muted);padding:7px 11px;border-radius:16px;font-size:14px}
+nav button{flex:none;border:0;background:var(--card);color:var(--muted);padding:7px 13px;border-radius:16px;font-size:14px;white-space:nowrap;transition:background .15s,color .15s}
 nav button.act{background:var(--acc);color:#111;font-weight:600}
 main{padding:14px 16px calc(env(safe-area-inset-bottom) + 30px);max-width:900px;margin:0 auto}
 section{display:none}section.act{display:block}
@@ -95,7 +95,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <button data-t="chart" data-i18n="nav_chart">Đồ thị</button>
     <button data-t="ready" data-i18n="nav_ready">Sẵn sàng</button>
     <button data-t="car" data-i18n="nav_car">Xe</button>
-    <button data-t="trans" data-i18n="nav_trans">Hộp số</button>
+    <button data-t="sys" data-i18n="nav_sys">Hệ thống</button>
     <button data-t="special" data-i18n="nav_special">Chức năng</button>
     <button data-t="report" data-i18n="nav_report">Báo cáo</button>
     <button data-t="code" data-i18n="nav_code">Lập trình</button>
@@ -202,32 +202,35 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
   <div class="card"><h2 data-i18n="hist_title">Lịch sử chẩn đoán</h2><div id="hist" class="muted" data-i18n="hist_empty">Chưa có.</div></div>
 </section>
 
-<!-- HỘP SỐ -->
-<section id="tab-trans">
+<!-- HỆ THỐNG (dữ liệu theo từng hộp) -->
+<section id="tab-sys">
   <div class="card">
-    <h2 data-i18n="trans_title">Dữ liệu hộp số</h2>
-    <p class="muted" data-i18n="trans_help"></p>
+    <h2 data-i18n="sys_title">Hệ thống trên xe</h2>
+    <p class="muted" data-i18n="sys_help"></p>
+    <label class="muted" style="font-size:12px" data-i18n="sys_pick">Chọn hệ thống</label>
+    <select id="sysEcu" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px"></select>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="bSysStd" data-i18n="sys_std" style="display:none">Thông số chuẩn</button>
+      <button class="btn" id="bSysLive" data-i18n="trans_live" style="display:none">Đọc liên tục</button>
+      <button class="btn pri" id="bSysScan" data-i18n="sys_scan">Dò thông số (DID)</button>
+      <button class="btn" id="bSysFaults" data-i18n="sys_faults">Đọc lỗi hộp</button>
+    </div>
   </div>
-  <div class="card">
+  <div class="card" id="sysStdCard" style="display:none">
     <h3 style="color:var(--fg)" data-i18n="trans_std">Thông số chuẩn OBD</h3>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn pri" id="bTrStd" data-i18n="trans_read_std">Đọc cấp số + vòng tua</button>
-      <button class="btn" id="bTrLive" data-i18n="trans_live">Đọc liên tục</button>
-    </div>
-    <div class="kv" id="trStd"></div>
-    <p class="muted" id="trStdNote"></p>
+    <div class="kv" id="sysStd"></div>
+    <p class="muted" id="sysStdNote"></p>
+  </div>
+  <div class="card" id="sysScanCard" style="display:none">
+    <h3 style="color:var(--fg)" id="sysScanTitle"></h3>
+    <div id="sysScan"></div>
+  </div>
+  <div class="card" id="sysFaultCard" style="display:none">
+    <h3 style="color:var(--fg)" data-i18n="sys_faults">Đọc lỗi hộp</h3>
+    <div id="sysFaults"></div>
   </div>
   <div class="card">
-    <h3 style="color:var(--fg)" data-i18n="trans_scan">Dò thông số TCM (quét DID)</h3>
-    <button class="btn pri full" id="bTrScan" data-i18n="trans_scan">Dò thông số TCM (quét DID)</button>
-    <div id="trScan" style="margin-top:10px"></div>
-  </div>
-  <div class="card">
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn" id="bTrFaults" data-i18n="trans_read_faults">Đọc lỗi hộp số</button>
-      <button class="btn" id="bTrCoding" data-i18n="trans_to_coding">Mở tab Lập trình</button>
-    </div>
-    <div id="trFaults"></div>
+    <button class="btn full" id="bSysCoding" data-i18n="trans_to_coding">Mở tab Lập trình (đọc DID thủ công)</button>
   </div>
 </section>
 
@@ -424,7 +427,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.7.3';
+const PHIEN_BAN = '1.8.0';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -450,7 +453,7 @@ $('nav').addEventListener('click', e => { const b = e.target.closest('button'); 
 function showTab(t) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.t === t));
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('act', s.id === 'tab-' + t));
-  if (t !== 'trans' && trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); }
+  if (t !== 'sys' && trLiveOn) { trLiveOn = false; $('bSysLive').textContent = T('trans_live'); }
   if (t === 'chart') drawCharts();
 }
 
@@ -559,7 +562,7 @@ async function connect(t) {
 }
 async function disconnect(silent) {
   liveOn = false; $('bLive').textContent = T('live_start');
-  trLiveOn = false; if ($('bTrLive')) $('bTrLive').textContent = T('trans_live');
+  trLiveOn = false; if ($('bSysLive')) $('bSysLive').textContent = T('trans_live');
   connected = false; connInfo = null; setStat();
   if (transport) { try { await transport.close(); } catch (e) {} }
   transport = null; elm = null;
@@ -635,7 +638,7 @@ $('bLive').onclick = () => { if (liveOn) { liveOn = false; $('bLive').textConten
 async function startLive() {
   if (!need()) return;
   if (!liveSel.length) { toast(T('t_pickfirst')); return; }
-  if (trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); }
+  if (trLiveOn) { trLiveOn = false; $('bSysLive').textContent = T('trans_live'); }
   liveOn = true; $('bLive').textContent = T('live_stop');
   let n = 0, t0 = performance.now();
   while (liveOn && elm) {
@@ -986,43 +989,54 @@ $('bAdvGo').onclick = async () => {
   finally { try { await elm.setHeaderDefault(); } catch (e2) {} $('bAdvGo').disabled = false; }
 };
 
-// ---------- hộp số (TCM)
+// ---------- hệ thống (dữ liệu theo từng hộp)
 let trLiveOn = false;
-async function trReadStd() {
-  const want = [0xA4, 0x0C, 0x0D].filter(p => !elm.supported.size || elm.supported.has(p));
-  const v = await elm.readPids(want.length ? want : [0xA4, 0x0C, 0x0D]);
+function sysCurEcu() { return UDS.STD_ECUS.find(e => e.id === $('sysEcu').value) || UDS.STD_ECUS[0]; }
+function initSys() {
+  // thứ tự thân thiện: điều hòa + hộp số lên trước
+  const order = ['hvac', 'tcm', 'abs', 'srs', 'bcm', 'eps', 'engine', 'ipc'];
+  const list = [...UDS.STD_ECUS].sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+  const cur = $('sysEcu').value;
+  $('sysEcu').innerHTML = list.map(e => '<option value="' + e.id + '"' + (e.id === cur ? ' selected' : '') + '>' + esc(UDS.ecuName(e)) + ' (' + e.req + ')</option>').join('');
+  sysUpdateButtons();
+}
+function sysUpdateButtons() {
+  const id = $('sysEcu').value, hasStd = !!(UDS.SYS_STD[id]);
+  $('bSysStd').style.display = hasStd ? '' : 'none';
+  $('bSysLive').style.display = hasStd ? '' : 'none';
+}
+$('sysEcu').onchange = () => { sysUpdateButtons(); ['sysStdCard', 'sysScanCard', 'sysFaultCard'].forEach(c => $(c).style.display = 'none'); };
+async function sysReadStd() {
+  const id = $('sysEcu').value, pids = UDS.SYS_STD[id] || [];
+  const want = pids.filter(p => !elm.supported.size || elm.supported.has(p));
+  const v = await elm.readPids(want.length ? want : pids);
   const rows = [];
-  if (v[0xA4] !== undefined && !isNaN(v[0xA4])) rows.push([T('trans_gear'), v[0xA4]]);
-  if (v[0x0C] !== undefined) rows.push([OBD.pidName(0x0C), fmt(v[0x0C], 0x0C) + ' ' + OBD.PIDS[0x0C].unit]);
-  if (v[0x0D] !== undefined) rows.push([OBD.pidName(0x0D), fmt(v[0x0D], 0x0D) + ' ' + OBD.PIDS[0x0D].unit]);
-  $('trStd').innerHTML = kv(rows);
-  $('trStdNote').textContent = (v[0xA4] === undefined || isNaN(v[0xA4])) ? T('trans_nogear') : '';
+  for (const p of pids) if (v[p] !== undefined && !isNaN(v[p])) rows.push([OBD.pidName(p), fmt(v[p], p) + (OBD.PIDS[p].unit ? ' ' + OBD.PIDS[p].unit : '')]);
+  $('sysStdCard').style.display = ''; $('sysStd').innerHTML = kv(rows);
+  $('sysStdNote').textContent = rows.length ? '' : T('sys_nostd');
   return v;
 }
-$('bTrStd').onclick = async () => {
+$('bSysStd').onclick = async () => { if (!need()) return; const b = $('bSysStd'); b.disabled = true; try { await sysReadStd(); } catch (e) { toast(e.message); } b.disabled = false; };
+$('bSysLive').onclick = async () => {
   if (!need()) return;
-  const b = $('bTrStd'); b.disabled = true;
-  try { await trReadStd(); } catch (e) { toast(e.message); }
-  b.disabled = false;
-};
-$('bTrLive').onclick = async () => {
-  if (!need()) return;
-  if (trLiveOn) { trLiveOn = false; $('bTrLive').textContent = T('trans_live'); return; }
+  if (trLiveOn) { trLiveOn = false; $('bSysLive').textContent = T('trans_live'); return; }
   if (liveOn) { liveOn = false; $('bLive').textContent = T('live_start'); }
-  trLiveOn = true; $('bTrLive').textContent = T('live_stop');
-  while (trLiveOn && elm) { try { await trReadStd(); } catch (e) {} await new Promise(r => setTimeout(r, 300)); }
+  trLiveOn = true; $('bSysLive').textContent = T('live_stop');
+  while (trLiveOn && elm) { try { await sysReadStd(); } catch (e) {} await new Promise(r => setTimeout(r, 300)); }
 };
-$('bTrScan').onclick = async () => {
+$('bSysScan').onclick = async () => {
   if (!need()) return;
   if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
-  const b = $('bTrScan'); b.disabled = true; const old = b.textContent; b.textContent = T('trans_scanning');
-  $('trScan').innerHTML = '<p class="muted">' + T('trans_scanning') + '</p>';
-  const tcm = UDS.STD_ECUS.find(e => e.id === 'tcm');
+  const e = sysCurEcu(), params = UDS.sysParams(e.id);
+  $('sysScanCard').style.display = ''; $('sysScanTitle').textContent = UDS.ecuName(e);
+  if (!params) { $('sysScan').innerHTML = '<div class="warnbox">' + T('sys_no_resp') + '</div>'; return; }
+  const b = $('bSysScan'); b.disabled = true; const old = b.textContent; b.textContent = T('sys_scanning');
+  $('sysScan').innerHTML = '<p class="muted">' + T('sys_scanning') + '</p>';
   const out = [];
   try {
-    const u = new UDS.Uds(elm); await u.setHeader(tcm.req, tcm.resp);
+    const u = new UDS.Uds(elm); await u.setHeader(e.req, e.resp);
     await u.session(0x03).catch(() => {});
-    for (const p of UDS.TRANS_PARAMS) {
+    for (const p of params) {
       let hit = null;
       for (const did of p.dids) {
         const r = await u.readDataById(did);
@@ -1031,30 +1045,31 @@ $('bTrScan').onclick = async () => {
       }
       if (hit) { const dec = UDS.transDecode(p.kind, hit.bytes, p.unit); out.push({ p, did: hit.did, dec, raw: hit.bytes }); }
     }
-  } catch (e) { termAdd('e', 'TCM: ' + OBD.errText(e)); }
+  } catch (err) { termAdd('e', e.id + ': ' + OBD.errText(err)); }
   finally { try { await elm.setHeaderDefault(); } catch (e2) {} b.disabled = false; b.textContent = old; }
-  if (!out.length) { $('trScan').innerHTML = '<div class="warnbox">' + T('trans_no_resp') + '</div>'; return; }
-  $('trScan').innerHTML = out.map(o =>
+  if (!out.length) { $('sysScan').innerHTML = '<div class="warnbox">' + T('sys_no_resp') + '</div>'; return; }
+  $('sysScan').innerHTML = out.map(o =>
     '<div class="mon"><span>' + esc(UDS.transName(o.p)) + ' <span class="muted" style="font-size:11px">DID ' + OBD.hex2(o.did >> 8) + OBD.hex2(o.did & 255) + '</span></span>' +
     '<span class="st xong">' + esc(o.dec.value + (o.dec.unit ? ' ' + o.dec.unit : '')) + ' <span class="muted">(' + T('trans_guess') + ')</span></span></div>' +
     '<div class="muted" style="font-size:11px;padding:0 0 6px">' + T('trans_raw') + ': ' + esc(o.raw.map(OBD.hex2).join(' ')) + '</div>').join('');
 };
-$('bTrFaults').onclick = async () => {
+$('bSysFaults').onclick = async () => {
   if (!need()) return;
   if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
-  const b = $('bTrFaults'); b.disabled = true;
-  const tcm = UDS.STD_ECUS.find(e => e.id === 'tcm');
+  const b = $('bSysFaults'); b.disabled = true; const e = sysCurEcu();
+  $('sysFaultCard').style.display = '';
   try {
-    const u = new UDS.Uds(elm); await u.setHeader(tcm.req, tcm.resp);
+    const u = new UDS.Uds(elm); await u.setHeader(e.req, e.resp);
     await u.session(0x03).catch(() => {});
     const r = await u.readDtc();
     if (r.ok && r.dtcs) {
-      $('trFaults').innerHTML = r.dtcs.length ? ('<h3>' + r.dtcs.length + ' ' + T('dtc_codes') + '</h3>' + r.dtcs.map(d => { const x = OBD.dtcDescribe(d.code.slice(0, 5)); return '<div class="dtc"><span class="c">' + d.code + '</span><div class="d">' + esc(x.text || '') + '</div></div>'; }).join('')) : '<p class="st xong">' + T('fn_noFault') + '</p>';
-    } else $('trFaults').innerHTML = '<p class="muted">' + (r.nrcText || r.error || T('fn_noResp')) + '</p>';
-  } catch (e) { toast(e.message); }
+      $('sysFaults').innerHTML = r.dtcs.length ? ('<h3>' + r.dtcs.length + ' ' + T('dtc_codes') + '</h3>' + r.dtcs.map(d => { const x = OBD.dtcDescribe(d.code.slice(0, 5)); return '<div class="dtc"><span class="c">' + d.code + '</span><div class="d">' + esc(x.text || '') + '</div></div>'; }).join('')) : '<p class="st xong">' + T('fn_noFault') + '</p>';
+    } else $('sysFaults').innerHTML = '<p class="muted">' + (r.nrcText || r.error || T('fn_noResp')) + '</p>';
+  } catch (err) { toast(err.message); }
   finally { try { await elm.setHeaderDefault(); } catch (e2) {} b.disabled = false; }
 };
-$('bTrCoding').onclick = () => { showTab('code'); const s = $('cdEcu'); if (s) { s.value = 'tcm'; } };
+$('bSysCoding').onclick = () => { showTab('code'); const s = $('cdEcu'); if (s) s.value = $('sysEcu').value; };
+initSys();
 
 // ---------- lập trình / thay học hộp
 function initCoding() {
@@ -1223,7 +1238,7 @@ window.onLangChange = function () {
   $('langBtn').textContent = I18N.lang === 'en' ? 'EN' : 'VI';
   setStat();
   if (!liveOn) $('bLive').textContent = T('live_start');
-  if (!trLiveOn) $('bTrLive').textContent = T('trans_live');
+  if (!trLiveOn) $('bSysLive').textContent = T('trans_live');
   if (recording) $('bRec').textContent = T('btn_rec_stop');
   buildGauges();
   if (lastDtc || lastMon) renderDtc();
@@ -1234,6 +1249,7 @@ window.onLangChange = function () {
   initSpecial();
   initAdvanced();
   initCoding();
+  initSys();
   renderLic();
   aiRenderKey(); aiRenderChips(); aiRenderChat();
   if ($('tab-chart').classList.contains('act')) { $('charts').dataset.k = ''; drawCharts(); }
