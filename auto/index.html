@@ -409,13 +409,13 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 </div></div>
 <div class="modal" id="mLic"><div class="sheet">
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0" data-i18n="lic_title">Kích hoạt bản quyền</h2><button class="btn" id="bLicClose" data-i18n="lic_close">Đóng</button></div>
-  <p class="muted" data-i18n="lic_intro"></p>
-  <input type="text" id="licKey" data-i18n-ph="lic_key_ph" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+  <p class="muted" id="licIntro"></p>
+  <input type="text" id="licKey" data-i18n-ph="lic_key_ph" autocapitalize="off" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
   <button class="btn pri full" id="bLicGo" data-i18n="lic_activate">Kích hoạt</button>
   <button class="btn full" id="bLicTrial" data-i18n="lic_trial">Dùng thử 7 ngày</button>
   <button class="btn full" id="bLicDemo" data-i18n="lic_demo">Dùng bản mô phỏng</button>
   <p class="muted" id="licMsg" style="min-height:18px"></p>
-  <p class="muted" style="font-size:12px"><span data-i18n="lic_device">Mã thiết bị</span>: <span id="licDev" style="font-family:ui-monospace,monospace"></span></p>
+  <div class="row" style="justify-content:space-between;align-items:center"><p class="muted" style="font-size:12px;margin:0"><span data-i18n="lic_device">Mã thiết bị</span>: <span id="licDev" style="font-family:ui-monospace,monospace"></span></p><button class="btn" id="bLicCopy" style="font-size:12px;padding:6px 10px" data-i18n="lic_copy">Sao chép mã</button></div>
   <p class="muted" style="font-size:12px" data-i18n="lic_buy">Mua bản quyền: 0911 337 373</p>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -432,7 +432,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.8.1';
+const PHIEN_BAN = '1.9.0';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -492,7 +492,18 @@ $('bSim').onclick = () => connect(new OBD.SimCar());
 $('bDisc').onclick = () => disconnect();
 
 // ---------- bản quyền
-function openLic() { $('licDev').textContent = LICENSE.deviceId(); $('licMsg').textContent = ''; $('mLic').classList.add('on'); }
+function openLic() {
+  $('licDev').textContent = LICENSE.deviceId(); $('licMsg').textContent = '';
+  const off = LICENSE.mode === 'offline';
+  $('bLicTrial').style.display = off ? 'none' : '';
+  $('licIntro').textContent = T(off ? 'lic_intro_offline' : 'lic_intro');
+  $('mLic').classList.add('on');
+}
+$('bLicCopy').onclick = async () => {
+  const d = LICENSE.deviceId();
+  try { await navigator.clipboard.writeText(d); toast(T('lic_copied')); }
+  catch (e) { const t = document.createElement('textarea'); t.value = d; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast(T('lic_copied')); } catch (e2) {} t.remove(); }
+};
 $('bLicClose').onclick = () => $('mLic').classList.remove('on');
 $('bLicDemo').onclick = () => { $('mLic').classList.remove('on'); connect(new OBD.SimCar()); };
 $('mLic').onclick = e => { if (e.target.id === 'mLic') $('mLic').classList.remove('on'); };
@@ -516,7 +527,7 @@ async function renderLic() {
   $('licLine').style.display = '';
   const s = await LICENSE.status();
   const el = $('licStatus');
-  if (s.state === 'active') el.textContent = T('lic_status_active') + LICENSE.daysLeft() + T('lic_status_days');
+  if (s.state === 'active') el.textContent = LICENSE.perpetual() ? T('lic_status_perpetual') : (T('lic_status_active') + LICENSE.daysLeft() + T('lic_status_days'));
   else if (s.state === 'trial') el.textContent = T('lic_status_trial') + LICENSE.daysLeft() + T('lic_status_days');
   else if (s.state === 'expired') el.innerHTML = '<a href="#" id="licOpen" style="color:var(--bad)">' + T('lic_status_expired') + '</a>';
   else el.innerHTML = '<a href="#" id="licOpen" style="color:var(--acc)">' + T('lic_status_none') + '</a>';

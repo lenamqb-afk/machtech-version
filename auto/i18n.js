@@ -126,7 +126,12 @@
     // bản quyền
     lic_title: ['Kích hoạt bản quyền', 'Activate license'],
     lic_intro: ['Nhập mã kích hoạt để dùng đầy đủ tính năng với xe thật. Xe mô phỏng dùng thử miễn phí.', 'Enter your activation key to use all features on a real car. The simulated car is free to try.'],
-    lic_key_ph: ['Mã kích hoạt (MTA-XXXX-XXXX-XXXX-XXXX)', 'Activation key (MTA-XXXX-XXXX-XXXX-XXXX)'],
+    lic_intro_offline: ['Gửi MÃ THIẾT BỊ bên dưới cho nhà cung cấp (0911 337 373) để nhận key, rồi dán key vào ô dưới và bấm Kích hoạt. Xe mô phỏng dùng thử miễn phí.',
+      'Send the DEVICE CODE below to the provider (0911 337 373) to get your key, then paste it below and tap Activate. The simulated car is free to try.'],
+    lic_key_ph: ['Dán key kích hoạt vào đây', 'Paste your activation key here'],
+    lic_copy: ['Sao chép mã', 'Copy code'],
+    lic_copied: ['Đã sao chép mã thiết bị', 'Device code copied'],
+    lic_status_perpetual: ['Bản quyền: đã kích hoạt (vĩnh viễn)', 'License: activated (lifetime)'],
     lic_activate: ['Kích hoạt', 'Activate'], lic_trial: ['Dùng thử 7 ngày', 'Try 7 days free'],
     lic_device: ['Mã thiết bị', 'Device ID'], lic_close: ['Đóng', 'Close'],
     lic_demo: ['Dùng bản mô phỏng', 'Use the simulator'],

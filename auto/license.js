@@ -1,14 +1,17 @@
 /* MachTech Auto – bản quyền phía máy khách.
-   Kích hoạt online qua máy chủ, xác minh chữ ký ECDSA P-256 ngay trên máy (dùng offline).
-   Chỉ nhúng KHÓA CÔNG KHAI ở đây; khóa riêng nằm trên máy chủ. Hotline 0911337373. */
+   2 chế độ: 'offline' (khóa dán tay, không cần máy chủ) và 'server' (kích hoạt online).
+   Xác minh chữ ký ECDSA P-256 ngay trên máy. Chỉ nhúng KHÓA CÔNG KHAI ở đây;
+   khóa riêng do chủ phần mềm giữ (tạo key bằng keygen.html). Hotline 0911337373. */
 (function (root) {
   'use strict';
-  // >>> ĐỔI thành địa chỉ máy chủ key của anh sau khi đặt lên mạng. Để nguyên placeholder = tắt kiểm tra (app mở khóa).
+  // >>> CHẾ ĐỘ: 'offline' = bán key offline, không máy chủ. 'server' = dùng máy chủ (đổi SERVER bên dưới).
+  const MODE = 'offline';
+  // Chỉ dùng cho MODE 'server': địa chỉ máy chủ key.
   const SERVER = 'https://DOI-THANH-MAY-CHU-KEY-CUA-ANH';
   const PUB_SPKI_B64 = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHeFxG40QV10voeB/uK8xlojc/oe7S53YDFkkH6BjHF1TP85ei2VfyoV1v6CD2ZhwkYYOiLW8ZJUrKsWWwVjtdg==';
-  const ENABLED = !/DOI-THANH-MAY-CHU/.test(SERVER);
+  const ENABLED = MODE === 'offline' ? true : !/DOI-THANH-MAY-CHU/.test(SERVER);
   const DAY = 86400, now = () => Math.floor(Date.now() / 1000);
-  const dec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  const dec = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 
   const ls = {
     get(k) { try { return JSON.parse(localStorage.getItem('mtauto_lic_' + k)); } catch (e) { return null; } },
@@ -28,11 +31,11 @@
   }
   async function verify(token) {
     try {
-      const [body, sig] = String(token).split('.');
-      if (!body || !sig) return null;
-      const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await getPub(), dec(sig), new TextEncoder().encode(body));
+      const [bodyPart, sig] = String(token).trim().split('.');
+      if (!bodyPart || !sig) return null;
+      const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await getPub(), dec(sig), new TextEncoder().encode(bodyPart));
       if (!ok) return null;
-      return JSON.parse(new TextDecoder().decode(dec(body)));
+      return JSON.parse(new TextDecoder().decode(dec(bodyPart)));
     } catch (e) { return null; }
   }
 
@@ -41,57 +44,81 @@
     return r.json();
   }
 
+  // chống chỉnh lùi đồng hồ: lưu mốc thời gian lớn nhất từng thấy
+  function touchClock() { const seen = ls.get('seen') || 0; if (now() > seen) ls.set('seen', now()); }
+  function clockRolledBack() { const seen = ls.get('seen') || 0; return seen && now() + 2 * DAY < seen; }
+
   const LIC = root.LICENSE = {
     enabled: ENABLED,
+    mode: MODE,
     deviceId,
-    payload: null,     // payload token hiện tại (sau khi check)
-    // trạng thái hiện tại không gọi mạng
+    payload: null,
     async status() {
       if (!ENABLED) return { state: 'off' };
       const tok = ls.get('token'); if (!tok) return { state: 'none' };
       const p = await verify(tok);
       if (!p || p.dev !== deviceId()) return { state: 'none' };
       this.payload = p;
+      if (MODE === 'offline') {
+        if (clockRolledBack()) return { state: 'expired', p };   // đồng hồ bị chỉnh lùi
+        if (p.lic && now() > p.lic) return { state: 'expired', p };
+        touchClock();
+        return { state: p.plan === 'trial' ? 'trial' : 'active', p };
+      }
+      // MODE server
       if (now() > p.lic) return { state: 'expired', p };
       if (now() <= p.exp) return { state: p.plan === 'trial' ? 'trial' : 'active', p };
-      return { state: 'needcheck', p };          // hết cửa sổ offline, cần kiểm lại mạng
+      return { state: 'needcheck', p };
     },
-    // đảm bảo còn bản quyền để chạy tính năng trả phí (có thể gọi mạng)
     async ok() {
       if (!ENABLED) return true;
       const s = await this.status();
       if (s.state === 'active' || s.state === 'trial') {
-        const lc = ls.get('lastCheck') || 0;
-        if (now() - lc > DAY) this.recheck();       // làm mới ngầm, không chặn
+        if (MODE === 'server') { const lc = ls.get('lastCheck') || 0; if (now() - lc > DAY) this.recheck(); }
         return true;
       }
       if (s.state === 'needcheck') return await this.recheck();
       return false;
     },
     async recheck() {
+      if (MODE === 'offline') { const s = await this.status(); return s.state === 'active' || s.state === 'trial'; }
       const key = ls.get('key'); if (!key) return false;
       try {
         const r = await post('/check', { key, dev: deviceId() });
         if (r.ok && r.token) { ls.set('token', r.token); ls.set('lastCheck', now()); this.payload = await verify(r.token); return true; }
         if (r.error) { ls.set('lastError', r.error); }
         return false;
-      } catch (e) { return false; }     // offline: giữ nguyên, sẽ thử lại lần sau
+      } catch (e) { return false; }
     },
+    // kích hoạt: offline = dán key (chính là token đã ký); server = gọi máy chủ
     async activate(key) {
+      key = String(key || '').trim();
+      if (!key) return { ok: false, error: 'Chưa nhập key' };
+      if (MODE === 'offline') {
+        const p = await verify(key);
+        if (!p) return { ok: false, error: 'Key không hợp lệ (sai hoặc bị sửa)' };
+        if (p.dev && p.dev !== deviceId()) return { ok: false, error: 'Key này cấp cho máy khác. Kiểm tra lại mã thiết bị.' };
+        if (p.lic && now() > p.lic) return { ok: false, error: 'Key đã hết hạn' };
+        ls.set('token', key); ls.set('key', 'OFFLINE'); ls.set('seen', now()); this.payload = p;
+        return { ok: true };
+      }
       try {
-        const r = await post('/activate', { key: String(key).trim().toUpperCase(), dev: deviceId(), name: navigator.platform || '' });
-        if (r.ok && r.token) { ls.set('token', r.token); ls.set('key', String(key).trim().toUpperCase()); ls.set('lastCheck', now()); this.payload = await verify(r.token); return { ok: true }; }
+        const r = await post('/activate', { key: key.toUpperCase(), dev: deviceId(), name: navigator.platform || '' });
+        if (r.ok && r.token) { ls.set('token', r.token); ls.set('key', key.toUpperCase()); ls.set('lastCheck', now()); this.payload = await verify(r.token); return { ok: true }; }
         return { ok: false, error: r.error || 'Kích hoạt thất bại' };
       } catch (e) { return { ok: false, error: 'Không kết nối được máy chủ. Kiểm tra mạng.' }; }
     },
     async trial() {
+      if (MODE === 'offline') return { ok: false, error: 'Bản này dùng key offline — liên hệ 0911 337 373 để lấy key dùng thử.' };
       try {
         const r = await post('/trial', { dev: deviceId() });
         if (r.ok && r.token) { ls.set('token', r.token); ls.set('key', 'TRIAL'); ls.set('lastCheck', now()); this.payload = await verify(r.token); return { ok: true }; }
         return { ok: false, error: r.error || 'Không tạo được bản dùng thử' };
       } catch (e) { return { ok: false, error: 'Không kết nối được máy chủ. Kiểm tra mạng.' }; }
     },
-    daysLeft() { return this.payload ? Math.max(0, Math.ceil((this.payload.lic - now()) / DAY)) : 0; },
+    // true = bản quyền vĩnh viễn (không hết hạn)
+    perpetual() { return !!(this.payload && !this.payload.lic); },
+    daysLeft() { if (!this.payload) return 0; if (!this.payload.lic) return Infinity; return Math.max(0, Math.ceil((this.payload.lic - now()) / DAY)); },
     deactivate() { ls.set('token', null); ls.set('key', null); ls.set('lastCheck', null); this.payload = null; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
