@@ -75,60 +75,61 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <header>
   <div class="top">
     <div class="logo">MA</div>
-    <div class="title">MachTech Auto<small id="sub">Chẩn đoán ô tô OBD-II qua ELM327</small></div>
-    <span class="pill" id="stat">Chưa kết nối</span>
+    <div class="title">MachTech Auto<small id="sub" data-i18n="sub">Chẩn đoán ô tô OBD-II qua ELM327</small></div>
+    <button class="pill" id="langBtn" title="Tiếng Việt / English" style="border:0;cursor:pointer">VI</button>
+    <span class="pill" id="stat" data-i18n="stat_off">Chưa kết nối</span>
   </div>
   <nav id="nav">
-    <button data-t="conn" class="act">Kết nối</button>
-    <button data-t="dtc">Mã lỗi</button>
-    <button data-t="live">Trực tiếp</button>
-    <button data-t="chart">Đồ thị</button>
-    <button data-t="ready">Sẵn sàng</button>
-    <button data-t="car">Xe</button>
-    <button data-t="special">Chức năng</button>
-    <button data-t="report">Báo cáo</button>
-    <button data-t="term">Lệnh</button>
+    <button data-t="conn" class="act" data-i18n="nav_conn">Kết nối</button>
+    <button data-t="dtc" data-i18n="nav_dtc">Mã lỗi</button>
+    <button data-t="live" data-i18n="nav_live">Trực tiếp</button>
+    <button data-t="chart" data-i18n="nav_chart">Đồ thị</button>
+    <button data-t="ready" data-i18n="nav_ready">Sẵn sàng</button>
+    <button data-t="car" data-i18n="nav_car">Xe</button>
+    <button data-t="special" data-i18n="nav_special">Chức năng</button>
+    <button data-t="report" data-i18n="nav_report">Báo cáo</button>
+    <button data-t="term" data-i18n="nav_term">Lệnh</button>
   </nav>
 </header>
 <main>
 <!-- KẾT NỐI -->
 <section id="tab-conn" class="act">
-  <div class="warnbox" id="noBle" style="display:none">Trình duyệt này không có Bluetooth. Trên iPhone, tải app <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> (miễn phí) rồi mở lại link này trong Bluefy. Vẫn thử được bằng <b>Xe mô phỏng</b>.</div>
+  <div class="warnbox" id="noBle" style="display:none" data-i18n-html="noBle"></div>
   <div class="card">
-    <h2>Kết nối ELM327</h2>
-    <button class="btn pri full" id="bBle">Bluetooth BLE (iPhone / Android)</button>
-    <button class="btn full" id="bSerial">Cổng COM (máy tính, Chrome/Edge)</button>
-    <button class="btn full" id="bSim">Xe mô phỏng (thử không cần xe)</button>
-    <button class="btn bad full" id="bDisc" style="display:none">Ngắt kết nối</button>
-    <p class="muted">Cắm ELM327 vào cổng OBD dưới vô-lăng, bật chìa khóa ON (hoặc nổ máy), rồi bấm Bluetooth BLE và chọn thiết bị (thường tên OBDII, IOS-Vlink, V-LINK, OBDBLE…).</p>
+    <h2 data-i18n="conn_title">Kết nối ELM327</h2>
+    <button class="btn pri full" id="bBle" data-i18n="btn_ble">Bluetooth BLE (iPhone / Android)</button>
+    <button class="btn full" id="bSerial" data-i18n="btn_serial">Cổng COM (máy tính, Chrome/Edge)</button>
+    <button class="btn full" id="bSim" data-i18n="btn_sim">Xe mô phỏng (thử không cần xe)</button>
+    <button class="btn bad full" id="bDisc" style="display:none" data-i18n="btn_disc">Ngắt kết nối</button>
+    <p class="muted" data-i18n="conn_help">Cắm ELM327 vào cổng OBD dưới vô-lăng, bật chìa khóa ON (hoặc nổ máy), rồi bấm Bluetooth BLE và chọn thiết bị (thường tên OBDII, IOS-Vlink, V-LINK, OBDBLE…).</p>
   </div>
-  <div class="card" id="cInit" style="display:none"><h2>Tiến trình</h2><div class="steps" id="steps"></div></div>
-  <div class="card" id="cInfo" style="display:none"><h2>Thông tin kết nối</h2><div class="kv" id="kvInfo"></div></div>
-  <p class="muted" style="text-align:center">MachTech Auto <span id="ver"></span> · Hỗ trợ: <a href="tel:0911337373" style="color:var(--acc)">0911 337 373</a></p>
+  <div class="card" id="cInit" style="display:none"><h2 data-i18n="init_title">Tiến trình</h2><div class="steps" id="steps"></div></div>
+  <div class="card" id="cInfo" style="display:none"><h2 data-i18n="info_title">Thông tin kết nối</h2><div class="kv" id="kvInfo"></div></div>
+  <p class="muted" style="text-align:center">MachTech Auto <span id="ver"></span> · <span data-i18n="support">Hỗ trợ</span>: <a href="tel:0911337373" style="color:var(--acc)">0911 337 373</a></p>
 </section>
 
 <!-- MÃ LỖI -->
 <section id="tab-dtc">
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <div class="mil" id="mil"><i></i><span>Đèn Check Engine: chưa đọc</span></div>
+      <div class="mil" id="mil"><i></i><span data-i18n="mil_init">Đèn Check Engine: chưa đọc</span></div>
     </div>
     <div class="row" style="margin-top:12px">
-      <button class="btn pri" id="bReadDtc">Đọc mã lỗi</button>
-      <button class="btn bad" id="bClearDtc">Xóa mã lỗi</button>
+      <button class="btn pri" id="bReadDtc" data-i18n="btn_readDtc">Đọc mã lỗi</button>
+      <button class="btn bad" id="bClearDtc" data-i18n="btn_clearDtc">Xóa mã lỗi</button>
     </div>
     <p class="muted" id="dtcNote"></p>
   </div>
   <div id="dtcList"></div>
-  <div class="card" id="cFreeze" style="display:none"><h2>Dữ liệu lúc báo lỗi (freeze frame)</h2><div class="kv" id="kvFreeze"></div></div>
+  <div class="card" id="cFreeze" style="display:none"><h2 data-i18n="freeze_title">Dữ liệu lúc báo lỗi (freeze frame)</h2><div class="kv" id="kvFreeze"></div></div>
 </section>
 
 <!-- TRỰC TIẾP -->
 <section id="tab-live">
   <div class="row" style="margin-bottom:12px">
-    <button class="btn pri" id="bLive">Bắt đầu</button>
-    <button class="btn" id="bPick">Chọn thông số</button>
-    <button class="btn" id="bRec">Ghi log</button>
+    <button class="btn pri" id="bLive" data-i18n="live_start">Bắt đầu</button>
+    <button class="btn" id="bPick" data-i18n="btn_pick">Chọn thông số</button>
+    <button class="btn" id="bRec" data-i18n="btn_rec">Ghi log</button>
     <span class="muted" id="hz"></span>
   </div>
   <div class="grid" id="gauges"></div>
@@ -136,37 +137,37 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 
 <!-- ĐỒ THỊ -->
 <section id="tab-chart">
-  <p class="muted">60 giây gần nhất của các thông số đang đọc. Bấm <b>Bắt đầu</b> ở tab Trực tiếp để có dữ liệu.</p>
+  <p class="muted" data-i18n-html="chart_help">60 giây gần nhất của các thông số đang đọc. Bấm <b>Bắt đầu</b> ở tab Trực tiếp để có dữ liệu.</p>
   <div id="charts"></div>
 </section>
 
 <!-- SẴN SÀNG -->
 <section id="tab-ready">
   <div class="card">
-    <h2>Sẵn sàng kiểm định khí thải</h2>
-    <button class="btn pri" id="bReady">Đọc trạng thái</button>
+    <h2 data-i18n="ready_title">Sẵn sàng kiểm định khí thải</h2>
+    <button class="btn pri" id="bReady" data-i18n="btn_ready">Đọc trạng thái</button>
     <div id="readySum" class="muted" style="margin-top:10px"></div>
   </div>
   <div class="card" id="cMon" style="display:none"><div id="monList"></div>
-    <p class="muted">"Chưa xong": xe cần chạy thêm (thường 50–100 km gồm nội thành và đường trường) sau khi xóa lỗi hoặc tháo ắc quy.</p></div>
-  <div class="card" id="cSince" style="display:none"><h2>Từ khi xóa lỗi</h2><div class="kv" id="kvSince"></div></div>
+    <p class="muted" data-i18n="ready_help">"Chưa xong": xe cần chạy thêm (thường 50–100 km gồm nội thành và đường trường) sau khi xóa lỗi hoặc tháo ắc quy.</p></div>
+  <div class="card" id="cSince" style="display:none"><h2 data-i18n="since_title">Từ khi xóa lỗi</h2><div class="kv" id="kvSince"></div></div>
 </section>
 
 <!-- XE -->
 <section id="tab-car">
   <div class="card">
-    <h2>Thông tin xe</h2>
-    <button class="btn pri" id="bCar">Đọc VIN và thông tin ECU</button>
+    <h2 data-i18n="car_title">Thông tin xe</h2>
+    <button class="btn pri" id="bCar" data-i18n="btn_car">Đọc VIN và thông tin ECU</button>
     <div class="kv" id="kvCar" style="margin-top:12px"></div>
   </div>
-  <div class="card"><h2>Lịch sử chẩn đoán</h2><div id="hist" class="muted">Chưa có.</div></div>
+  <div class="card"><h2 data-i18n="hist_title">Lịch sử chẩn đoán</h2><div id="hist" class="muted" data-i18n="hist_empty">Chưa có.</div></div>
 </section>
 
 <!-- CHỨC NĂNG ĐẶC BIỆT -->
 <section id="tab-special">
   <div class="card">
-    <h2>Chức năng đặc biệt</h2>
-    <p class="muted">Đọc/xóa lỗi các hộp (ABS, túi khí, hộp số…), reset bảo dưỡng, học bướm ga. Chỉ chạy trên xe đời CAN (khoảng 2008 trở lên). Chọn đúng hãng xe.</p>
+    <h2 data-i18n="special_title">Chức năng đặc biệt</h2>
+    <p class="muted" data-i18n="special_help">Đọc/xóa lỗi các hộp (ABS, túi khí, hộp số…), reset bảo dưỡng, học bướm ga. Chỉ chạy trên xe đời CAN (khoảng 2008 trở lên). Chọn đúng hãng xe.</p>
     <div class="row">
       <select id="brand" style="flex:1;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px"></select>
     </div>
@@ -177,7 +178,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <h2 id="fnTitle"></h2>
     <p class="muted" id="fnNote"></p>
     <div class="warnbox" id="fnWarn" style="display:none"></div>
-    <button class="btn pri full" id="bFnGo">Bắt đầu</button>
+    <button class="btn pri full" id="bFnGo" data-i18n="fn_go">Bắt đầu</button>
     <div class="steps" id="fnSteps" style="margin-top:10px"></div>
     <div id="fnResult"></div>
   </div>
@@ -186,40 +187,43 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 <!-- BÁO CÁO -->
 <section id="tab-report">
   <div class="row noprint" style="margin-bottom:12px">
-    <button class="btn pri" id="bRep">Tạo báo cáo</button>
-    <button class="btn" id="bPrint">In / Lưu PDF</button>
-    <button class="btn" id="bShare">Chia sẻ</button>
+    <button class="btn pri" id="bRep" data-i18n="btn_rep">Tạo báo cáo</button>
+    <button class="btn" id="bPrint" data-i18n="btn_print">In / Lưu PDF</button>
+    <button class="btn" id="bShare" data-i18n="btn_share">Chia sẻ</button>
   </div>
-  <div id="report"><p style="color:#666">Bấm "Tạo báo cáo" để đọc toàn bộ xe và lập báo cáo cho khách.</p></div>
+  <div id="report"><p style="color:#666" data-i18n="report_placeholder">Bấm "Tạo báo cáo" để đọc toàn bộ xe và lập báo cáo cho khách.</p></div>
 </section>
 
 <!-- LỆNH -->
 <section id="tab-term">
   <div class="row" style="margin-bottom:8px">
-    <input type="text" id="cmd" placeholder="Lệnh, ví dụ ATI, 010C, 0902" autocapitalize="characters" autocomplete="off" spellcheck="false">
-    <button class="btn pri" id="bSend">Gửi</button>
+    <input type="text" id="cmd" data-i18n-ph="term_ph" placeholder="Lệnh, ví dụ ATI, 010C, 0902" autocapitalize="characters" autocomplete="off" spellcheck="false">
+    <button class="btn pri" id="bSend" data-i18n="btn_send">Gửi</button>
   </div>
   <div class="row" style="margin-bottom:8px">
     <button class="btn" data-c="ATI">ATI</button><button class="btn" data-c="ATRV">ATRV</button><button class="btn" data-c="ATDP">ATDP</button><button class="btn" data-c="0100">0100</button><button class="btn" data-c="010C">010C</button>
-    <button class="btn" id="bClrTerm">Xóa màn</button>
+    <button class="btn" id="bClrTerm" data-i18n="btn_clrTerm">Xóa màn</button>
   </div>
   <div class="term" id="term"></div>
 </section>
 </main>
 
 <div class="modal" id="mPick"><div class="sheet">
-  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Chọn thông số</h2><button class="btn pri" id="bPickOk">Xong</button></div>
-  <p class="muted">Đọc càng ít thông số thì cập nhật càng nhanh.</p>
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0" data-i18n="pick_title">Chọn thông số</h2><button class="btn pri" id="bPickOk" data-i18n="pick_ok">Xong</button></div>
+  <p class="muted" data-i18n="pick_help">Đọc càng ít thông số thì cập nhật càng nhanh.</p>
   <div id="pickList"></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
 <script src="obd-core.js"></script>
 <script src="uds-core.js"></script>
+<script src="i18n.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.1.0';
+const PHIEN_BAN = '1.2.0';
 const $ = id => document.getElementById(id);
+const T = k => I18N.t(k);
+I18N.init();
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem('mtauto_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('mtauto_' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -268,7 +272,7 @@ $('bDisc').onclick = () => disconnect();
 
 function setStat() {
   const s = $('stat');
-  s.textContent = connected ? (connInfo ? (connInfo.voltage ? connInfo.voltage + ' · ' : '') + 'Đã kết nối' : 'Đang kết nối…') : 'Chưa kết nối';
+  s.textContent = connected ? (connInfo ? (connInfo.voltage ? connInfo.voltage + ' · ' : '') + T('stat_on') : T('stat_connecting')) : T('stat_off');
   s.classList.toggle('on', connected);
   $('bDisc').style.display = connected ? '' : 'none';
   ['bBle', 'bSerial', 'bSim'].forEach(id => $(id).disabled = connected);
@@ -279,78 +283,78 @@ function step(txt, cls) {
   const d = document.createElement('div'); d.className = cls || 'run'; d.textContent = txt; st.appendChild(d);
 }
 async function connect(t) {
-  if (!navigator.bluetooth && t instanceof OBD.BleTransport) { toast('Hãy mở trang này bằng app Bluefy trên iPhone'); return; }
+  if (!navigator.bluetooth && t instanceof OBD.BleTransport) { toast(T('t_openbluefy')); return; }
   $('steps').innerHTML = ''; $('cInit').style.display = ''; $('cInfo').style.display = 'none';
   transport = t; connected = true; connInfo = null; setStat();
   try {
-    step('Kết nối ' + (t.name ? t.name() : 'thiết bị'));
-    await t.connect(() => { if (connected) { toast('Mất kết nối ELM327'); disconnect(true); } });
+    step(T('step_conn') + (t.name ? t.name() : T('step_dev')));
+    await t.connect(() => { if (connected) { toast(T('t_lostconn')); disconnect(true); } });
     elm = new OBD.Elm327(t, elmLog);
     connInfo = await elm.init(s => step(s), s => { step(s, 'info'); });
-    step(elm.supported.size ? 'Sẵn sàng' : 'Kết nối được nhưng chưa đọc được danh sách thông số. Chụp màn hình này gửi hỗ trợ.', elm.supported.size ? 'ok' : 'err');
+    step(elm.supported.size ? T('step_ready') : T('step_notready'), elm.supported.size ? 'ok' : 'err');
     const sup = [...elm.supported].filter(p => OBD.PIDS[p]);
     $('kvInfo').innerHTML = kv([
-      ['Thiết bị', t.name ? t.name() : ''], ['Phiên bản', connInfo.version + (/v(1\.5|2\.1)\b/i.test(connInfo.version) ? ' (có thể là bản nhái)' : '')],
-      ['Điện áp ắc quy', connInfo.voltage || '–'], ['Giao thức', connInfo.protoName],
-      ['Hộp ECU trả lời', connInfo.ecus.map(OBD.ecuName).join(', ')], ['Thông số đọc được', sup.length + ' loại']]);
+      [T('device'), t.name ? t.name() : ''], [T('version'), connInfo.version + (/v(1\.5|2\.1)\b/i.test(connInfo.version) ? T('clone') : '')],
+      [T('voltage'), connInfo.voltage || '–'], [T('protocol'), connInfo.protoName],
+      [T('ecus_resp'), connInfo.ecus.map(OBD.ecuName).join(', ')], [T('pids_count'), sup.length + ' ' + T('pids_unit')]]);
     $('cInfo').style.display = '';
     liveSel = liveSel.filter(p => elm.supported.has(p));
     if (!liveSel.length) liveSel = sup.slice(0, 8);
     buildGauges(); setStat();
-    toast('Đã kết nối xe');
+    toast(T('t_connected'));
   } catch (e) {
     const m = OBD.errText(e);
-    step('Lỗi: ' + m, 'err');
+    step(T('err_prefix') + m, 'err');
     termAdd('e', m);
     await disconnect(true);
   }
 }
 async function disconnect(silent) {
-  liveOn = false; $('bLive').textContent = 'Bắt đầu';
+  liveOn = false; $('bLive').textContent = T('live_start');
   connected = false; connInfo = null; setStat();
   if (transport) { try { await transport.close(); } catch (e) {} }
   transport = null; elm = null;
-  if (!silent) toast('Đã ngắt kết nối');
+  if (!silent) toast(T('t_disconnected'));
 }
-function need() { if (!elm || !connInfo) { toast('Chưa kết nối xe'); showTab('conn'); return false; } return true; }
+function need() { if (!elm || !connInfo) { toast(T('t_notconn')); showTab('conn'); return false; } return true; }
 const kv = rows => rows.filter(r => r[1] !== undefined && r[1] !== null && r[1] !== '').map(([k, v]) => '<b>' + esc(k) + '</b><span>' + esc(v) + '</span>').join('');
 
 // ---------- mã lỗi
 $('bReadDtc').onclick = readDtc;
 async function readDtc() {
   if (!need()) return;
-  const b = $('bReadDtc'); b.disabled = true; b.textContent = 'Đang đọc…';
+  const b = $('bReadDtc'); b.disabled = true; b.textContent = T('reading');
   try {
     lastMon = await elm.readMonitor();
     lastDtc = await elm.readDtcs();
     try { lastFreeze = await elm.readFreezeFrame(); } catch (e) { lastFreeze = null; }
     renderDtc(); saveHistory();
   } catch (e) { toast(e.message); }
-  b.disabled = false; b.textContent = 'Đọc mã lỗi';
+  b.disabled = false; b.textContent = T('btn_readDtc');
 }
 function renderDtc() {
   const m = $('mil');
-  if (lastMon) { m.classList.toggle('on', lastMon.mil); m.querySelector('span').textContent = 'Đèn Check Engine: ' + (lastMon.mil ? 'SÁNG' : 'tắt') + ' · ' + lastMon.dtcCount + ' lỗi đã lưu'; }
+  if (lastMon) { m.classList.toggle('on', lastMon.mil); m.querySelector('span').textContent = T('mil_label') + ': ' + (lastMon.mil ? T('mil_on') : T('mil_off')) + ' · ' + lastMon.dtcCount + ' ' + T('stored_cnt'); }
   const all = [];
-  if (lastDtc) for (const [key, label] of [['stored', 'Đã lưu'], ['pending', 'Đang chờ'], ['permanent', 'Vĩnh viễn']]) for (const d of lastDtc[key]) all.push({ ...d, key, label });
-  $('dtcNote').textContent = lastDtc ? (all.length ? 'Tìm thấy ' + all.length + ' mã lỗi.' : 'Không có mã lỗi nào. Xe tốt.') : '';
+  if (lastDtc) for (const [key, lk] of [['stored', 'dtc_stored'], ['pending', 'dtc_pending'], ['permanent', 'dtc_permanent']]) for (const d of lastDtc[key]) all.push({ ...d, key, label: T(lk) });
+  $('dtcNote').textContent = lastDtc ? (all.length ? T('dtc_found') + ' ' + all.length + ' ' + T('dtc_codes') : T('dtc_none')) : '';
   $('dtcList').innerHTML = all.map(d => {
     const x = OBD.dtcDescribe(d.code);
     return '<div class="dtc ' + d.key + '"><span class="c">' + d.code + '</span><span class="t">' + d.label + '</span>' +
-      '<div class="d">' + esc(x.text || 'Chưa có mô tả trong thư viện') + '</div><div class="grp">' + esc(x.group) + ' · ' + esc(d.ecuName) + '</div>' +
-      '<a href="https://www.google.com/search?q=' + encodeURIComponent(d.code + ' ' + (lastCar && lastCar.info && lastCar.info.maker ? lastCar.info.maker.split(' (')[0] : '') + ' mã lỗi') + '" target="_blank" rel="noopener">Tra cứu thêm</a></div>';
+      '<div class="d">' + esc(x.text || T('dtc_nodesc')) + '</div><div class="grp">' + esc(x.group) + ' · ' + esc(d.ecuName) + '</div>' +
+      '<a href="https://www.google.com/search?q=' + encodeURIComponent(d.code + ' ' + (lastCar && lastCar.info && lastCar.info.maker ? lastCar.info.maker.split(' (')[0] : '') + (I18N.lang === 'en' ? ' fault code' : ' mã lỗi')) + '" target="_blank" rel="noopener">' + T('dtc_lookup') + '</a></div>';
   }).join('');
   if (lastFreeze) {
     $('cFreeze').style.display = '';
-    $('kvFreeze').innerHTML = kv([['Mã gây lưu', lastFreeze.dtc], ...Object.keys(lastFreeze.values).map(p => [OBD.PIDS[p].name, fmt(lastFreeze.values[p], +p) + ' ' + OBD.PIDS[p].unit])]);
+    $('kvFreeze').innerHTML = kv([[T('cause_cause'), lastFreeze.dtc], ...Object.keys(lastFreeze.values).map(p => [OBD.pidName(+p), fmt(lastFreeze.values[p], +p) + ' ' + OBD.PIDS[p].unit])]);
   } else $('cFreeze').style.display = 'none';
 }
 $('bClearDtc').onclick = async () => {
   if (!need()) return;
-  if (!confirm('Xóa toàn bộ mã lỗi và dữ liệu freeze frame?\n\nNên TẮT MÁY, để chìa khóa ở ON. Sau khi xóa, các mục "Sẵn sàng" sẽ về "Chưa xong" cho đến khi xe chạy lại đủ quãng đường.')) return;
+  if (!confirm(T('clear_confirm'))) return;
   try {
     const r = await elm.clearDtcs();
-    toast(r.ok ? 'Đã xóa mã lỗi' : ('Xe không xác nhận xóa' + (r.error ? ': ' + r.error : '')));
+    toast(r.ok ? T('t_cleared') : (T('clearFail') + (r.error ? ': ' + r.error : '')));
     await readDtc();
   } catch (e) { toast(e.message); }
 };
@@ -366,8 +370,8 @@ function arc(frac) {
 }
 function buildGauges() {
   $('gauges').innerHTML = liveSel.map(p => { const d = OBD.PIDS[p];
-    return '<div class="gg" id="g' + p + '"><div class="a">' + arc(0) + '</div><div class="v">–</div><div class="u">' + esc(d.unit) + '</div><div class="n">' + esc(d.name) + '</div></div>'; }).join('') ||
-    '<p class="muted">Chưa chọn thông số.</p>';
+    return '<div class="gg" id="g' + p + '"><div class="a">' + arc(0) + '</div><div class="v">–</div><div class="u">' + esc(d.unit) + '</div><div class="n">' + esc(OBD.pidName(p)) + '</div></div>'; }).join('') ||
+    '<p class="muted">' + T('gauges_none') + '</p>';
 }
 buildGauges();
 function updGauges(vals) {
@@ -378,44 +382,44 @@ function updGauges(vals) {
     el.querySelector('.a').innerHTML = arc((vals[p] - d.min) / (d.max - d.min));
   }
 }
-$('bLive').onclick = () => { if (liveOn) { liveOn = false; $('bLive').textContent = 'Bắt đầu'; } else startLive(); };
+$('bLive').onclick = () => { if (liveOn) { liveOn = false; $('bLive').textContent = T('live_start'); } else startLive(); };
 async function startLive() {
   if (!need()) return;
-  if (!liveSel.length) { toast('Hãy chọn thông số'); return; }
-  liveOn = true; $('bLive').textContent = 'Dừng';
+  if (!liveSel.length) { toast(T('t_pickfirst')); return; }
+  liveOn = true; $('bLive').textContent = T('live_stop');
   let n = 0, t0 = performance.now();
   while (liveOn && elm) {
     try {
       elm.lastError = null;
       const vals = await elm.readPids(liveSel);
-      if (!Object.keys(vals).length) { $('hz').textContent = 'Không có số liệu' + (elm.lastError ? ': ' + elm.lastError : '') + ' (xem tab Lệnh)'; await new Promise(r => setTimeout(r, 500)); continue; }
+      if (!Object.keys(vals).length) { $('hz').textContent = T('nodata_live') + (elm.lastError ? ': ' + elm.lastError : '') + T('seeTerm'); await new Promise(r => setTimeout(r, 500)); continue; }
       const now = Date.now(); lastRead = vals;
       for (const p in vals) { (hist[p] = hist[p] || []).push([now, vals[p]]); while (hist[p].length && hist[p][0][0] < now - 60000) hist[p].shift(); }
       if (recording) recRows.push([new Date(now).toISOString(), ...liveSel.map(p => vals[p] === undefined ? '' : +fmt(vals[p], p))]);
       updGauges(vals);
       if ($('tab-chart').classList.contains('act')) drawCharts();
       n++; const dt = (performance.now() - t0) / 1000;
-      if (dt > 2) { $('hz').textContent = (n / dt).toFixed(1) + ' lần/giây'; n = 0; t0 = performance.now(); }
+      if (dt > 2) { $('hz').textContent = (n / dt).toFixed(1) + T('hz_unit'); n = 0; t0 = performance.now(); }
     } catch (e) { termAdd('e', e.message); await new Promise(r => setTimeout(r, 400)); }
   }
 }
 $('bPick').onclick = () => {
   const sup = elm ? [...elm.supported] : Object.keys(OBD.PIDS).map(Number);
   const list = Object.values(OBD.PIDS).filter(d => !elm || !elm.supported.size || sup.includes(d.pid));
-  $('pickList').innerHTML = list.map(d => '<label class="chk"><input type="checkbox" value="' + d.pid + '"' + (liveSel.includes(d.pid) ? ' checked' : '') + '><span>' + esc(d.name) + (d.unit ? ' (' + esc(d.unit) + ')' : '') + '</span></label>').join('');
+  $('pickList').innerHTML = list.map(d => '<label class="chk"><input type="checkbox" value="' + d.pid + '"' + (liveSel.includes(d.pid) ? ' checked' : '') + '><span>' + esc(OBD.pidName(d.pid)) + (d.unit ? ' (' + esc(d.unit) + ')' : '') + '</span></label>').join('');
   $('mPick').classList.add('on');
 };
 $('bPickOk').onclick = () => {
   liveSel = [...$('pickList').querySelectorAll('input:checked')].map(i => +i.value);
   ls.set('sel', liveSel); buildGauges(); $('mPick').classList.remove('on');
-  if (recording) { toast('Đổi thông số: bắt đầu file log mới'); recRows = []; }
+  if (recording) { toast(T('t_newlog')); recRows = []; }
 };
 $('mPick').onclick = e => { if (e.target.id === 'mPick') $('mPick').classList.remove('on'); };
 $('bRec').onclick = () => {
-  if (!recording) { recording = true; recRows = []; $('bRec').textContent = 'Dừng & lưu log'; toast('Đang ghi log'); if (!liveOn) startLive(); return; }
-  recording = false; $('bRec').textContent = 'Ghi log';
-  if (!recRows.length) { toast('Chưa có dữ liệu'); return; }
-  const head = ['Thoi gian', ...liveSel.map(p => OBD.PIDS[p].name + (OBD.PIDS[p].unit ? ' (' + OBD.PIDS[p].unit + ')' : ''))];
+  if (!recording) { recording = true; recRows = []; $('bRec').textContent = T('btn_rec_stop'); toast(T('t_recording')); if (!liveOn) startLive(); return; }
+  recording = false; $('bRec').textContent = T('btn_rec');
+  if (!recRows.length) { toast(T('t_nodata')); return; }
+  const head = [T('time_col'), ...liveSel.map(p => OBD.pidName(p) + (OBD.PIDS[p].unit ? ' (' + OBD.PIDS[p].unit + ')' : ''))];
   const csv = '﻿' + [head, ...recRows].map(r => r.map(c => /[",;\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\n');
   saveFile('machtech-auto-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csv, 'text/csv');
 };
@@ -431,7 +435,7 @@ function drawCharts() {
   const want = liveSel.slice(0, 8);
   if (box.dataset.k !== want.join(',')) {
     box.dataset.k = want.join(',');
-    box.innerHTML = want.map(p => '<div class="chl"><span>' + esc(OBD.PIDS[p].name) + '</span><b id="cv' + p + '"></b></div><canvas class="ch" id="c' + p + '"></canvas>').join('') || '<p class="muted">Chưa có thông số.</p>';
+    box.innerHTML = want.map(p => '<div class="chl"><span>' + esc(OBD.pidName(p)) + '</span><b id="cv' + p + '"></b></div><canvas class="ch" id="c' + p + '"></canvas>').join('') || '<p class="muted">' + T('chart_none') + '</p>';
   }
   const now = Date.now();
   for (const p of want) {
@@ -461,19 +465,19 @@ async function readReady() {
   if (!need()) return;
   try {
     lastMon = await elm.readMonitor();
-    if (!lastMon) { $('readySum').textContent = 'Xe không trả lời PID 01 01.'; return; }
+    if (!lastMon) { $('readySum').textContent = T('nodata_car'); return; }
     renderReady();
     const want = [0x21, 0x31, 0x30, 0x4D, 0x4E].filter(p => elm.supported.has(p));
     const v = want.length ? await elm.readPids(want) : {};
-    $('kvSince').innerHTML = kv(want.filter(p => v[p] !== undefined).map(p => [OBD.PIDS[p].name, fmt(v[p], p) + ' ' + OBD.PIDS[p].unit]));
+    $('kvSince').innerHTML = kv(want.filter(p => v[p] !== undefined).map(p => [OBD.pidName(p), fmt(v[p], p) + ' ' + OBD.PIDS[p].unit]));
     $('cSince').style.display = want.length ? '' : 'none';
   } catch (e) { toast(e.message); }
 }
 function renderReady() {
   const m = lastMon; const sup = m.monitors.filter(x => x[1] !== 'khong'); const notDone = sup.filter(x => x[1] === 'chua');
-  $('readySum').innerHTML = '<div class="big" style="color:' + (notDone.length ? 'var(--warn)' : 'var(--ok)') + '">' + (sup.length - notDone.length) + '/' + sup.length + ' xong</div>' +
-    'Động cơ ' + (m.diesel ? 'diesel' : 'xăng') + ' · Đèn lỗi ' + (m.mil ? 'SÁNG' : 'tắt') + ' · ' + m.dtcCount + ' mã lỗi';
-  const lbl = { xong: 'Xong', chua: 'Chưa xong', khong: 'Không có' };
+  $('readySum').innerHTML = '<div class="big" style="color:' + (notDone.length ? 'var(--warn)' : 'var(--ok)') + '">' + (sup.length - notDone.length) + '/' + sup.length + ' ' + T('ready_done') + '</div>' +
+    T('ready_sum_engine') + ' ' + (m.diesel ? T('ready_diesel') : T('ready_petrol')) + ' · ' + T('ready_lamp') + ' ' + (m.mil ? T('mil_on') : T('mil_off')) + ' · ' + m.dtcCount + ' ' + T('ready_faults');
+  const lbl = { xong: T('mon_done'), chua: T('mon_notdone'), khong: T('mon_none') };
   $('monList').innerHTML = m.monitors.map(([n, s]) => '<div class="mon"><span>' + esc(n) + '</span><span class="st ' + s + '">' + lbl[s] + '</span></div>').join('');
   $('cMon').style.display = '';
 }
@@ -495,11 +499,11 @@ function renderCar() {
   if (!lastCar) return;
   const { vi, info } = lastCar;
   $('kvCar').innerHTML = kv([
-    ['Số VIN', vi.vin || 'Xe không trả về (xe đời cũ thường không có)'],
-    ['Hãng / nơi lắp ráp', info && (info.maker || ('Mã ' + info.wmi))], ['Khu vực', info && info.region],
-    ['Năm sản xuất (theo VIN)', info && info.year], ['Số khung kiểm tra', info ? (info.checkOk ? 'Hợp lệ' : 'Không khớp (bình thường với xe ngoài Bắc Mỹ)') : ''],
-    ['Chuẩn OBD', vi.obdStd], ['Nhiên liệu', vi.fuel], ['Mã hiệu chuẩn (CALID)', vi.calid], ['Tên hộp ECU', (vi.ecuNames || []).join(' · ')],
-    ['Giao thức', connInfo && connInfo.protoName]]);
+    [T('car_vin'), vi.vin || T('car_vin_none')],
+    [T('car_maker'), info && (info.maker || ('Mã ' + info.wmi))], [T('car_region'), info && info.region],
+    [T('car_year'), info && info.year], [T('car_check'), info ? (info.checkOk ? T('car_check_ok') : T('car_check_bad')) : ''],
+    [T('car_obd'), vi.obdStd], [T('car_fuel'), vi.fuel], [T('car_calid'), vi.calid], [T('car_ecuNames'), (vi.ecuNames || []).join(' · ')],
+    [T('protocol'), connInfo && connInfo.protoName]]);
 }
 function saveHistory() {
   const vin = lastCar && lastCar.vi.vin; if (!vin && !lastDtc) return;
@@ -509,19 +513,19 @@ function saveHistory() {
   const today = new Date().toISOString().slice(0, 10);
   let e = h.find(x => x.vin === key && x.day === today);
   if (!e) { e = { vin: key, day: today }; h.unshift(e); }
-  e.time = new Date().toLocaleString('vi-VN'); if (codes) e.codes = codes;
+  e.time = new Date().toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN'); if (codes) e.codes = codes;
   ls.set('hist', h.slice(0, 50)); renderHist();
 }
 function renderHist() {
   const h = ls.get('hist', []);
-  $('hist').innerHTML = h.length ? h.map(x => '<div class="hist"><b>' + esc(x.vin) + '</b> · ' + esc(x.time) + '<br>' + (x.codes ? (x.codes.length ? esc(x.codes.join(', ')) : 'Không lỗi') : 'Chưa đọc lỗi') + '</div>').join('') : 'Chưa có.';
+  $('hist').innerHTML = h.length ? h.map(x => '<div class="hist"><b>' + esc(x.vin) + '</b> · ' + esc(x.time) + '<br>' + (x.codes ? (x.codes.length ? esc(x.codes.join(', ')) : T('fn_noFault')) : T('dtc_nodesc')) + '</div>').join('') : T('hist_empty');
 }
 renderHist();
 
 // ---------- báo cáo
 $('bRep').onclick = async () => {
   if (!need()) return;
-  const b = $('bRep'); b.disabled = true; b.textContent = 'Đang đọc xe…';
+  const b = $('bRep'); b.disabled = true; b.textContent = T('rep_reading');
   try {
     if (!lastCar) { const vi = await elm.readVehicleInfo(); lastCar = { vi, info: vi.vin ? OBD.vinInfo(vi.vin) : null }; renderCar(); }
     lastMon = await elm.readMonitor(); lastDtc = await elm.readDtcs();
@@ -531,33 +535,33 @@ $('bRep').onclick = async () => {
     renderDtc(); if (lastMon) renderReady(); saveHistory();
     $('report').innerHTML = buildReport(snap, snapPids);
   } catch (e) { toast(e.message); }
-  b.disabled = false; b.textContent = 'Tạo báo cáo';
+  b.disabled = false; b.textContent = T('btn_rep');
 };
 function buildReport(snap, pids) {
   const vi = lastCar ? lastCar.vi : {}, info = lastCar ? lastCar.info : null;
   const all = [];
-  if (lastDtc) for (const [k, l] of [['stored', 'Đã lưu'], ['pending', 'Đang chờ'], ['permanent', 'Vĩnh viễn']]) for (const d of lastDtc[k]) all.push([d.code, l, OBD.dtcDescribe(d.code).text || '', d.ecuName]);
+  if (lastDtc) for (const [k, lk] of [['stored', 'dtc_stored'], ['pending', 'dtc_pending'], ['permanent', 'dtc_permanent']]) for (const d of lastDtc[k]) all.push([d.code, T(lk), OBD.dtcDescribe(d.code).text || '', d.ecuName]);
   const tr = cells => '<tr>' + cells.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>';
-  return '<h1>Phiếu chẩn đoán ô tô</h1><div style="color:#666;font-size:13px">MachTech Auto · ' + new Date().toLocaleString('vi-VN') + ' · Hotline 0911 337 373</div>' +
-    '<h3 style="color:#111">Thông tin xe</h3><table>' + tr(['Số VIN', vi.vin || '–']) + tr(['Hãng', info && info.maker || '–']) + tr(['Năm (theo VIN)', info && info.year || '–']) +
-    tr(['Chuẩn OBD', vi.obdStd || '–']) + tr(['Giao thức', connInfo ? connInfo.protoName : '–']) + tr(['Điện áp ắc quy', connInfo && connInfo.voltage || '–']) + '</table>' +
-    '<h3 style="color:#111">Mã lỗi (' + all.length + ')</h3>' + (all.length ? '<table><tr><th>Mã</th><th>Loại</th><th>Mô tả</th><th>Hộp</th></tr>' + all.map(tr).join('') + '</table>' : '<p>Không có mã lỗi.</p>') +
-    (lastMon ? '<h3 style="color:#111">Sẵn sàng kiểm định</h3><table>' + lastMon.monitors.filter(m => m[1] !== 'khong').map(m => tr([m[0], m[1] === 'xong' ? 'Xong' : 'Chưa xong'])).join('') + '</table>' : '') +
-    (pids.length ? '<h3 style="color:#111">Thông số tại thời điểm kiểm tra</h3><table>' + pids.filter(p => snap[p] !== undefined).map(p => tr([OBD.PIDS[p].name, fmt(snap[p], p) + ' ' + OBD.PIDS[p].unit])).join('') + '</table>' : '') +
-    '<p style="font-size:12px;color:#666">Kết quả đọc qua cổng OBD-II tiêu chuẩn, chỉ gồm các hộp hỗ trợ OBD-II. Mã lỗi cần được kỹ thuật viên kiểm tra thực tế trước khi thay thế linh kiện.</p>';
+  return '<h1>' + T('rep_title') + '</h1><div style="color:#666;font-size:13px">MachTech Auto · ' + new Date().toLocaleString(I18N.lang === 'en' ? 'en-US' : 'vi-VN') + ' · ' + T('rep_hotline') + '</div>' +
+    '<h3 style="color:#111">' + T('rep_vehicle') + '</h3><table>' + tr([T('car_vin'), vi.vin || '–']) + tr([T('rep_make'), info && info.maker || '–']) + tr([T('rep_year'), info && info.year || '–']) +
+    tr([T('car_obd'), vi.obdStd || '–']) + tr([T('rep_proto'), connInfo ? connInfo.protoName : '–']) + tr([T('rep_volt'), connInfo && connInfo.voltage || '–']) + '</table>' +
+    '<h3 style="color:#111">' + T('rep_codes') + ' (' + all.length + ')</h3>' + (all.length ? '<table><tr><th>' + T('rep_code') + '</th><th>' + T('rep_type') + '</th><th>' + T('rep_desc') + '</th><th>' + T('rep_unit') + '</th></tr>' + all.map(tr).join('') + '</table>' : '<p>' + T('rep_nocodes') + '</p>') +
+    (lastMon ? '<h3 style="color:#111">' + T('rep_ready') + '</h3><table>' + lastMon.monitors.filter(m => m[1] !== 'khong').map(m => tr([m[0], m[1] === 'xong' ? T('mon_done') : T('mon_notdone')])).join('') + '</table>' : '') +
+    (pids.length ? '<h3 style="color:#111">' + T('rep_snap') + '</h3><table>' + pids.filter(p => snap[p] !== undefined).map(p => tr([OBD.pidName(p), fmt(snap[p], p) + ' ' + OBD.PIDS[p].unit])).join('') + '</table>' : '') +
+    '<p style="font-size:12px;color:#666">' + T('rep_foot') + '</p>';
 }
 $('bPrint').onclick = () => { showTab('report'); window.print(); };
 $('bShare').onclick = () => {
   const txt = $('report').innerText;
-  if (navigator.share) navigator.share({ title: 'Phiếu chẩn đoán MachTech Auto', text: txt }).catch(() => {});
-  else saveFile('phieu-chan-doan.html', '<meta charset="utf-8">' + $('report').innerHTML, 'text/html');
+  if (navigator.share) navigator.share({ title: T('rep_share_title'), text: txt }).catch(() => {});
+  else saveFile(T('rep_scan_html'), '<meta charset="utf-8">' + $('report').innerHTML, 'text/html');
 };
 
 // ---------- lệnh
 async function sendCmd(c) {
   c = (c || '').trim().toUpperCase(); if (!c) return;
-  if (!transport) { toast('Chưa kết nối'); return; }
-  if (liveOn) { liveOn = false; $('bLive').textContent = 'Bắt đầu'; }
+  if (!transport) { toast(T('notConnShort')); return; }
+  if (liveOn) { liveOn = false; $('bLive').textContent = T('live_start'); }
   const e2 = elm || new OBD.Elm327(transport, elmLog);
   try { await e2.send(c, 8000); } catch (e) { termAdd('e', e.message); }
   renderTerm();
@@ -572,27 +576,27 @@ document.querySelector('nav [data-t=term]').addEventListener('click', renderTerm
 let curBrand = ls.get('brand', 'chung'), curFn = null, fnBusy = false;
 function initSpecial() {
   const sel = $('brand');
-  sel.innerHTML = Object.keys(UDS.BRANDS).map(k => '<option value="' + k + '"' + (k === curBrand ? ' selected' : '') + '>' + esc(UDS.BRANDS[k].name) + '</option>').join('');
+  sel.innerHTML = Object.keys(UDS.BRANDS).map(k => '<option value="' + k + '"' + (k === curBrand ? ' selected' : '') + '>' + esc(UDS.brandName(UDS.BRANDS[k])) + '</option>').join('');
   sel.onchange = () => { curBrand = sel.value; ls.set('brand', curBrand); renderFnList(); };
   renderFnList();
 }
 function renderFnList() {
   const b = UDS.BRANDS[curBrand];
-  $('brandNote').textContent = b.note || '';
+  $('brandNote').textContent = UDS.brandNote(b) || '';
   $('fnList').innerHTML = b.functions.map((f, i) =>
-    '<button class="btn full" data-fn="' + i + '" style="text-align:left;justify-content:flex-start">' + esc(f.name) + '</button>').join('');
+    '<button class="btn full" data-fn="' + i + '" style="text-align:left;justify-content:flex-start">' + esc(UDS.fnName(f)) + '</button>').join('');
   $('fnList').querySelectorAll('[data-fn]').forEach(btn => btn.onclick = () => openFn(b.functions[+btn.dataset.fn]));
   $('cFnRun').style.display = 'none';
 }
 function openFn(f) {
   curFn = f;
-  $('fnTitle').textContent = f.name;
-  $('fnNote').textContent = f.note || '';
+  $('fnTitle').textContent = UDS.fnName(f);
+  $('fnNote').textContent = UDS.fnNote(f) || '';
   const warns = [];
-  if (f.needRunning) warns.push('Cần để máy nổ không tải.');
-  if (f.needKeyOn) warns.push('Cần bật chìa khóa ON, KHÔNG nổ máy.');
-  if (f.kind === 'clearAll') warns.push('Chỉ xóa lỗi sau khi đã sửa xong hư hỏng, nếu không đèn sẽ sáng lại.');
-  if (f.danger) warns.push(f.danger);
+  if (f.needRunning) warns.push(T('warn_running'));
+  if (f.needKeyOn) warns.push(T('warn_keyon'));
+  if (f.kind === 'clearAll') warns.push(T('warn_clearAll'));
+  if (f.danger) warns.push(UDS.tx(f, 'danger'));
   $('fnWarn').style.display = warns.length ? '' : 'none';
   $('fnWarn').innerHTML = warns.map(esc).join('<br>');
   $('fnSteps').innerHTML = ''; $('fnResult').innerHTML = '';
@@ -602,7 +606,7 @@ function openFn(f) {
 function fnStep(txt, cls) { const d = document.createElement('div'); d.className = cls || 'info'; d.textContent = txt; $('fnSteps').appendChild(d); }
 $('bFnGo').onclick = async () => {
   if (!need() || fnBusy) return;
-  if (!OBD.isCan(elm.proto)) { toast('Chức năng này chỉ chạy trên xe CAN (đời mới)'); return; }
+  if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
   fnBusy = true; $('bFnGo').disabled = true; $('fnSteps').innerHTML = ''; $('fnResult').innerHTML = '';
   const runner = new UDS.SpecialRunner(elm, () => {});
   try {
@@ -611,23 +615,42 @@ $('bFnGo').onclick = async () => {
       confirm: txt => Promise.resolve(confirm(txt)),
     });
     if (r.kind === 'scan') renderScan(r.result);
-    else if (r.kind === 'clearAll') $('fnResult').innerHTML = '<p>' + (r.result.length ? 'Đã xử lý ' + r.result.length + ' hộp.' : 'Không hộp nào trả lời.') + '</p>';
-    else if (r.aborted) fnStep('Đã hủy', 'info');
-    else if (r.ok) fnStep('✓ Thành công', 'ok');
-    else fnStep('✗ Không thành công: ' + (r.detail || 'xem lý do ở trên') + '. Có thể đời xe này không hỗ trợ qua OBD, hoặc chưa đủ điều kiện.', 'err');
-  } catch (e) { fnStep('Lỗi: ' + OBD.errText(e), 'err'); }
+    else if (r.kind === 'clearAll') $('fnResult').innerHTML = '<p>' + (r.result.length ? T('fn_processed') + ' ' + r.result.length + ' ' + T('fn_units') : T('fn_noResp')) + '</p>';
+    else if (r.aborted) fnStep(T('fn_abortedMsg'), 'info');
+    else if (r.ok) fnStep(T('fn_success'), 'ok');
+    else fnStep(T('fn_failMsg') + (r.detail || T('fn_failSeeAbove')) + T('fn_dot') + T('fn_failHint'), 'err');
+  } catch (e) { fnStep(T('err_prefix') + OBD.errText(e), 'err'); }
   finally { await elm.setHeaderDefault(); fnBusy = false; $('bFnGo').disabled = false; }
 };
 function renderScan(list) {
   const present = list.filter(x => x.present);
-  $('fnResult').innerHTML = '<h3>Kết quả (' + present.length + ' hộp trả lời)</h3>' + list.map(x => {
-    if (!x.present) return '<div class="mon"><span>' + esc(x.ecu.name) + '</span><span class="st khong">không có</span></div>';
-    if (!x.dtcs.length) return '<div class="mon"><span>' + esc(x.ecu.name) + '</span><span class="st xong">không lỗi</span></div>';
-    return '<div class="dtc"><b>' + esc(x.ecu.name) + '</b> — ' + x.dtcs.length + ' lỗi' +
+  $('fnResult').innerHTML = '<h3>' + T('fn_scanResult') + ' (' + present.length + ' ' + T('fn_unitsResp') + ')</h3>' + list.map(x => {
+    if (!x.present) return '<div class="mon"><span>' + esc(UDS.ecuName(x.ecu)) + '</span><span class="st khong">' + T('fn_notPresent') + '</span></div>';
+    if (!x.dtcs.length) return '<div class="mon"><span>' + esc(UDS.ecuName(x.ecu)) + '</span><span class="st xong">' + T('fn_noFault') + '</span></div>';
+    return '<div class="dtc"><b>' + esc(UDS.ecuName(x.ecu)) + '</b> — ' + x.dtcs.length + T('unit_fault') +
       x.dtcs.map(d => { const x2 = OBD.dtcDescribe(d.code.slice(0, 5)); return '<div class="d"><b>' + d.code + '</b> ' + esc(x2.text || '') + '</div>'; }).join('') + '</div>';
   }).join('');
 }
 initSpecial();
+
+// ---------- song ngữ
+window.onLangChange = function () {
+  $('langBtn').textContent = I18N.lang === 'en' ? 'EN' : 'VI';
+  setStat();
+  if (!liveOn) $('bLive').textContent = T('live_start');
+  if (recording) $('bRec').textContent = T('btn_rec_stop');
+  buildGauges();
+  if (lastDtc || lastMon) renderDtc();
+  if (lastMon) renderReady();
+  if (lastCar) renderCar();
+  renderHist();
+  initSpecial();
+  if ($('tab-chart').classList.contains('act')) { $('charts').dataset.k = ''; drawCharts(); }
+};
+$('langBtn').onclick = () => I18N.set(I18N.lang === 'en' ? 'vi' : 'en');
+I18N.apply();
+$('langBtn').textContent = I18N.lang === 'en' ? 'EN' : 'VI';
+$('ver').textContent = PHIEN_BAN;
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

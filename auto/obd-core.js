@@ -73,6 +73,25 @@
   const PIDS = {};
   for (const [pid, name, unit, len, f, min, max] of P) PIDS[pid] = { pid, name, unit, len, f, min, max };
 
+  // tên tiếng Anh của các thông số (song ngữ)
+  const PID_EN = {
+    0x04: 'Engine load', 0x05: 'Coolant temperature', 0x06: 'Short fuel trim B1', 0x07: 'Long fuel trim B1',
+    0x08: 'Short fuel trim B2', 0x09: 'Long fuel trim B2', 0x0A: 'Fuel pressure', 0x0B: 'Intake MAP',
+    0x0C: 'Engine RPM', 0x0D: 'Vehicle speed', 0x0E: 'Timing advance', 0x0F: 'Intake air temperature',
+    0x10: 'Mass air flow (MAF)', 0x11: 'Throttle position', 0x14: 'O2 sensor B1S1', 0x15: 'O2 sensor B1S2',
+    0x16: 'O2 sensor B1S3', 0x17: 'O2 sensor B1S4', 0x18: 'O2 sensor B2S1', 0x19: 'O2 sensor B2S2',
+    0x1F: 'Run time since start', 0x21: 'Distance with MIL on', 0x22: 'Fuel rail pressure (rel.)', 0x23: 'Fuel rail pressure',
+    0x2C: 'Commanded EGR', 0x2D: 'EGR error', 0x2E: 'Commanded evap purge', 0x2F: 'Fuel level',
+    0x30: 'Warm-ups since clear', 0x31: 'Distance since clear', 0x33: 'Barometric pressure',
+    0x3C: 'Cat temp B1S1', 0x3D: 'Cat temp B2S1', 0x42: 'Control module voltage', 0x43: 'Absolute load',
+    0x44: 'Commanded λ', 0x45: 'Relative throttle', 0x46: 'Ambient temperature', 0x47: 'Throttle B',
+    0x49: 'Accelerator pedal D', 0x4A: 'Accelerator pedal E', 0x4C: 'Commanded throttle', 0x4D: 'Time with MIL on',
+    0x4E: 'Time since clear', 0x52: 'Ethanol percentage', 0x59: 'Fuel rail pressure (abs.)', 0x5A: 'Relative pedal',
+    0x5B: 'Hybrid battery remaining', 0x5C: 'Engine oil temperature', 0x5E: 'Fuel rate', 0x61: 'Demanded torque',
+    0x62: 'Actual torque', 0x63: 'Reference torque', 0xA6: 'Odometer',
+  };
+  function pidName(pid) { return (api.lang === 'en' && PID_EN[pid]) ? PID_EN[pid] : (PIDS[pid] ? PIDS[pid].name : ''); }
+
   // số byte dữ liệu của các PID không hiển thị (để tách câu trả lời nhiều PID)
   const EXTRA_LEN = { 0x00: 4, 0x20: 4, 0x40: 4, 0x60: 4, 0x80: 4, 0xA0: 4, 0xC0: 4, 0x01: 4, 0x02: 2, 0x03: 2, 0x12: 1,
     0x13: 1, 0x1A: 2, 0x1B: 2, 0x1C: 1, 0x1D: 1, 0x1E: 1, 0x3E: 2, 0x3F: 2, 0x41: 4, 0x48: 1, 0x4B: 1, 0x4F: 4,
@@ -170,14 +189,19 @@
   }
 
   function ecuName(hdr) {
+    const en = api.lang === 'en';
     const h = hdr.toUpperCase();
-    if (h === 'ECU') return 'Hộp ECU';
-    const map = { '7E8': 'Động cơ', '7E9': 'Hộp số', '7EA': 'Hộp ECU 3', '7EB': 'Hộp ECU 4', '7EC': 'Hybrid/Pin', '7ED': 'Hộp ECU 6',
+    if (h === 'ECU') return en ? 'ECU' : 'Hộp ECU';
+    const mapV = { '7E8': 'Động cơ', '7E9': 'Hộp số', '7EA': 'Hộp ECU 3', '7EB': 'Hộp ECU 4', '7EC': 'Hybrid/Pin', '7ED': 'Hộp ECU 6',
       '10': 'Động cơ', '11': 'Động cơ 2', '18': 'Hộp số', '19': 'Hộp số 2', '28': 'Phanh ABS' };
+    const mapE = { '7E8': 'Engine', '7E9': 'Transmission', '7EA': 'ECU 3', '7EB': 'ECU 4', '7EC': 'Hybrid/Battery', '7ED': 'ECU 6',
+      '10': 'Engine', '11': 'Engine 2', '18': 'Transmission', '19': 'Transmission 2', '28': 'ABS brakes' };
+    const map = en ? mapE : mapV;
+    const eng = en ? 'Engine' : 'Động cơ', trans = en ? 'Transmission' : 'Hộp số';
     let k = h;
     if (h.length === 8) k = h.substr(6, 2); // 18DAF110 -> 10
-    if (h.length === 8 && k === '10') return 'Động cơ (' + h + ')';
-    if (h.length === 8 && k === '18') return 'Hộp số (' + h + ')';
+    if (h.length === 8 && k === '10') return eng + ' (' + h + ')';
+    if (h.length === 8 && k === '18') return trans + ' (' + h + ')';
     return (map[k] || 'ECU') + ' (' + h + ')';
   }
 
@@ -353,14 +377,17 @@
     const [A, B, C, D] = d;
     const diesel = !!(B & 8);
     const st = (avail, incomplete) => avail ? (incomplete ? 'chua' : 'xong') : 'khong';
-    const list = [
-      ['Bỏ máy (misfire)', st(B & 1, B & 16)],
-      ['Hệ thống nhiên liệu', st(B & 2, B & 32)],
-      ['Linh kiện tổng hợp', st(B & 4, B & 64)],
+    const en = api.lang === 'en';
+    const list = en ? [
+      ['Misfire', st(B & 1, B & 16)], ['Fuel system', st(B & 2, B & 32)], ['Comprehensive components', st(B & 4, B & 64)],
+    ] : [
+      ['Bỏ máy (misfire)', st(B & 1, B & 16)], ['Hệ thống nhiên liệu', st(B & 2, B & 32)], ['Linh kiện tổng hợp', st(B & 4, B & 64)],
     ];
-    const names = diesel
-      ? ['Xúc tác NMHC', 'Xử lý NOx / SCR', null, 'Áp suất tăng áp', null, 'Cảm biến khí xả', 'Lọc hạt DPF', 'EGR / VVT']
-      : ['Bầu xúc tác', 'Sấy bầu xúc tác', 'Thu hồi hơi xăng (EVAP)', 'Bơm khí phụ', null, 'Cảm biến oxy', 'Sấy cảm biến oxy', 'EGR / VVT'];
+    const names = en
+      ? (diesel ? ['NMHC catalyst', 'NOx / SCR', null, 'Boost pressure', null, 'Exhaust gas sensor', 'Particulate filter (DPF)', 'EGR / VVT']
+        : ['Catalyst', 'Heated catalyst', 'Evaporative system (EVAP)', 'Secondary air', null, 'Oxygen sensor', 'Oxygen sensor heater', 'EGR / VVT'])
+      : (diesel ? ['Xúc tác NMHC', 'Xử lý NOx / SCR', null, 'Áp suất tăng áp', null, 'Cảm biến khí xả', 'Lọc hạt DPF', 'EGR / VVT']
+        : ['Bầu xúc tác', 'Sấy bầu xúc tác', 'Thu hồi hơi xăng (EVAP)', 'Bơm khí phụ', null, 'Cảm biến oxy', 'Sấy cảm biến oxy', 'EGR / VVT']);
     names.forEach((n, i) => { if (n) list.push([n, st(C & (1 << i), D & (1 << i))]); });
     return { mil: !!(A & 128), dtcCount: A & 127, diesel, monitors: list };
   }
@@ -879,7 +906,7 @@
     async close() { try { await this.reader.cancel(); this.writer.releaseLock(); await this.port.close(); } catch (e) {} }
   }
 
-  const api = { PIDS, PROTOCOLS, OBD_STD, FUEL, DTC_VI, hex2, hexToBytes, parseResponse, ecuName, dtcFromBytes, dtcToBytes, decodeDtcs,
+  const api = { lang: 'vi', PID_EN, pidName, PIDS, PROTOCOLS, OBD_STD, FUEL, DTC_VI, hex2, hexToBytes, parseResponse, ecuName, dtcFromBytes, dtcToBytes, decodeDtcs,
     dtcDescribe, decodeVinPayloads, decodeAsciiPayloads, vinCheckDigit, vinInfo, decodeMonitorStatus, decodeSupported, splitMulti, decodePid,
     errText, Elm327, SimCar, BleTransport, SerialTransport, isCan };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBD = api;

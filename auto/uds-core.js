@@ -17,6 +17,28 @@
     0x7E: 'Chức năng con không dùng được ở phiên hiện tại', 0x7F: 'Dịch vụ không dùng được ở phiên hiện tại',
     0x81: 'Vòng tua quá cao', 0x83: 'Động cơ đang nổ', 0x85: 'Chưa đủ điều kiện (điện áp/tốc độ)', 0x92: 'Điện áp quá cao', 0x93: 'Điện áp quá thấp',
   };
+  const NRC_EN = {
+    0x10: 'General reject', 0x11: 'Service not supported by this unit', 0x12: 'Sub-function not supported',
+    0x13: 'Wrong message length or format', 0x21: 'Unit busy, retry', 0x22: 'Conditions not correct (key on/off, car stopped…)',
+    0x24: 'Wrong request sequence', 0x31: 'Parameter out of range', 0x33: 'Security locked (needs maker PIN)',
+    0x35: 'Invalid unlock key', 0x36: 'Too many wrong keys, unit locked', 0x37: 'Must wait before retry',
+    0x70: 'Memory write error', 0x72: 'Programming error', 0x78: 'Unit processing, please wait…',
+    0x7E: 'Sub-function not available in current session', 0x7F: 'Service not available in current session',
+    0x81: 'RPM too high', 0x83: 'Engine running', 0x85: 'Conditions not met (voltage/speed)', 0x92: 'Voltage too high', 0x93: 'Voltage too low',
+  };
+  const en = () => api.lang === 'en';
+  const nrcText = n => (en() && NRC_EN[n] ? NRC_EN[n] : NRC[n]) || ('Mã ' + hex2(n));
+  const tx = (o, f) => (en() && o[f + 'En'] !== undefined) ? o[f + 'En'] : o[f];
+  const M = {
+    ask: ['Hỏi ', 'Querying '], cleared: [': đã xóa', ': cleared'], noClear: ['không xóa được', 'could not clear'],
+    conn: ['Kết nối ', 'Connecting '], wait: ['Chờ ', 'Waiting '], sec: [' giây…', ' s…'],
+    openSession: ['Mở phiên chẩn đoán', 'Opening diagnostic session'], runProc: ['Chạy thủ tục', 'Running routine'],
+    writeData: ['Ghi dữ liệu', 'Writing data'], resetEcu: ['Khởi động lại hộp', 'Resetting unit'],
+    sendCmd: ['Gửi lệnh', 'Sending command'], failed: ['thất bại', 'failed'], done: ['✓ Hoàn tất', '✓ Done'],
+  };
+  const m = k => M[k][en() ? 1 : 0];
+  const stepName = st => tx(st, 'name');
+  const confirmText = st => tx(st, 'text');
 
   // DTC 3 byte của UDS (0x19) -> mã P/C/B/U
   function udsDtc3(a, b, c) {
@@ -45,7 +67,7 @@
       let payload = null;
       for (const h in res.ecus) for (const p of res.ecus[h]) if (p.length && (payload === null || p.length > payload.length)) payload = p;
       if (!payload) return { ok: false, raw, error: res.error || 'Hộp không trả lời' };
-      if (payload[0] === 0x7F) { const nrc = payload[2]; return { ok: false, sid: payload[1], nrc, nrcText: NRC[nrc] || ('Mã ' + hex2(nrc)), raw }; }
+      if (payload[0] === 0x7F) { const nrc = payload[2]; return { ok: false, sid: payload[1], nrc, nrcText: nrcText(nrc), raw }; }
       if (payload[0] === (bytes[0] | 0x40)) return { ok: true, sid: payload[0], data: payload.slice(1), raw };
       return { ok: false, raw, data: payload, error: 'Trả lời không khớp' };
     }
@@ -68,15 +90,16 @@
   // ------------------------------------------------- hộp ECU chuẩn trên CAN
   // địa chỉ vật lý 11 bit: yêu cầu 7E0..7E7, trả lời +8
   const STD_ECUS = [
-    { id: 'engine', name: 'Động cơ (ECM)', req: '7E0', resp: '7E8' },
-    { id: 'tcm', name: 'Hộp số (TCM)', req: '7E1', resp: '7E9' },
-    { id: 'abs', name: 'Phanh ABS/ESP', req: '7E2', resp: '7EA' },
-    { id: 'srs', name: 'Túi khí (SRS)', req: '7E3', resp: '7EB' },
-    { id: 'bcm', name: 'Điều khiển thân xe', req: '7E4', resp: '7EC' },
-    { id: 'ipc', name: 'Đồng hồ táp-lô', req: '7E5', resp: '7ED' },
-    { id: 'eps', name: 'Trợ lực lái (EPS)', req: '7E6', resp: '7EE' },
-    { id: 'hvac', name: 'Điều hòa', req: '7E7', resp: '7EF' },
+    { id: 'engine', name: 'Động cơ (ECM)', nameEn: 'Engine (ECM)', req: '7E0', resp: '7E8' },
+    { id: 'tcm', name: 'Hộp số (TCM)', nameEn: 'Transmission (TCM)', req: '7E1', resp: '7E9' },
+    { id: 'abs', name: 'Phanh ABS/ESP', nameEn: 'ABS/ESP brakes', req: '7E2', resp: '7EA' },
+    { id: 'srs', name: 'Túi khí (SRS)', nameEn: 'Airbag (SRS)', req: '7E3', resp: '7EB' },
+    { id: 'bcm', name: 'Điều khiển thân xe', nameEn: 'Body control (BCM)', req: '7E4', resp: '7EC' },
+    { id: 'ipc', name: 'Đồng hồ táp-lô', nameEn: 'Instrument cluster', req: '7E5', resp: '7ED' },
+    { id: 'eps', name: 'Trợ lực lái (EPS)', nameEn: 'Power steering (EPS)', req: '7E6', resp: '7EE' },
+    { id: 'hvac', name: 'Điều hòa', nameEn: 'Air conditioning', req: '7E7', resp: '7EF' },
   ];
+  const ecuName = e => tx(e, 'name');
 
   // ------------------------------------------------- gói dữ liệu hãng (khai báo)
   // Mỗi function: {id, name, note, danger, ecu|req/resp, steps:[...]}
@@ -84,38 +107,39 @@
   //   {s:'write',did,data} {s:'reset'} {s:'delay',ms} {s:'confirm',text} {s:'checkEngineOff'|'checkRunning'}
   const BRANDS = {
     chung: {
-      name: 'Chung (OBD-II / UDS chuẩn)',
+      name: 'Chung (OBD-II / UDS chuẩn)', nameEn: 'Generic (standard OBD-II / UDS)',
       functions: [
-        { id: 'scan_all', name: 'Quét lỗi tất cả các hộp', note: 'Hỏi lần lượt các hộp chuẩn trên đường CAN, đọc mã lỗi của từng hộp.', kind: 'scan' },
-        { id: 'clear_all', name: 'Xóa lỗi tất cả các hộp', note: 'Xóa mã lỗi đã lưu ở mọi hộp trả lời. Sửa xong hư hỏng rồi mới xóa.', kind: 'clearAll' },
+        { id: 'scan_all', name: 'Quét lỗi tất cả các hộp', nameEn: 'Scan faults in all units', note: 'Hỏi lần lượt các hộp chuẩn trên đường CAN, đọc mã lỗi của từng hộp.', noteEn: 'Queries each standard unit on the CAN bus and reads its fault codes.', kind: 'scan' },
+        { id: 'clear_all', name: 'Xóa lỗi tất cả các hộp', nameEn: 'Clear faults in all units', note: 'Xóa mã lỗi đã lưu ở mọi hộp trả lời. Sửa xong hư hỏng rồi mới xóa.', noteEn: 'Clears stored faults in every responding unit. Repair first, then clear.', kind: 'clearAll' },
       ],
     },
     toyota: {
-      name: 'Toyota / Lexus',
+      name: 'Toyota / Lexus', nameEn: 'Toyota / Lexus',
       note: 'Reset bảo dưỡng nhiều đời Toyota làm bằng nút trên táp-lô; mục dưới chỉ chạy được trên đời hỗ trợ qua OBD.',
+      noteEn: 'On many Toyota models the service reset is done with dashboard buttons; the item below only works on models that support it over OBD.',
       functions: [
-        { id: 'oil_reset', name: 'Reset nhắc bảo dưỡng', note: 'Thử qua hộp đồng hồ. Nếu báo lỗi, làm theo cách nút bấm của đời xe.', ecu: 'ipc',
-          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0100, name: 'Xóa nhắc bảo dưỡng' }] },
-        { id: 'throttle', name: 'Học lại bướm ga', note: 'Vệ sinh họng ga xong, tắt điều hòa, đạp hết phanh. Giữ máy nổ không tải.', ecu: 'engine', needRunning: true,
-          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Để máy nổ không tải, KHÔNG đạp ga. Nhiệt độ nước > 60°C.' },
-            { s: 'routine', sub: 0x01, rid: 0x01A9, name: 'Khởi tạo lại bướm ga' }, { s: 'delay', ms: 12000 }] },
+        { id: 'oil_reset', name: 'Reset nhắc bảo dưỡng', nameEn: 'Reset service reminder', note: 'Thử qua hộp đồng hồ. Nếu báo lỗi, làm theo cách nút bấm của đời xe.', noteEn: 'Tried via the cluster. If it fails, use the button method for your model.', ecu: 'ipc',
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0100, name: 'Xóa nhắc bảo dưỡng', nameEn: 'Clear service reminder' }] },
+        { id: 'throttle', name: 'Học lại bướm ga', nameEn: 'Throttle body relearn', note: 'Vệ sinh họng ga xong, tắt điều hòa, đạp hết phanh. Giữ máy nổ không tải.', noteEn: 'After cleaning the throttle body, A/C off, brake pressed. Keep engine idling.', ecu: 'engine', needRunning: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Để máy nổ không tải, KHÔNG đạp ga. Nhiệt độ nước > 60°C.', textEn: 'Keep the engine idling, do NOT press the gas. Coolant > 60°C.' },
+            { s: 'routine', sub: 0x01, rid: 0x01A9, name: 'Khởi tạo lại bướm ga', nameEn: 'Reinitialise throttle' }, { s: 'delay', ms: 12000 }] },
       ],
     },
     hyundaikia: {
-      name: 'Hyundai / Kia',
+      name: 'Hyundai / Kia', nameEn: 'Hyundai / Kia',
       functions: [
-        { id: 'oil_reset', name: 'Reset nhắc thay dầu', note: 'Chìa khóa ON, máy không nổ.', ecu: 'ipc', needKeyOn: true,
-          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0203, name: 'Đặt lại chu kỳ bảo dưỡng' }] },
-        { id: 'throttle', name: 'Học lại bướm ga (ETC)', note: 'Vệ sinh họng ga xong. Máy nổ không tải, đã đạt nhiệt độ.', ecu: 'engine', needRunning: true,
-          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Máy nổ không tải, tắt điều hòa và phụ tải.' },
-            { s: 'routine', sub: 0x01, rid: 0xF060, name: 'Khởi tạo ETC' }, { s: 'delay', ms: 10000 }] },
+        { id: 'oil_reset', name: 'Reset nhắc thay dầu', nameEn: 'Reset oil reminder', note: 'Chìa khóa ON, máy không nổ.', noteEn: 'Key ON, engine off.', ecu: 'ipc', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0x0203, name: 'Đặt lại chu kỳ bảo dưỡng', nameEn: 'Reset service interval' }] },
+        { id: 'throttle', name: 'Học lại bướm ga (ETC)', nameEn: 'Throttle (ETC) relearn', note: 'Vệ sinh họng ga xong. Máy nổ không tải, đã đạt nhiệt độ.', noteEn: 'After cleaning the throttle. Engine idling, up to temperature.', ecu: 'engine', needRunning: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'confirm', text: 'Máy nổ không tải, tắt điều hòa và phụ tải.', textEn: 'Engine idling, A/C and loads off.' },
+            { s: 'routine', sub: 0x01, rid: 0xF060, name: 'Khởi tạo ETC', nameEn: 'Initialise ETC' }, { s: 'delay', ms: 10000 }] },
       ],
     },
     fordmazda: {
-      name: 'Ford / Mazda',
+      name: 'Ford / Mazda', nameEn: 'Ford / Mazda',
       functions: [
-        { id: 'oil_reset', name: 'Reset nhắc thay dầu', note: 'Chìa khóa ON, máy không nổ.', ecu: 'ipc', needKeyOn: true,
-          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0xDF00, name: 'Đặt lại nhắc dầu' }] },
+        { id: 'oil_reset', name: 'Reset nhắc thay dầu', nameEn: 'Reset oil reminder', note: 'Chìa khóa ON, máy không nổ.', noteEn: 'Key ON, engine off.', ecu: 'ipc', needKeyOn: true,
+          steps: [{ s: 'session', sub: 0x03 }, { s: 'routine', sub: 0x01, rid: 0xDF00, name: 'Đặt lại nhắc dầu', nameEn: 'Reset oil reminder' }] },
       ],
     },
   };
@@ -127,7 +151,7 @@
     async quetHet(progress) {
       const out = [];
       for (const e of STD_ECUS) {
-        progress && progress('Hỏi ' + e.name + '…');
+        progress && progress(m('ask') + ecuName(e) + '…');
         await this.uds.setHeader(e.req, e.resp);
         let present = false;
         try { const s = await this.uds.session(0x03); present = s.ok || (s.nrc !== undefined); } catch (err) { present = false; }
@@ -144,7 +168,7 @@
       for (const e of STD_ECUS) {
         await this.uds.setHeader(e.req, e.resp);
         try { const s = await this.uds.session(0x03); if (!(s.ok || s.nrc !== undefined)) { continue; } } catch (err) { continue; }
-        try { const r = await this.uds.clearDtc(); res.push({ ecu: e, ok: r.ok, nrcText: r.nrcText }); progress && progress(e.name + (r.ok ? ': đã xóa' : ': ' + (r.nrcText || 'không xóa được'))); } catch (err) {}
+        try { const r = await this.uds.clearDtc(); res.push({ ecu: e, ok: r.ok, nrcText: r.nrcText }); progress && progress(ecuName(e) + (r.ok ? m('cleared') : ': ' + (r.nrcText || m('noClear')))); } catch (err) {}
       }
       return res;
     }
@@ -154,25 +178,25 @@
       if (fn.kind === 'clearAll') return { kind: 'clearAll', result: await this.xoaHet(opt.step) };
       const e = this.ecuAddr(fn.ecu);
       await this.uds.setHeader(e.req, e.resp);
-      log('Kết nối ' + e.name);
+      log(m('conn') + ecuName(e));
       for (const st of fn.steps) {
-        if (st.s === 'confirm') { if (opt.confirm) { const ok = await opt.confirm(st.text); if (!ok) return { ok: false, aborted: true }; } continue; }
-        if (st.s === 'delay') { log('Chờ ' + Math.round(st.ms / 1000) + ' giây…'); await sleep(st.ms); continue; }
+        if (st.s === 'confirm') { if (opt.confirm) { const ok = await opt.confirm(confirmText(st)); if (!ok) return { ok: false, aborted: true }; } continue; }
+        if (st.s === 'delay') { log(m('wait') + Math.round(st.ms / 1000) + m('sec')); await sleep(st.ms); continue; }
         let r;
-        if (st.s === 'session') { log('Mở phiên chẩn đoán'); r = await this.uds.session(st.sub); }
-        else if (st.s === 'routine') { log(st.name || 'Chạy thủ tục'); r = await this.uds.routine(st.sub || 0x01, st.rid, st.data); }
-        else if (st.s === 'write') { log(st.name || 'Ghi dữ liệu'); r = await this.uds.writeDataById(st.did, st.data); }
-        else if (st.s === 'reset') { log('Khởi động lại hộp'); r = await this.uds.ecuReset(st.sub); }
-        else if (st.s === 'request') { log(st.name || 'Gửi lệnh'); r = await this.uds.request(st.bytes); }
+        if (st.s === 'session') { log(m('openSession')); r = await this.uds.session(st.sub); }
+        else if (st.s === 'routine') { log(stepName(st) || m('runProc')); r = await this.uds.routine(st.sub || 0x01, st.rid, st.data); }
+        else if (st.s === 'write') { log(stepName(st) || m('writeData')); r = await this.uds.writeDataById(st.did, st.data); }
+        else if (st.s === 'reset') { log(m('resetEcu')); r = await this.uds.ecuReset(st.sub); }
+        else if (st.s === 'request') { log(stepName(st) || m('sendCmd')); r = await this.uds.request(st.bytes); }
         else continue;
-        if (!r.ok) { log('✗ ' + (r.nrcText || r.error || 'thất bại')); return { ok: false, step: st, detail: r.nrcText || r.error }; }
+        if (!r.ok) { log('✗ ' + (r.nrcText || r.error || m('failed'))); return { ok: false, step: st, detail: r.nrcText || r.error }; }
         await this.uds.testerPresent().catch(() => {});
       }
-      log('✓ Hoàn tất');
+      log(m('done'));
       return { ok: true };
     }
   }
 
-  const api = { Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3 };
+  const api = { lang: 'vi', Uds, SpecialRunner, BRANDS, STD_ECUS, NRC, udsDtc3, ecuName, tx, brandName: b => tx(b, 'name'), brandNote: b => tx(b, 'note'), fnName: f => tx(f, 'name'), fnNote: f => tx(f, 'note') };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.UDS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,147 @@
+/* MachTech Auto – song ngữ Tiếng Việt / English. */
+(function (root) {
+  'use strict';
+  const T = {
+    sub: ['Chẩn đoán ô tô OBD-II qua ELM327', 'OBD-II car diagnostics via ELM327'],
+    stat_off: ['Chưa kết nối', 'Not connected'],
+    stat_connecting: ['Đang kết nối…', 'Connecting…'],
+    stat_on: ['Đã kết nối', 'Connected'],
+    nav_conn: ['Kết nối', 'Connect'], nav_dtc: ['Mã lỗi', 'Fault codes'], nav_live: ['Trực tiếp', 'Live data'],
+    nav_chart: ['Đồ thị', 'Graphs'], nav_ready: ['Sẵn sàng', 'Readiness'], nav_car: ['Xe', 'Vehicle'],
+    nav_special: ['Chức năng', 'Functions'], nav_report: ['Báo cáo', 'Report'], nav_term: ['Lệnh', 'Terminal'],
+    noBle: ['Trình duyệt này không có Bluetooth. Trên iPhone, tải app <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> (miễn phí) rồi mở lại link này trong Bluefy. Vẫn thử được bằng <b>Xe mô phỏng</b>.',
+      'This browser has no Bluetooth. On iPhone, install <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> (free) and open this link in Bluefy. You can still try with the <b>Simulated car</b>.'],
+    conn_title: ['Kết nối ELM327', 'Connect ELM327'],
+    btn_ble: ['Bluetooth BLE (iPhone / Android)', 'Bluetooth BLE (iPhone / Android)'],
+    btn_serial: ['Cổng COM (máy tính, Chrome/Edge)', 'Serial port (PC, Chrome/Edge)'],
+    btn_sim: ['Xe mô phỏng (thử không cần xe)', 'Simulated car (try without a car)'],
+    btn_disc: ['Ngắt kết nối', 'Disconnect'],
+    conn_help: ['Cắm ELM327 vào cổng OBD dưới vô-lăng, bật chìa khóa ON (hoặc nổ máy), rồi bấm Bluetooth BLE và chọn thiết bị (thường tên OBDII, IOS-Vlink, V-LINK, OBDBLE…).',
+      'Plug the ELM327 into the OBD port under the dash, turn the key ON (or start the engine), then tap Bluetooth BLE and pick the device (usually named OBDII, IOS-Vlink, V-LINK, OBDBLE…).'],
+    init_title: ['Tiến trình', 'Progress'],
+    info_title: ['Thông tin kết nối', 'Connection info'],
+    support: ['Hỗ trợ', 'Support'],
+    mil_init: ['Đèn Check Engine: chưa đọc', 'Check Engine light: not read yet'],
+    btn_readDtc: ['Đọc mã lỗi', 'Read codes'], btn_clearDtc: ['Xóa mã lỗi', 'Clear codes'],
+    freeze_title: ['Dữ liệu lúc báo lỗi (freeze frame)', 'Freeze frame data'],
+    live_start: ['Bắt đầu', 'Start'], live_stop: ['Dừng', 'Stop'],
+    btn_pick: ['Chọn thông số', 'Select PIDs'], btn_rec: ['Ghi log', 'Record'], btn_rec_stop: ['Dừng & lưu log', 'Stop & save log'],
+    chart_help: ['60 giây gần nhất của các thông số đang đọc. Bấm <b>Bắt đầu</b> ở tab Trực tiếp để có dữ liệu.',
+      'Last 60 seconds of the parameters being read. Tap <b>Start</b> on the Live data tab to get data.'],
+    ready_title: ['Sẵn sàng kiểm định khí thải', 'Emissions readiness'],
+    btn_ready: ['Đọc trạng thái', 'Read status'],
+    ready_help: ['"Chưa xong": xe cần chạy thêm (thường 50–100 km gồm nội thành và đường trường) sau khi xóa lỗi hoặc tháo ắc quy.',
+      '"Not ready": the car needs more driving (usually 50–100 km of city and highway) after clearing codes or disconnecting the battery.'],
+    since_title: ['Từ khi xóa lỗi', 'Since codes cleared'],
+    car_title: ['Thông tin xe', 'Vehicle info'],
+    btn_car: ['Đọc VIN và thông tin ECU', 'Read VIN and ECU info'],
+    hist_title: ['Lịch sử chẩn đoán', 'Diagnostic history'], hist_empty: ['Chưa có.', 'None yet.'],
+    special_title: ['Chức năng đặc biệt', 'Special functions'],
+    special_help: ['Đọc/xóa lỗi các hộp (ABS, túi khí, hộp số…), reset bảo dưỡng, học bướm ga. Chỉ chạy trên xe đời CAN (khoảng 2008 trở lên). Chọn đúng hãng xe.',
+      'Read/clear faults on all units (ABS, airbag, gearbox…), service reset, throttle relearn. CAN cars only (about 2008 and newer). Pick the right car brand.'],
+    fn_go: ['Bắt đầu', 'Start'],
+    btn_rep: ['Tạo báo cáo', 'Create report'], btn_print: ['In / Lưu PDF', 'Print / Save PDF'], btn_share: ['Chia sẻ', 'Share'],
+    report_placeholder: ['Bấm "Tạo báo cáo" để đọc toàn bộ xe và lập báo cáo cho khách.', 'Tap "Create report" to scan the whole car and build a customer report.'],
+    term_ph: ['Lệnh, ví dụ ATI, 010C, 0902', 'Command, e.g. ATI, 010C, 0902'],
+    btn_send: ['Gửi', 'Send'], btn_clrTerm: ['Xóa màn', 'Clear'],
+    pick_title: ['Chọn thông số', 'Select parameters'], pick_ok: ['Xong', 'Done'],
+    pick_help: ['Đọc càng ít thông số thì cập nhật càng nhanh.', 'The fewer parameters, the faster the refresh.'],
+    // động — dùng trong JS
+    t_connected: ['Đã kết nối xe', 'Connected to car'],
+    t_disconnected: ['Đã ngắt kết nối', 'Disconnected'],
+    t_lostconn: ['Mất kết nối ELM327', 'Lost ELM327 connection'],
+    t_notconn: ['Chưa kết nối xe', 'Not connected to a car'],
+    t_openbluefy: ['Hãy mở trang này bằng app Bluefy trên iPhone', 'Open this page in the Bluefy app on iPhone'],
+    t_nodata: ['Chưa có dữ liệu', 'No data yet'],
+    t_pickfirst: ['Hãy chọn thông số', 'Please select parameters'],
+    t_recording: ['Đang ghi log', 'Recording'],
+    t_newlog: ['Đổi thông số: bắt đầu file log mới', 'Parameters changed: starting a new log file'],
+    t_canonly: ['Chức năng này chỉ chạy trên xe CAN (đời mới)', 'This function needs a CAN car (newer models)'],
+    t_cleared: ['Đã xóa mã lỗi', 'Codes cleared'],
+    t_clearNo: ['Xe không xác nhận xóa', 'Car did not confirm clear'],
+    device: ['Thiết bị', 'Device'], version: ['Phiên bản', 'Version'], clone: [' (có thể là bản nhái)', ' (may be a clone)'],
+    voltage: ['Điện áp ắc quy', 'Battery voltage'], protocol: ['Giao thức', 'Protocol'],
+    ecus_resp: ['Hộp ECU trả lời', 'Responding ECUs'], pids_count: ['Thông số đọc được', 'Readable parameters'],
+    pids_unit: ['loại', 'types'],
+    mil_label: ['Đèn Check Engine', 'Check Engine light'], mil_on: ['SÁNG', 'ON'], mil_off: ['tắt', 'off'],
+    stored_cnt: ['lỗi đã lưu', 'stored faults'],
+    dtc_stored: ['Đã lưu', 'Stored'], dtc_pending: ['Đang chờ', 'Pending'], dtc_permanent: ['Vĩnh viễn', 'Permanent'],
+    dtc_found: ['Tìm thấy', 'Found'], dtc_codes: ['mã lỗi.', 'fault codes.'], dtc_none: ['Không có mã lỗi nào. Xe tốt.', 'No fault codes. Car is healthy.'],
+    dtc_nodesc: ['Chưa có mô tả trong thư viện', 'No description in library yet'], dtc_lookup: ['Tra cứu thêm', 'Search online'],
+    cause_cause: ['Mã gây lưu', 'Triggering code'],
+    clear_confirm: ['Xóa toàn bộ mã lỗi và dữ liệu freeze frame?\n\nNên TẮT MÁY, để chìa khóa ở ON. Sau khi xóa, các mục "Sẵn sàng" sẽ về "Chưa xong" cho đến khi xe chạy lại đủ quãng đường.',
+      'Clear all fault codes and freeze frame data?\n\nTurn the ENGINE OFF, key at ON. After clearing, the Readiness items go back to "Not ready" until the car has driven enough.'],
+    ready_sum_engine: ['Động cơ', 'Engine'], ready_diesel: ['diesel', 'diesel'], ready_petrol: ['xăng', 'petrol'],
+    ready_lamp: ['Đèn lỗi', 'Fault lamp'], ready_faults: ['mã lỗi', 'faults'], ready_done: ['xong', 'done'],
+    mon_done: ['Xong', 'Done'], mon_notdone: ['Chưa xong', 'Not done'], mon_none: ['Không có', 'N/A'],
+    car_vin: ['Số VIN', 'VIN'], car_vin_none: ['Xe không trả về (xe đời cũ thường không có)', 'Not returned (older cars often lack it)'],
+    car_maker: ['Hãng / nơi lắp ráp', 'Make / assembly'], car_region: ['Khu vực', 'Region'], car_year: ['Năm sản xuất (theo VIN)', 'Model year (from VIN)'],
+    car_check: ['Số khung kiểm tra', 'VIN check digit'], car_check_ok: ['Hợp lệ', 'Valid'], car_check_bad: ['Không khớp (bình thường với xe ngoài Bắc Mỹ)', 'Mismatch (normal outside North America)'],
+    car_obd: ['Chuẩn OBD', 'OBD standard'], car_fuel: ['Nhiên liệu', 'Fuel'], car_calid: ['Mã hiệu chuẩn (CALID)', 'Calibration ID'], car_ecuNames: ['Tên hộp ECU', 'ECU names'],
+    rep_title: ['Phiếu chẩn đoán ô tô', 'Vehicle diagnostic report'], rep_reading: ['Đang đọc xe…', 'Scanning car…'],
+    rep_vehicle: ['Thông tin xe', 'Vehicle info'], rep_codes: ['Mã lỗi', 'Fault codes'], rep_nocodes: ['Không có mã lỗi.', 'No fault codes.'],
+    rep_type: ['Loại', 'Type'], rep_desc: ['Mô tả', 'Description'], rep_unit: ['Hộp', 'Unit'], rep_code: ['Mã', 'Code'],
+    rep_ready: ['Sẵn sàng kiểm định', 'Emissions readiness'], rep_snap: ['Thông số tại thời điểm kiểm tra', 'Parameters at time of test'],
+    rep_foot: ['Kết quả đọc qua cổng OBD-II tiêu chuẩn, chỉ gồm các hộp hỗ trợ OBD-II. Mã lỗi cần được kỹ thuật viên kiểm tra thực tế trước khi thay thế linh kiện.',
+      'Read through the standard OBD-II port, covering OBD-II-capable units only. Fault codes should be checked by a technician before replacing parts.'],
+    rep_share_title: ['Phiếu chẩn đoán MachTech Auto', 'MachTech Auto diagnostic report'],
+    // chức năng đặc biệt
+    fn_scanResult: ['Kết quả', 'Result'], fn_unitsResp: ['hộp trả lời', 'units responded'],
+    fn_processed: ['Đã xử lý', 'Processed'], fn_units: ['hộp.', 'units.'], fn_noResp: ['Không hộp nào trả lời.', 'No unit responded.'],
+    fn_notPresent: ['không có', 'not present'], fn_noFault: ['không lỗi', 'no faults'], fn_faults: ['lỗi', 'faults'],
+    fn_aborted: ['Đã hủy', 'Cancelled'], fn_success: ['✓ Thành công', '✓ Success'],
+    fn_failed: ['✗ Không thành công', '✗ Failed'],
+    fn_failHint: ['Có thể đời xe này không hỗ trợ qua OBD, hoặc chưa đủ điều kiện.', 'This model may not support it over OBD, or conditions are not met.'],
+    warn_running: ['Cần để máy nổ không tải.', 'Engine must be idling.'],
+    warn_keyon: ['Cần bật chìa khóa ON, KHÔNG nổ máy.', 'Key must be ON, engine NOT running.'],
+    warn_clearAll: ['Chỉ xóa lỗi sau khi đã sửa xong hư hỏng, nếu không đèn sẽ sáng lại.', 'Only clear faults after repairs are done, or the light returns.'],
+    step_conn: ['Kết nối ', 'Connecting '], step_dev: ['thiết bị', 'device'],
+    step_ready: ['Sẵn sàng', 'Ready'],
+    step_notready: ['Kết nối được nhưng chưa đọc được danh sách thông số. Chụp màn hình này gửi hỗ trợ.', 'Connected but could not read the parameter list. Screenshot this and send to support.'],
+    err_prefix: ['Lỗi: ', 'Error: '],
+    reading: ['Đang đọc…', 'Reading…'],
+    nodata_car: ['Xe không trả lời PID 01 01.', 'Car did not answer PID 01 01.'],
+    clearFail: ['Xe không xác nhận xóa', 'Car did not confirm clear'],
+    notConnShort: ['Chưa kết nối', 'Not connected'],
+    gauges_none: ['Chưa chọn thông số.', 'No parameters selected.'],
+    chart_none: ['Chưa có thông số.', 'No parameters yet.'],
+    hz_unit: [' lần/giây', ' /s'],
+    nodata_live: ['Không có số liệu', 'No data'],
+    seeTerm: [' (xem tab Lệnh)', ' (see Terminal tab)'],
+    time_col: ['Thoi gian', 'Time'],
+    rep_hotline: ['Hotline 0911 337 373', 'Hotline 0911 337 373'],
+    rep_make: ['Hãng', 'Make'], rep_year: ['Năm (theo VIN)', 'Model year (VIN)'],
+    rep_proto: ['Giao thức', 'Protocol'], rep_volt: ['Điện áp ắc quy', 'Battery voltage'],
+    rep_scan_html: ['phieu-chan-doan.html', 'diagnostic-report.html'],
+    fn_abortedMsg: ['Đã hủy', 'Cancelled'],
+    fn_failMsg: ['✗ Không thành công: ', '✗ Failed: '],
+    fn_failSeeAbove: ['xem lý do ở trên', 'see reason above'],
+    fn_dot: ['. ', '. '],
+    unit_fault: [' lỗi', ' faults'],
+  };
+  const L = root.I18N = {
+    lang: 'vi',
+    t(k) { const e = T[k]; return e ? e[this.lang === 'en' ? 1 : 0] : k; },
+    set(lang) {
+      this.lang = lang === 'en' ? 'en' : 'vi';
+      try { localStorage.setItem('mtauto_lang', this.lang); } catch (e) {}
+      if (root.OBD) root.OBD.lang = this.lang;
+      if (root.UDS) root.UDS.lang = this.lang;
+      document.documentElement.lang = this.lang;
+      this.apply();
+      if (root.onLangChange) root.onLangChange();
+    },
+    apply() {
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = this.t(el.getAttribute('data-i18n')); });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = this.t(el.getAttribute('data-i18n-html')); });
+      document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = this.t(el.getAttribute('data-i18n-ph')); });
+    },
+    init() {
+      let saved; try { saved = localStorage.getItem('mtauto_lang'); } catch (e) {}
+      this.lang = saved || ((navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en');
+      if (root.OBD) root.OBD.lang = this.lang; if (root.UDS) root.UDS.lang = this.lang;
+      document.documentElement.lang = this.lang;
+    },
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof window !== 'undefined' ? window : globalThis);
