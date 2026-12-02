@@ -97,6 +97,7 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <button data-t="car" data-i18n="nav_car">Xe</button>
     <button data-t="special" data-i18n="nav_special">Chức năng</button>
     <button data-t="report" data-i18n="nav_report">Báo cáo</button>
+    <button data-t="code" data-i18n="nav_code">Lập trình</button>
     <button data-t="ai" data-i18n="nav_ai">Trợ lý AI</button>
     <button data-t="term" data-i18n="nav_term">Lệnh</button>
   </nav>
@@ -231,6 +232,66 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
   <div id="report"><p style="color:#666" data-i18n="report_placeholder">Bấm "Tạo báo cáo" để đọc toàn bộ xe và lập báo cáo cho khách.</p></div>
 </section>
 
+<!-- LẬP TRÌNH / THAY HỌC HỘP -->
+<section id="tab-code">
+  <div class="card">
+    <h2 data-i18n="code_title">Lập trình / thay học hộp</h2>
+    <p class="muted" data-i18n="code_help"></p>
+    <div class="warnbox" data-i18n="code_warn" style="margin-bottom:10px"></div>
+    <label class="muted" style="font-size:12px" data-i18n="code_ecu">Chọn hộp</label>
+    <select id="cdEcu" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px;margin-bottom:10px"></select>
+    <div class="row">
+      <button class="btn" id="bCdSessExt" data-i18n="code_sess_open">Mở phiên mở rộng (10 03)</button>
+      <button class="btn" id="bCdSessProg" data-i18n="code_sess_prog">Mở phiên lập trình (10 02)</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="code_sec_title">Mở khóa bảo mật (27)</h3>
+    <p class="muted" data-i18n="code_sec_help"></p>
+    <div class="row" style="margin-bottom:8px">
+      <label class="muted" style="font-size:12px" data-i18n="code_sec_level">Mức (lẻ)</label>
+      <input type="text" id="cdSecLvl" value="01" style="max-width:70px" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <button class="btn" id="bCdSeed" data-i18n="code_sec_seed">Lấy seed (27 01)</button>
+    </div>
+    <input type="text" id="cdSecKey" data-i18n-ph="code_sec_key_ph" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+    <button class="btn pri" id="bCdKey" data-i18n="code_sec_send">Gửi key (27 02)</button>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="code_vin_title">VIN (số khung)</h3>
+    <button class="btn" id="bCdVinRead" data-i18n="code_vin_read" style="margin-bottom:8px">Đọc VIN (22 F190)</button>
+    <input type="text" id="cdVin" data-i18n-ph="code_vin_ph" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="17" style="width:100%;margin-bottom:8px">
+    <button class="btn pri" id="bCdVinWrite" data-i18n="code_vin_write">Ghi VIN (2E F190)</button>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="code_did_title">Đọc / ghi thông số coding (DID)</h3>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="cdDid" data-i18n-ph="code_did_id" autocapitalize="characters" autocomplete="off" spellcheck="false" style="max-width:120px">
+      <button class="btn" id="bCdDidRead" data-i18n="code_did_read">Đọc</button>
+    </div>
+    <input type="text" id="cdDidVal" data-i18n-ph="code_did_val" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+    <button class="btn pri" id="bCdDidWrite" data-i18n="code_did_write">Ghi</button>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--fg)" data-i18n="code_rtn_title">Khởi tạo / học hộp (routine 31)</h3>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="cdRid" data-i18n-ph="code_rtn_id" autocapitalize="characters" autocomplete="off" spellcheck="false" style="max-width:120px">
+      <input type="text" id="cdRidData" data-i18n-ph="code_rtn_data" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:120px">
+    </div>
+    <div class="row">
+      <button class="btn pri" id="bCdRtnStart" data-i18n="code_rtn_start">Chạy (31 01)</button>
+      <button class="btn" id="bCdRtnStop" data-i18n="code_rtn_stop">Dừng (31 02)</button>
+      <button class="btn" id="bCdRtnRes" data-i18n="code_rtn_result">Kết quả (31 03)</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" id="bCdReset" data-i18n="code_reset">Khởi động lại hộp (11 01)</button>
+      <button class="btn bad" id="bCdClear" data-i18n="code_clear">Xóa lỗi hộp (14)</button>
+    </div>
+    <div class="term" id="cdLog" style="height:180px"></div>
+  </div>
+</section>
+
 <!-- TRỢ LÝ AI -->
 <section id="tab-ai">
   <div class="card">
@@ -307,7 +368,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.7.0';
+const PHIEN_BAN = '1.7.1';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -818,6 +879,83 @@ $('bAdvGo').onclick = async () => {
   finally { try { await elm.setHeaderDefault(); } catch (e2) {} $('bAdvGo').disabled = false; }
 };
 
+// ---------- lập trình / thay học hộp
+function initCoding() {
+  $('cdEcu').innerHTML = UDS.STD_ECUS.map(e => '<option value="' + e.id + '">' + esc(UDS.ecuName(e)) + ' (' + e.req + ')</option>').join('');
+}
+initCoding();
+const cdLines = [];
+function cdLog(cls, txt) { cdLines.push([cls, txt]); if (cdLines.length > 300) cdLines.splice(0, 60); const el = $('cdLog'); el.innerHTML = cdLines.map(([c, t]) => '<div class="' + c + '">' + esc(t) + '</div>').join(''); el.scrollTop = el.scrollHeight; }
+const h2 = b => OBD.hex2(b);
+function cdParseHex(s) { return ((s || '').match(/[0-9a-fA-F]{2}/g) || []).map(h => parseInt(h, 16)); }
+function cdParseId(s) { const h = (s || '').replace(/[^0-9a-fA-F]/g, ''); return h ? parseInt(h.slice(-4), 16) : NaN; }
+async function cdUds() {
+  const e = UDS.STD_ECUS.find(x => x.id === $('cdEcu').value) || UDS.STD_ECUS[0];
+  const u = new UDS.Uds(elm); await u.setHeader(e.req, e.resp); return { u, e };
+}
+function cdShow(r) {
+  if (r.ok) cdLog('i', '✓ ' + h2(r.sid) + (r.data && r.data.length ? ' ' + r.data.map(h2).join(' ') : ''));
+  else if (r.nrc !== undefined) cdLog('e', '✗ NRC ' + h2(r.nrc) + ' — ' + r.nrcText);
+  else cdLog('e', '✗ ' + (r.error || '?'));
+  return r.ok;
+}
+async function cdRun(label, fn) {
+  if (!need()) return;
+  if (!OBD.isCan(elm.proto)) { toast(T('t_canonly')); return; }
+  cdLog('o', '> ' + label + ' @ ' + ($('cdEcu').selectedOptions[0] ? $('cdEcu').selectedOptions[0].textContent : ''));
+  try { const { u, e } = await cdUds(); await fn(u, e); }
+  catch (err) { cdLog('e', OBD.errText(err)); }
+  finally { try { await elm.setHeaderDefault(); } catch (e2) {} }
+}
+$('bCdSessExt').onclick = () => cdRun('10 03', async u => cdShow(await u.session(0x03)));
+$('bCdSessProg').onclick = () => cdRun('10 02', async u => cdShow(await u.session(0x02)));
+$('bCdSeed').onclick = () => cdRun('27 seed', async u => {
+  const lvl = cdParseHex($('cdSecLvl').value)[0]; const l = (lvl === undefined || lvl % 2 === 0) ? 0x01 : lvl;
+  const r = await u.request([0x27, l], 4000);
+  if (r.ok) cdLog('i', '✓ seed: ' + (r.data || []).map(h2).join(' '));
+  else cdShow(r);
+});
+$('bCdKey').onclick = () => cdRun('27 key', async u => {
+  const lvl = cdParseHex($('cdSecLvl').value)[0]; const l = (lvl === undefined || lvl % 2 === 0) ? 0x01 : lvl;
+  const key = cdParseHex($('cdSecKey').value); if (!key.length) { cdLog('e', T('code_sec_key_ph')); return; }
+  cdShow(await u.request([0x27, (l + 1) & 0xFF, ...key], 4000));
+});
+$('bCdVinRead').onclick = () => cdRun('22 F190', async u => {
+  const r = await u.readDataById(0xF190);
+  if (r.ok) { const d = r.data.slice(2); const vin = d.map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join(''); cdLog('i', '✓ VIN: ' + vin); $('cdVin').value = vin.replace(/[^0-9A-Za-z]/g, ''); }
+  else cdShow(r);
+});
+$('bCdVinWrite').onclick = () => {
+  const vin = ($('cdVin').value || '').trim().toUpperCase();
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) { toast(T('code_vin_bad')); return; }
+  if (!confirm(T('code_vin_write') + '?\n' + vin)) return;
+  cdRun('2E F190 ' + vin, async u => cdShow(await u.writeDataById(0xF190, [...vin].map(c => c.charCodeAt(0)))));
+};
+$('bCdDidRead').onclick = () => {
+  const id = cdParseId($('cdDid').value); if (isNaN(id)) { toast(T('code_did_id')); return; }
+  cdRun('22 ' + h2(id >> 8) + h2(id & 255), async u => {
+    const r = await u.readDataById(id);
+    if (r.ok) { const d = r.data.slice(2); cdLog('i', '✓ ' + d.map(h2).join(' ') + '  "' + d.map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('') + '"'); }
+    else cdShow(r);
+  });
+};
+$('bCdDidWrite').onclick = () => {
+  const id = cdParseId($('cdDid').value); if (isNaN(id)) { toast(T('code_did_id')); return; }
+  const val = cdParseHex($('cdDidVal').value); if (!val.length) { toast(T('code_did_val')); return; }
+  if (!confirm('2E ' + h2(id >> 8) + h2(id & 255) + ' = ' + val.map(h2).join(' ') + ' ?')) return;
+  cdRun('2E ' + h2(id >> 8) + h2(id & 255), async u => cdShow(await u.writeDataById(id, val)));
+};
+function cdRoutine(sub) {
+  const rid = cdParseId($('cdRid').value); if (isNaN(rid)) { toast(T('code_rtn_id')); return; }
+  const data = cdParseHex($('cdRidData').value);
+  cdRun('31 ' + h2(sub) + ' ' + h2(rid >> 8) + h2(rid & 255), async u => cdShow(await u.routine(sub, rid, data)));
+}
+$('bCdRtnStart').onclick = () => cdRoutine(0x01);
+$('bCdRtnStop').onclick = () => cdRoutine(0x02);
+$('bCdRtnRes').onclick = () => cdRoutine(0x03);
+$('bCdReset').onclick = () => cdRun('11 01', async u => cdShow(await u.ecuReset(0x01)));
+$('bCdClear').onclick = () => { if (!confirm(T('code_clear') + '?')) return; cdRun('14', async u => cdShow(await u.clearDtc())); };
+
 // ---------- trợ lý AI
 let aiHistory = [], aiBusy = false;
 function aiSystem() {
@@ -916,6 +1054,7 @@ window.onLangChange = function () {
   renderHist();
   initSpecial();
   initAdvanced();
+  initCoding();
   renderLic();
   aiRenderKey(); aiRenderChips(); aiRenderChat();
   if ($('tab-chart').classList.contains('act')) { $('charts').dataset.k = ''; drawCharts(); }
