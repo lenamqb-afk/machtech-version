@@ -26,6 +26,7 @@ nav{display:flex;flex-wrap:nowrap;gap:6px;margin-top:10px;overflow-x:auto;-webki
 nav::-webkit-scrollbar{display:none}
 nav button{flex:none;border:0;background:var(--card);color:var(--muted);padding:7px 13px;border-radius:16px;font-size:14px;white-space:nowrap;transition:background .15s,color .15s}
 nav button.act{background:var(--acc);color:#111;font-weight:600}
+nav button[data-ic]::before{content:attr(data-ic) " ";font-size:13px}
 main{padding:14px 16px calc(env(safe-area-inset-bottom) + 30px);max-width:900px;margin:0 auto}
 section{display:none}section.act{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -71,6 +72,9 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
 .bub.a{align-self:flex-start;background:var(--card2);color:var(--fg);border-bottom-left-radius:4px}
 .bub.a.think{color:var(--muted);font-style:italic}
 .chip{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:16px;padding:7px 12px;font-size:13px;cursor:pointer}
+.systabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.systabs button{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--muted);padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
+.systabs button.act{background:var(--acc);color:#111;border-color:var(--acc)}
 .aikey{display:flex;align-items:center;gap:8px;font-size:13px}
 .aikey .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
 .aikey .dot.on{background:var(--ok)}
@@ -89,18 +93,18 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <span class="pill" id="stat" data-i18n="stat_off">Chưa kết nối</span>
   </div>
   <nav id="nav">
-    <button data-t="conn" class="act" data-i18n="nav_conn">Kết nối</button>
-    <button data-t="dtc" data-i18n="nav_dtc">Mã lỗi</button>
-    <button data-t="live" data-i18n="nav_live">Trực tiếp</button>
-    <button data-t="chart" data-i18n="nav_chart">Đồ thị</button>
-    <button data-t="ready" data-i18n="nav_ready">Sẵn sàng</button>
-    <button data-t="car" data-i18n="nav_car">Xe</button>
-    <button data-t="sys" data-i18n="nav_sys">Hệ thống</button>
-    <button data-t="special" data-i18n="nav_special">Chức năng</button>
-    <button data-t="report" data-i18n="nav_report">Báo cáo</button>
-    <button data-t="code" data-i18n="nav_code">Lập trình</button>
-    <button data-t="ai" data-i18n="nav_ai">Trợ lý AI</button>
-    <button data-t="term" data-i18n="nav_term">Lệnh</button>
+    <button data-t="conn" class="act" data-ic="🔌" data-i18n="nav_conn">Kết nối</button>
+    <button data-t="dtc" data-ic="⚠️" data-i18n="nav_dtc">Mã lỗi</button>
+    <button data-t="live" data-ic="📊" data-i18n="nav_live">Trực tiếp</button>
+    <button data-t="chart" data-ic="📈" data-i18n="nav_chart">Đồ thị</button>
+    <button data-t="ready" data-ic="✅" data-i18n="nav_ready">Sẵn sàng</button>
+    <button data-t="car" data-ic="🚗" data-i18n="nav_car">Xe</button>
+    <button data-t="sys" data-ic="🧩" data-i18n="nav_sys">Hệ thống</button>
+    <button data-t="special" data-ic="🛠️" data-i18n="nav_special">Chức năng</button>
+    <button data-t="report" data-ic="📄" data-i18n="nav_report">Báo cáo</button>
+    <button data-t="code" data-ic="⚙️" data-i18n="nav_code">Lập trình</button>
+    <button data-t="ai" data-ic="💬" data-i18n="nav_ai">Trợ lý AI</button>
+    <button data-t="term" data-ic="⌨️" data-i18n="nav_term">Lệnh</button>
   </nav>
 </header>
 <main>
@@ -208,7 +212,8 @@ canvas.ch{width:100%;height:120px;display:block;background:var(--card2);border-r
     <h2 data-i18n="sys_title">Hệ thống trên xe</h2>
     <p class="muted" data-i18n="sys_help"></p>
     <label class="muted" style="font-size:12px" data-i18n="sys_pick">Chọn hệ thống</label>
-    <select id="sysEcu" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px"></select>
+    <div class="systabs" id="sysTabs"></div>
+    <select id="sysEcu" style="display:none"></select>
     <div class="row" style="margin-top:10px">
       <button class="btn pri" id="bSysStd" data-i18n="sys_std" style="display:none">Thông số chuẩn</button>
       <button class="btn" id="bSysLive" data-i18n="trans_live" style="display:none">Đọc liên tục</button>
@@ -427,7 +432,7 @@ if (window.MT_IS_NATIVE) { var mts = document.createElement('script'); mts.src =
 </script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.8.0';
+const PHIEN_BAN = '1.8.1';
 const $ = id => document.getElementById(id);
 const T = k => I18N.t(k);
 I18N.init();
@@ -992,20 +997,31 @@ $('bAdvGo').onclick = async () => {
 // ---------- hệ thống (dữ liệu theo từng hộp)
 let trLiveOn = false;
 function sysCurEcu() { return UDS.STD_ECUS.find(e => e.id === $('sysEcu').value) || UDS.STD_ECUS[0]; }
+// thứ tự thân thiện: điều hòa + hộp số lên trước
+const SYS_ORDER = ['engine', 'tcm', 'abs', 'srs', 'hvac', 'bcm', 'eps', 'ipc'];
+function sysList() { return [...UDS.STD_ECUS].sort((a, b) => (SYS_ORDER.indexOf(a.id) + 1 || 99) - (SYS_ORDER.indexOf(b.id) + 1 || 99)); }
 function initSys() {
-  // thứ tự thân thiện: điều hòa + hộp số lên trước
-  const order = ['hvac', 'tcm', 'abs', 'srs', 'bcm', 'eps', 'engine', 'ipc'];
-  const list = [...UDS.STD_ECUS].sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-  const cur = $('sysEcu').value;
-  $('sysEcu').innerHTML = list.map(e => '<option value="' + e.id + '"' + (e.id === cur ? ' selected' : '') + '>' + esc(UDS.ecuName(e)) + ' (' + e.req + ')</option>').join('');
+  const list = sysList();
+  if (!$('sysEcu').value) $('sysEcu').value = '';
+  $('sysEcu').innerHTML = list.map(e => '<option value="' + e.id + '">' + esc(UDS.ecuName(e)) + '</option>').join('');
+  if (!list.find(e => e.id === $('sysEcu').value)) $('sysEcu').value = list[0].id;
+  // hàng tab các hộp chính
+  const SYS_IC = { engine: '🔧', tcm: '⚙️', abs: '🛞', srs: '🎈', hvac: '❄️', bcm: '🚪', eps: '🎛️', ipc: '📟' };
+  $('sysTabs').innerHTML = list.map(e => '<button data-sys="' + e.id + '"' + (e.id === $('sysEcu').value ? ' class="act"' : '') + '>' + (SYS_IC[e.id] || '📦') + ' ' + esc(UDS.ecuName(e)) + '</button>').join('');
+  $('sysTabs').querySelectorAll('[data-sys]').forEach(btn => btn.onclick = () => sysSelect(btn.dataset.sys));
   sysUpdateButtons();
+}
+function sysSelect(id) {
+  $('sysEcu').value = id;
+  $('sysTabs').querySelectorAll('[data-sys]').forEach(b => b.classList.toggle('act', b.dataset.sys === id));
+  sysUpdateButtons();
+  ['sysStdCard', 'sysScanCard', 'sysFaultCard'].forEach(c => $(c).style.display = 'none');
 }
 function sysUpdateButtons() {
   const id = $('sysEcu').value, hasStd = !!(UDS.SYS_STD[id]);
   $('bSysStd').style.display = hasStd ? '' : 'none';
   $('bSysLive').style.display = hasStd ? '' : 'none';
 }
-$('sysEcu').onchange = () => { sysUpdateButtons(); ['sysStdCard', 'sysScanCard', 'sysFaultCard'].forEach(c => $(c).style.display = 'none'); };
 async function sysReadStd() {
   const id = $('sysEcu').value, pids = UDS.SYS_STD[id] || [];
   const want = pids.filter(p => !elm.supported.size || elm.supported.has(p));

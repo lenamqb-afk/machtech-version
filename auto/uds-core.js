@@ -179,7 +179,7 @@
     if (o.confirm) steps.push({ s: 'confirm', text: o.confirm, textEn: o.confirmEn });
     if (o.svc === 'reset') steps.push({ s: 'reset', sub: o.sub || 0x01 });
     else if (o.svc === 'write') steps.push({ s: 'write', did: o.did, data: o.data || [], name: o.action, nameEn: o.actionEn });
-    else steps.push({ s: 'routine', sub: o.sub || 0x01, rid: o.rid, data: o.data, name: o.action, nameEn: o.actionEn });
+    else steps.push({ s: 'routine', sub: o.sub || 0x01, rid: o.rid, rids: o.rids, data: o.data, name: o.action, nameEn: o.actionEn });
     if (o.delay) steps.push({ s: 'delay', ms: o.delay });
     const f = { id: o.id, name: o.name, nameEn: o.nameEn, note: (o.note || '') + GEN_NOTE, noteEn: (o.noteEn || '') + GEN_NOTE_EN, ecu: o.ecu || 'engine', steps };
     if (o.needRunning) f.needRunning = true;
@@ -200,7 +200,7 @@
     routineFn({ id: 'abs_bleed', name: 'Xả gió phanh ABS', nameEn: 'ABS brake bleeding', ecu: 'abs', needKeyOn: true, rid: 0x0203, danger: 'Bơm/van ABS sẽ hoạt động. Làm đúng quy trình xả gió, có bình dầu phanh đầy đủ.', dangerEn: 'ABS pump/valves will cycle. Follow bleed procedure, keep reservoir full.', confirm: 'Kích hoạt bơm ABS để xả gió?', confirmEn: 'Activate ABS pump for bleeding?', note: 'Dùng khi thay dầu phanh / có khí trong hệ ABS.', noteEn: 'When changing brake fluid / air in ABS.', action: 'Chạy xả gió ABS', actionEn: 'Run ABS bleed' }),
     routineFn({ id: 'gear_learn', name: 'Học lại hộp số (reset thích nghi)', nameEn: 'Transmission adaptation reset', ecu: 'tcm', needKeyOn: true, rid: 0x0301, note: 'Xóa giá trị thích nghi để hộp số học lại. Chạy thử nhẹ nhàng sau khi reset.', noteEn: 'Clears adaptation so the gearbox relearns. Drive gently afterwards.', action: 'Xóa thích nghi hộp số', actionEn: 'Clear transmission adaptation' }),
     routineFn({ id: 'injector', name: 'Reset giá trị học kim phun', nameEn: 'Injector learned-value reset', ecu: 'engine', needKeyOn: true, rid: 0x0410, note: 'Xóa giá trị học của kim phun (dùng sau khi vệ sinh/đổi kim). Mã hiệu chỉnh riêng từng kim nhập ở mục Nâng cao.', noteEn: 'Clears injector learned values. Per-injector trim codes go in Advanced.', action: 'Reset học kim phun', actionEn: 'Reset injector learning' }),
-    routineFn({ id: 'egr', name: 'Reset / học lại van EGR', nameEn: 'EGR valve relearn', ecu: 'engine', needKeyOn: true, rid: 0x0500, note: 'Sau khi vệ sinh / thay van EGR.', noteEn: 'After cleaning / replacing the EGR valve.', action: 'Học lại EGR', actionEn: 'Relearn EGR' }),
+    routineFn({ id: 'egr', name: 'Reset / học lại van EGR', nameEn: 'EGR valve relearn', ecu: 'engine', needKeyOn: true, rids: [0x0500, 0x0203, 0x0505, 0x0301, 0xDF03, 0x5003, 0x0401, 0x0A01], note: 'Sau khi vệ sinh / thay van EGR. App tự thử nhiều mã thủ tục, hợp với nhiều dòng xe.', noteEn: 'After cleaning / replacing the EGR valve. The app tries several routine IDs to fit more models.', action: 'Học lại EGR', actionEn: 'Relearn EGR' }),
     routineFn({ id: 'adblue', name: 'Reset AdBlue / SCR (máy dầu)', nameEn: 'AdBlue / SCR reset (diesel)', ecu: 'engine', needKeyOn: true, rid: 0x5100, note: 'Sau khi đổ AdBlue / sửa hệ SCR. CHỈ xe máy dầu có AdBlue.', noteEn: 'After refilling AdBlue / SCR repair. Diesel with AdBlue only.', action: 'Reset SCR/AdBlue', actionEn: 'Reset SCR/AdBlue' }),
     routineFn({ id: 'startstop', name: 'Reset hệ thống Start/Stop', nameEn: 'Start/Stop system reset', ecu: 'engine', needKeyOn: true, rid: 0x6002, note: 'Dùng kèm với khai báo ắc quy mới.', noteEn: 'Use together with battery registration.', action: 'Reset Start/Stop', actionEn: 'Reset Start/Stop' }),
     routineFn({ id: 'afs', name: 'Khởi tạo đèn pha tự động (AFS)', nameEn: 'Adaptive headlight (AFS) init', ecu: 'bcm', needKeyOn: true, rid: 0x0700, note: 'Sau khi thay cụm đèn / cảm biến độ cao.', noteEn: 'After replacing a headlight / level sensor.', action: 'Khởi tạo AFS', actionEn: 'Init AFS' }),
@@ -276,7 +276,17 @@
         if (st.s === 'delay') { log(m('wait') + Math.round(st.ms / 1000) + m('sec')); await sleep(st.ms); continue; }
         let r;
         if (st.s === 'session') { log(m('openSession')); r = await this.uds.session(st.sub); }
-        else if (st.s === 'routine') { log(stepName(st) || m('runProc')); r = await this.uds.routine(st.sub || 0x01, st.rid, st.data); }
+        else if (st.s === 'routine') {
+          log(stepName(st) || m('runProc'));
+          const rids = (st.rids && st.rids.length) ? st.rids : [st.rid];
+          const WRONG = new Set([0x11, 0x12, 0x31, 0x7E, 0x7F]); // mã sai / không hỗ trợ -> thử RID khác
+          r = null;
+          for (const rid of rids) {
+            r = await this.uds.routine(st.sub || 0x01, rid, st.data);
+            if (r.ok || (r.nrc !== undefined && !WRONG.has(r.nrc))) break; // thành công, hoặc RID có thật nhưng bị chặn
+            await this.uds.testerPresent().catch(() => {});
+          }
+        }
         else if (st.s === 'write') { log(stepName(st) || m('writeData')); r = await this.uds.writeDataById(st.did, st.data); }
         else if (st.s === 'reset') { log(m('resetEcu')); r = await this.uds.ecuReset(st.sub); }
         else if (st.s === 'request') { log(stepName(st) || m('sendCmd')); r = await this.uds.request(st.bytes); }

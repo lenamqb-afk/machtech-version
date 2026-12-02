@@ -147,3 +147,29 @@ test('SYS_PARAMS các hộp + giải mã mở rộng', () => {
   assert.ok(U.SYS_STD.engine.includes(0x0C) && U.SYS_STD.tcm.includes(0xA4));
   assert.strictEqual(U.sysParams('ipc'), null);
 }); 
+
+test('EGR: tự thử nhiều RID, dừng khi gặp RID đúng hoặc bị chặn', async () => {
+  const egr = U.BRANDS.chung ? null : null; // egr nằm trong GENERIC -> lấy từ 1 hãng
+  const fn = U.BRANDS.other.functions.find(f => f.id === 'egr');
+  assert.ok(fn, 'thiếu chức năng egr');
+  function mockRunner(okRid, blockRid) {
+    const r = new U.SpecialRunner({}, () => {});
+    const tried = [];
+    r.uds = {
+      header: null,
+      async setHeader() {}, async session() { return { ok: true }; }, async testerPresent() {},
+      async routine(sub, rid) { tried.push(rid); if (rid === okRid) return { ok: true, sid: 0x71, data: [] }; if (rid === blockRid) return { ok: false, nrc: 0x33, nrcText: 'security' }; return { ok: false, nrc: 0x31, nrcText: 'oor' }; },
+    };
+    return { r, tried };
+  }
+  // RID thứ 3 (0x0505) đúng -> thử 0x0500,0x0203,0x0505 rồi thành công
+  let { r, tried } = mockRunner(0x0505);
+  let res = await r.run(fn, {});
+  assert.ok(res.ok, 'phải thành công khi có RID đúng');
+  assert.deepStrictEqual(tried, [0x0500, 0x0203, 0x0505]);
+  // RID 0x0203 bị chặn bảo mật (NRC 33) -> dừng ngay, không thử tiếp
+  ({ r, tried } = mockRunner(-1, 0x0203));
+  res = await r.run(fn, {});
+  assert.ok(!res.ok, 'bị chặn thì báo thất bại');
+  assert.deepStrictEqual(tried, [0x0500, 0x0203]);
+});
