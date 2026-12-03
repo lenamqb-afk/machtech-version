@@ -68,6 +68,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     defaults: { run: { working-directory: app-store } }
     steps:
       - uses: actions/checkout@v4
@@ -82,3 +83,19 @@ jobs:
         with:
           name: ChamCong-Android-apk
           path: app-store/android/app/build/outputs/apk/debug/app-debug.apk
+      # Link tải cố định cho máy Android (bản thử, chưa ký Google Play):
+      # https://github.com/<repo>/releases/download/chamcong-android/ChamCong.apk
+      - name: Publish APK download link
+        if: github.ref == 'refs/heads/cham-cong'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ChamCong.apk
+          VER=$(node -p "require('./package.json').version")
+          if gh release view chamcong-android >/dev/null 2>&1; then
+            gh release upload chamcong-android ChamCong.apk --clobber
+            gh release edit chamcong-android --title "Chấm Công Tính Lương Android $VER (bản thử)"
+          else
+            gh release create chamcong-android ChamCong.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Chấm Công Tính Lương Android $VER (bản thử)" \
+              --notes "File cài thử cho máy Android. Tải ChamCong.apk, mở file, cho phép cài từ nguồn này."
+          fi
