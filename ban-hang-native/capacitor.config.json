@@ -1,0 +1,16 @@
+{
+  "appId": "vn.machtech.banhang",
+  "appName": "Bán Hàng MachTech",
+  "webDir": "www",
+  "android": { "backgroundColor": "#f1f4f9" },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Đang tìm máy in…",
+        "cancel": "Hủy",
+        "availableDevices": "Máy in Bluetooth",
+        "noDeviceFound": "Không tìm thấy máy in"
+      }
+    }
+  }
+}

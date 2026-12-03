@@ -1,0 +1,48 @@
+name: Ban Hang Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-mw3h17]
+    paths:
+      - 'ban-hang/**'
+      - 'ban-hang-native/**'
+      - '.github/workflows/ban-hang-android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cài gói, gom web
+        working-directory: ban-hang-native
+        run: |
+          npm install
+          node assemble.mjs
+      - name: Tạo Android, thay icon
+        working-directory: ban-hang-native
+        run: |
+          npx cap add android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r res/* android/app/src/main/res/
+          npx cap sync android
+      - name: Build APK
+        working-directory: ban-hang-native/android
+        run: |
+          for i in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon; then exit 0; fi
+            sleep $((i * 30))
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BanHang-Android-unsigned
+          path: ban-hang-native/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

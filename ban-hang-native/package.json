@@ -1,0 +1,19 @@
+{
+  "name": "ban-hang-machtech-native",
+  "version": "1.4.0",
+  "description": "Bán Hàng MachTech – vỏ app Android (Capacitor): in Bluetooth, in WiFi, chia sẻ file",
+  "private": true,
+  "scripts": { "assemble": "node assemble.mjs" },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/share": "7.0.4",
+    "@capacitor-community/bluetooth-le": "7.3.2",
+    "capacitor-tcp-socket": "7.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "esbuild": "0.23.1"
+  }
+}

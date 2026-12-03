@@ -204,7 +204,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 'use strict';
-var PHIEN_BAN = '1.3.0', HOTLINE = '0911337373', KEY = 'banhang_v1';
+var PHIEN_BAN = '1.4.0', NATIVE = !!window.MT_NATIVE, HOTLINE = '0911337373', KEY = 'banhang_v1';
 /* ================= Tiện ích ================= */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -871,6 +871,7 @@ function chuShipper(d) {
 }
 function guiShipper(d) {
   var txt = chuShipper(d), cv = anhPhieuGui(d, d.giao, 576);
+  if (NATIVE) return cv.toBlob(function (b) { chiaSeNative(b, 'giao-' + d.so + '.png', txt); }, 'image/png');
   cv.toBlob(function (b) {
     var f = new File([b], 'giao-' + d.so + '.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f], text: txt })) navigator.share({ files: [f], text: txt }).catch(function () { });
@@ -933,7 +934,7 @@ var MAYIN = (function () {
     '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ff80-0000-1000-8000-00805f9b34fb', '0000ae00-0000-1000-8000-00805f9b34fb'];
   var thietBi = null, dacTinh = null;
   function cfg() { return db.cfg.mayIn; }
-  function coBLE() { return !!(navigator.bluetooth && navigator.bluetooth.requestDevice); }
+  function coBLE() { return NATIVE || !!(navigator.bluetooth && navigator.bluetooth.requestDevice); }
   function chams() { return 'Chrome trên Android hoặc máy tính'; }
   function timDacTinh(sv) {
     return sv.getPrimaryServices().then(function (ds) {
@@ -943,6 +944,7 @@ var MAYIN = (function () {
     });
   }
   function noi(chonMoi) {
+    if (NATIVE) return NativePrinter.chon(chonMoi).then(function (ten) { cfg().ten = ten; luu(); return 'native'; });
     if (dacTinh && thietBi && thietBi.gatt.connected && !chonMoi) return Promise.resolve(dacTinh);
     if (!coBLE()) return Promise.reject(new Error('Trình duyệt này không có Bluetooth. Dùng ' + chams() + ', hoặc chọn kiểu "In qua hệ thống".'));
     var lay = !chonMoi && thietBi ? Promise.resolve(thietBi) : navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: DV });
@@ -996,10 +998,15 @@ var MAYIN = (function () {
   function dots() { return cfg().kho === 80 ? 576 : 384; }
   function inAnh(cv, tem) {
     var k = cfg().kieu, lam = function () { return tem && tem.lenh === 'tspl' ? tspl(cv, tem) : escpos(cv, tem); };
-    if (k === 'ble') return noi(false).then(function (c) { return ghi(c, lam()); });
+    if (k === 'ble') return noi(false).then(function (c) { return c === 'native' ? NativePrinter.ghi(lam()) : ghi(c, lam()); });
+    if (k === 'wifi') {
+      if (!NATIVE) return Promise.reject(new Error('In WiFi trực tiếp chỉ có trong app cài trên Android.'));
+      if (!cfg().ip) return Promise.reject(new Error('Chưa nhập địa chỉ IP máy in.'));
+      return NativeTcp.gui(cfg().ip, cfg().port || 9100, lam()).catch(function (e) { throw new Error('Không kết nối được máy in ' + cfg().ip + ': ' + ((e && e.message) || e)); });
+    }
     if (k === 'rawbt') {
       var du = lam(), s = ''; for (var i = 0; i < du.length; i++) s += String.fromCharCode(du[i]);
-      location.href = 'intent:base64,' + btoa(s) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+      location.href = NATIVE ? 'rawbt:base64,' + btoa(s) : 'intent:base64,' + btoa(s) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
       return Promise.resolve();
     }
     var o = $('#inAnh') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'inAnh' }));
@@ -1015,7 +1022,7 @@ var MAYIN = (function () {
     var d = { so: 0, t: Date.now(), ds: [{ ten: 'In thử tiếng Việt: Đường, Phở, Bánh mì', sl: 2, gia: 15000 }], tamTinh: 30000, giam: 0, tong: 30000, tra: 30000, dua: 50000, pt: 'tm', kh: '' };
     return inDon(d);
   }
-  return { inDon: inDon, inThu: inThu, inAnhRaw: inAnh, noi: noi, coBLE: coBLE, daNoi: function () { return !!(dacTinh && thietBi && thietBi.gatt.connected); }, dots: dots };
+  return { inDon: inDon, inThu: inThu, inAnhRaw: inAnh, noi: noi, coBLE: coBLE, daNoi: function () { return NATIVE ? NativePrinter.daNoi() : !!(dacTinh && thietBi && thietBi.gatt.connected); }, dots: dots };
 })();
 function inTemThu() {
   var t = temCfg(), d = { so: 0, t: Date.now(), ds: [{ ten: 'Áo thun', sl: 2 }, { ten: 'Quần jean', sl: 1 }] }, g = { ten: 'Nguyễn Văn A', sdt: '0901234567', dc: '12 Lê Lợi, Phường 1, TP Đồng Hới, Quảng Bình', cod: 350000, kien: 1, xem: true, ghiChu: '' };
@@ -1024,15 +1031,17 @@ function inTemThu() {
 }
 function veMayIn() {
   var c = db.cfg.mayIn, t = temCfg(), ble = MAYIN.coBLE(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
-  var KIEU = [['ble', 'Bluetooth (BLE)', 'Máy in nhiệt Bluetooth đời mới (BLE). Chạy trên Chrome Android hoặc máy tính. iPhone chưa hỗ trợ trong bản web.'],
+  var KIEU = [['ble', 'Bluetooth (BLE)', 'Máy in nhiệt Bluetooth đời mới (BLE). Chạy trong app Android, Chrome Android hoặc máy tính. iPhone chưa hỗ trợ trong bản web.'],
+    ['wifi', 'WiFi / mạng LAN', 'Máy in nhiệt có cổng mạng hoặc WiFi (cổng 9100). Điện thoại và máy in phải chung mạng WiFi. Chỉ có trong app cài trên Android.'],
     ['rawbt', 'Qua app RawBT (Android)', 'Android: cài app RawBT miễn phí, trong RawBT chọn máy in Bluetooth thường, WiFi (LAN) hoặc USB. App bán hàng gửi hóa đơn sang RawBT để in.'],
     ['he', 'In qua hệ thống (WiFi/AirPrint)', 'Dùng hộp thoại in của điện thoại/máy tính: AirPrint trên iPhone, dịch vụ in trên Android, hoặc máy in đã cài trên máy tính.']];
   return { notab: 1, html: tieuDe('Máy in hóa đơn') + '<div class="wrap" style="padding-bottom:30px">' +
     '<div class="sec"><h3>Kiểu kết nối</h3></div><div class="card list">' + KIEU.map(function (k) {
-      var khong = k[0] === 'ble' && !ble;
-      return '<button class="it" data-kieu="' + k[0] + '"' + (khong ? ' style="opacity:.55"' : '') + '><div class="av ' + (c.kieu === k[0] ? 'c2' : '') + '">' + (c.kieu === k[0] ? '✓' : '') + '</div><div class="mid"><b>' + k[1] + '</b><span>' + (khong ? 'Trình duyệt này không có Bluetooth' : k[0] === 'ble' && c.ten ? 'Máy: ' + esc(c.ten) + (MAYIN.daNoi() ? ' · đang kết nối' : '') : k[0] === 'rawbt' && ios ? 'Chỉ có trên Android' : '') + '</span></div>' + tip(k[2]) + '</button>';
+      var khong = (k[0] === 'ble' && !ble) || (k[0] === 'wifi' && !NATIVE);
+      return '<button class="it" data-kieu="' + k[0] + '"' + (khong ? ' style="opacity:.55"' : '') + '><div class="av ' + (c.kieu === k[0] ? 'c2' : '') + '">' + (c.kieu === k[0] ? '✓' : '') + '</div><div class="mid"><b>' + k[1] + '</b><span>' + (khong ? (k[0] === 'wifi' ? 'Cần app Android' : 'Trình duyệt này không có Bluetooth') : k[0] === 'wifi' && c.ip ? 'Máy in ' + esc(c.ip) + ':' + (c.port || 9100) : k[0] === 'ble' && c.ten ? 'Máy: ' + esc(c.ten) + (MAYIN.daNoi() ? ' · đang kết nối' : '') : k[0] === 'rawbt' && ios ? 'Chỉ có trên Android' : '') + '</span></div>' + tip(k[2]) + '</button>';
     }).join('') + '</div>' +
     (c.kieu === 'ble' ? '<button class="btn line full" id="miChon" style="margin-top:4px">' + ic('print') + (c.ten ? 'Đổi / kết nối lại máy in' : 'Tìm máy in Bluetooth') + '</button>' : '') +
+    (c.kieu === 'wifi' ? '<div class="card pad" style="margin-top:4px"><div class="row"><label class="f" style="flex:2"><span>IP máy in ' + tip('Xem trên tờ tự kiểm tra của máy in (giữ nút FEED khi bật máy). VD: 192.168.1.100') + '</span><input id="miIp" inputmode="decimal" value="' + esc(c.ip || '') + '" placeholder="192.168.1.100"></label><label class="f"><span>Cổng</span><input id="miPort" inputmode="numeric" value="' + (c.port || 9100) + '"></label></div></div>' : '') +
     (c.kieu === 'rawbt' ? '<a class="btn line full" style="margin-top:4px;text-decoration:none" href="https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter">Tải app RawBT</a>' : '') +
     '<div class="sec"><h3>Giấy và hóa đơn</h3></div><div class="card pad">' +
     '<div class="seg" style="margin-top:0"><button data-kho="58" class="' + (c.kho !== 80 ? 'on' : '') + '">Khổ 58mm</button><button data-kho="80" class="' + (c.kho === 80 ? 'on' : '') + '">Khổ 80mm</button></div>' +
@@ -1058,11 +1067,15 @@ function veMayIn() {
       if ($('#tmW')) { $('#tmW').onchange = function () { t.w = Math.max(20, so(this.value)); luu(); ve(); }; $('#tmH').onchange = function () { t.h = Math.max(15, so(this.value)); luu(); ve(); };
         $('#tmG').onchange = function () { t.gap = Math.max(0, parseFloat(this.value.replace(',', '.')) || 0); luu(); }; $('#tmL').onchange = function () { t.lenh = this.value; luu(); }; }
       $('#miTem').onclick = function () { inTemThu(); };
+      if ($('#miIp')) { $('#miIp').onchange = function () { c.ip = this.value.trim(); luu(); }; $('#miPort').onchange = function () { c.port = so(this.value) || 9100; luu(); }; }
       var ch = $('#miChon'); if (ch) ch.onclick = function () { MAYIN.noi(true).then(function () { toast('Đã kết nối ' + c.ten); ve(); }, function (e) { if (!e || e.name !== 'NotFoundError') toast((e && e.message) || 'Không kết nối được'); }); };
       $('#miThu').onclick = function () { MAYIN.inThu().then(function () { ve(); }); };
     } };
 }
+function b64Blob(b, xong) { var r = new FileReader(); r.onload = function () { xong(String(r.result).split(',')[1]); }; r.readAsDataURL(b); }
+function chiaSeNative(b, ten, text) { b64Blob(b, function (d) { NativeShare({ data: d, ten: ten, text: text }).catch(function () { }); }); }
 function chiaSeAnh(cv, ten) {
+  if (NATIVE) return cv.toBlob(function (b) { chiaSeNative(b, ten); }, 'image/png');
   cv.toBlob(function (b) {
     var f = new File([b], ten, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function () { });
@@ -1192,7 +1205,7 @@ function xoaNo(nid) { var x = db.no.filter(function (q) { return q.id === nid; }
 function nhacNo(id) {
   var k = kh(id), n = noKH(id), coNH = db.cfg.nh && db.cfg.nh.stk && db.cfg.nh.bin;
   var txt = 'Chào ' + k.ten + ', ' + db.cfg.ten + ' xin thông báo số tiền còn nợ: ' + tienD(n) + '.' + (coNH ? ' Chuyển khoản: ' + (nhTen(db.cfg.nh.bin) || '') + ' ' + db.cfg.nh.stk + ' ' + (db.cfg.nh.chu || '') + '.' : '') + ' Cảm ơn anh/chị!';
-  if (navigator.share) navigator.share({ text: txt }).catch(function () { }); else { navigator.clipboard && navigator.clipboard.writeText(txt); toast('Đã copy tin nhắn'); }
+  if (NATIVE) NativeShare({ text: txt }).catch(function () { }); else if (navigator.share) navigator.share({ text: txt }).catch(function () { }); else { navigator.clipboard && navigator.clipboard.writeText(txt); toast('Đã copy tin nhắn'); }
 }
 function veSoNo() {
   var ds = db.kh.map(function (k) { return [k, noKH(k.id)]; }).filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
@@ -1301,6 +1314,7 @@ function xuatExcel() {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(don.length ? don : [{ 'Số đơn': '' }]), 'Đơn hàng');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.sp.map(function (p) { return { 'Tên': p.ten, 'Mã': p.ma, 'Nhóm': p.nhom, 'Đơn vị': p.dv, 'Giá bán': p.gia, 'Giá vốn': p.von, 'Tồn': p.ton }; })), 'Sản phẩm');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.kh.map(function (c) { return { 'Tên': c.ten, 'SĐT': c.sdt, 'Địa chỉ': c.diaChi, 'Đang nợ': noKH(c.id) }; })), 'Khách hàng');
+  if (NATIVE) { NativeShare({ data: XLSX.write(wb, { bookType: 'xlsx', type: 'base64' }), ten: 'ban-hang-' + isoNgay(Date.now()) + '.xlsx' }).catch(function () { }); return; }
   XLSX.writeFile(wb, 'ban-hang-' + isoNgay(Date.now()) + '.xlsx');
 }
 
@@ -1344,6 +1358,7 @@ function veCaiDat() {
 }
 function saoLuu() {
   var b = new Blob([JSON.stringify(db)], { type: 'application/json' }), ten = 'ban-hang-sao-luu-' + isoNgay(Date.now()) + '.json', f = new File([b], ten, { type: 'application/json' });
+  if (NATIVE) return chiaSeNative(b, ten);
   if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function () { });
   else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ten; a.click(); }
 }
@@ -1459,7 +1474,7 @@ var BQ = (function () {
 /* ================= Khởi động ================= */
 window.addEventListener('popstate', function () { });
 BQ.batDau(); ve();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
 (function () { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.defer = true; document.head.appendChild(s); })();
 </script>
 </body>
