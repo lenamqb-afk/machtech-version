@@ -48,17 +48,22 @@
   function touchClock() { const seen = ls.get('seen') || 0; if (now() > seen) ls.set('seen', now()); }
   function clockRolledBack() { const seen = ls.get('seen') || 0; return seen && now() + 2 * DAY < seen; }
 
-  // mã phần cứng cục ELM (khóa bản quyền theo cục). Rút gọn adapterSig thành mã ngắn dễ đọc.
-  let hwCode = null;
+  // khóa bản quyền theo CẢ mã máy VÀ cục ELM. Rút gọn thành mã ngắn dễ đọc.
+  async function shortCode(prefix, s) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    const hex = [...new Uint8Array(h)].slice(0, 6).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('');
+    return prefix + '-' + hex.slice(0, 4) + '-' + hex.slice(4, 8) + '-' + hex.slice(8, 12);
+  }
+  let hwCode = null, bindCode = null;
   async function setAdapter(sig) {
     sig = String(sig || '').trim();
-    if (!sig) { hwCode = null; return null; }
+    if (!sig) { hwCode = null; bindCode = null; return null; }
     try {
-      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sig));
-      const hex = [...new Uint8Array(h)].slice(0, 6).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('');
-      hwCode = 'ELM-' + hex.slice(0, 4) + '-' + hex.slice(4, 8) + '-' + hex.slice(8, 12);
-    } catch (e) { hwCode = null; }
-    return hwCode;
+      hwCode = await shortCode('ELM', sig);
+      // mã cấp key = gắn chặt vào CẢ máy này VÀ cục này
+      bindCode = await shortCode('MT', deviceId() + '|' + sig);
+    } catch (e) { hwCode = null; bindCode = null; }
+    return bindCode;
   }
 
   const LIC = root.LICENSE = {
@@ -67,8 +72,9 @@
     deviceId,
     setAdapter,
     hasAdapter() { return !!hwCode; },
-    // mã để cấp key: ưu tiên mã cục ELM, chưa có cục thì dùng mã máy
-    code() { return hwCode || deviceId(); },
+    elmCode() { return hwCode; },
+    // mã để cấp key: khóa theo CẢ máy và cục (bindCode) khi đã có cục; chưa có cục thì tạm dùng mã máy
+    code() { return bindCode || deviceId(); },
     payload: null,
     async status() {
       if (!ENABLED) return { state: 'off' };
