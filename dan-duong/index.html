@@ -253,7 +253,9 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.2.2',HOTLINE='0911337373';
+const PHIEN_BAN='1.2.3',HOTLINE='0911337373';
+const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
+const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem('dd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('dd_'+k,JSON.stringify(v))}catch(e){}}};
@@ -573,7 +575,7 @@ async function search(q,full){
   const n=++qN;const c=me||map.getCenter().toArray();
   const m=q.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/);if(m){showList([{name:q,sub:'Tọa độ',p:[+m[2],+m[1]]}]);return}
   const gm=parseMapLink(q);if(gm){showList([gm]);return}
-  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)&&CFG.camSrv){$('res').innerHTML='<div class="it"><span>Đang mở link…</span></div>';try{const u=q.match(/https?:\/\/\S+/)[0];const j=await getJSON(CFG.camSrv+'?a=link&u='+encodeURIComponent(u));const g=j.ok&&parseMapLink(j.url||'');if(g){showList([g]);return}}catch(e){}}
+  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)){$('res').innerHTML='<div class="it"><span>Đang mở link…</span></div>';try{const u=q.match(/https?:\/\/\S+/)[0];const j=await getJSON(srv()+'?a=link&u='+encodeURIComponent(u));const g=j.ok&&parseMapLink(j.url||'');if(g){showList([g]);return}}catch(e){}}
   if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)){$('res').innerHTML='<div class="it"><span>Link rút gọn của Google Maps không đọc được toạ độ. Trong Google Maps: giữ ngón tay lên điểm ghim → toạ độ hiện ở ô tìm kiếm (VD 17.4521, 106.6123) → chạm để copy → dán vào đây.</span></div>';return}
   const sv=LS.get('places',[]).filter(x=>bo_dau(x.name).toLowerCase().includes(bo_dau(q).toLowerCase()));
   $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';
@@ -642,10 +644,10 @@ function saveCfg(){LS.set('cfg',CFG)}
 let myCams=LS.get('mycams',[]),sharedCams=LS.get('sharedcams',[]);
 /* camera chung: máy chủ Google Apps Script của MachTech (miễn phí) */
 async function loadShared(force){
-  if(!CFG.camSrv)return;const t=LS.get('sharedAt',0);if(!force&&Date.now()-t<6*3600e3&&sharedCams.length)return;
-  try{const j=await getJSON(CFG.camSrv+'?a=list');if(j.ok){sharedCams=j.c.map(x=>({p:[x[0],x[1]],h:x[2]<0?null:x[2],n:x[3],s:1}));LS.set('sharedcams',sharedCams);LS.set('sharedAt',Date.now());if(route){addUserCams(route);drawEv()}}}catch(e){console.warn('camSrv',e)}
+  const t=LS.get('sharedAt',0);if(!force&&Date.now()-t<6*3600e3&&sharedCams.length)return;
+  try{const j=await getJSON(srv()+'?a=list');if(j.ok){sharedCams=j.c.map(x=>({p:[x[0],x[1]],h:x[2]<0?null:x[2],n:x[3],s:1}));LS.set('sharedcams',sharedCams);LS.set('sharedAt',Date.now());if(route){addUserCams(route);drawEv()}}}catch(e){console.warn('camSrv',e)}
 }
-function postShared(body){if(!CFG.camSrv)return Promise.resolve(null);return fetch(CFG.camSrv,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({dev:BQ.maMay()},body))}).then(r=>r.json()).catch(()=>null)}
+function postShared(body){return fetch(srv(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({dev:BQ.maMay()},body))}).then(r=>r.json()).catch(()=>null)}
 
 /* ================= BIỂU TƯỢNG CẢNH BÁO ================= */
 const SVG={
@@ -850,7 +852,7 @@ function openSet(sec){
   '<div class="sw"><span>Camera bạn tự thêm: <b>'+myCams.length+'</b><small>Khi đang chạy, bấm nút 📷 bên trái để lưu camera tại chỗ</small></span></div>'+
   '<div class="row"><button class="sbtn" id="sExp" style="flex:1">Gửi danh sách</button><button class="sbtn" id="sImp" style="flex:1">Nhập danh sách</button><button class="sbtn" id="sDel">Xoá hết</button></div>'+
   '<div class="sw"><span>Camera chung: <b>'+sharedCams.length+'</b><small>Máy chủ camera chung (mọi người cùng góp). Dán link máy chủ MachTech gửi</small></span></div>'+
-  '<input id="sSrv" class="lic" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(CFG.camSrv)+'">'+
+  '<input id="sSrv" class="lic" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Mặc định: máy chủ MachTech" value="'+esc(CFG.camSrv)+'">'+
   '<h3>Tìm địa chỉ</h3>'+
   '<div class="sw"><span>Khoá Goong (tuỳ chọn)<small>Tìm số nhà ở Việt Nam chính xác hơn. Đăng ký ở goong.io, có phí theo lượt sau khi hết tiền tặng</small></span></div>'+
   '<input id="sGoong" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Goong (để trống = chỉ dùng miễn phí)" value="'+esc(CFG.goong)+'">'+
