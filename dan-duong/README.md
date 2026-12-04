@@ -15,3 +15,7 @@ Các máy chủ công khai miễn phí có giới hạn lượt dùng, hợp cho
 - Camera phạt nguội, đèn giao thông, biển/đoạn cấm vượt lấy từ OpenStreetMap qua Overpass (miễn phí); người dùng tự thêm camera, gửi/nhập danh sách.
 - Cài đặt giọng đọc: chọn giọng, tốc độ, cao độ, âm lượng, chuông, nghe thử.
 - Bản quyền: dùng thử 7 ngày, key ECDSA gắn mã máy (mã app 0x44). Khoá bí mật + công cụ tạo key KHÔNG để trong repo.
+
+## 1.2.0
+- Tìm địa chỉ: Photon (giới hạn trong VN) + Nominatim chạy song song, tự thử lại bỏ số nhà / bỏ dấu, báo rõ lỗi mạng hay không có dữ liệu; nút Tìm; khoá Goong tuỳ chọn.
+- Camera: hiện số camera/đèn dọc tuyến và trạng thái tải; máy chủ camera chung (may-chu-camera-Code.gs, Google Apps Script) để mọi người cùng góp.

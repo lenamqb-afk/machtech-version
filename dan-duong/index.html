@@ -237,12 +237,13 @@ body.nav #plan{display:none}
 <div id="plan" class="pn">
   <div class="sr">
     <input id="q" type="search" placeholder="Bạn muốn đi đâu?" autocomplete="off" enterkeyhint="search">
+    <div class="btn" id="bQ" style="width:46px;height:46px;background:var(--ac)" title="Tìm"><svg viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></div>
     <div class="btn" id="bMe" style="width:46px;height:46px" title="Vị trí của tôi"><svg viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21z"/></svg></div>
   </div>
   <div id="res"></div>
   <div id="planBox" class="hide">
     <div class="veh" id="veh"><span data-v="car" class="on">🚗 Ô tô</span><span data-v="moto">🛵 Xe máy</span><span data-v="foot">🚶 Đi bộ</span></div>
-    <div id="sum"><div class="tt" id="sT"></div><div class="mm" id="sM"></div><div style="font-size:13px;color:var(--mu)" id="sV"></div></div>
+    <div id="sum"><div class="tt" id="sT"></div><div class="mm" id="sM"></div><div style="font-size:13px;color:var(--mu)" id="sV"></div><div style="font-size:13px;color:#ffd34d;margin-top:4px" id="sE"></div></div>
     <div class="row"><button class="bb" id="bGo">▶ Bắt đầu</button><button class="bb g" id="bSim">Chạy thử</button></div>
   </div>
   <div class="ft">MachTech Dẫn Đường <span id="ver"></span> · Giữ ngón tay trên bản đồ để chọn điểm đến</div>
@@ -252,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.1.0',HOTLINE='0911337373';
+const PHIEN_BAN='1.2.0',HOTLINE='0911337373';
 document.getElementById('ver').textContent=PHIEN_BAN;
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem('dd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('dd_'+k,JSON.stringify(v))}catch(e){}}};
@@ -548,24 +549,46 @@ clock();setInterval(clock,10000);
 /* ================= TÌM ĐỊA ĐIỂM ================= */
 let qT,qN=0;
 function showList(items){
-  $('res').innerHTML=items.map((x,i)=>'<div class="it" data-i="'+i+'"><b>'+esc(x.name)+'</b><span>'+esc(x.sub||'')+(me?' · '+fmtD(dist(me,x.p)):'')+'</span></div>').join('');
-  $('res').querySelectorAll('.it').forEach(el=>el.onclick=()=>planTo(items[+el.dataset.i]));
+  $('res').innerHTML=items.map((x,i)=>'<div class="it" data-i="'+i+'"><b>'+esc(x.name)+'</b><span>'+esc(x.sub||'')+(me&&x.p?' · '+fmtD(dist(me,x.p)):'')+'</span></div>').join('');
+  $('res').querySelectorAll('.it').forEach(el=>el.onclick=async()=>{const it=items[+el.dataset.i];if(!it.p){try{it.p=await goongPoint(it)}catch(e){toast('Không lấy được toạ độ: '+e.message);return}}planTo(it)});
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const VNBOX='102.1,8.2,109.7,23.4';
+function bo_dau(t){return t.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')}
+async function srcPhoton(q,c){const j=await getJSON(SV.photon+'?q='+encodeURIComponent(q)+'&limit=10&bbox='+VNBOX+'&lat='+c[1]+'&lon='+c[0]);
+  return j.features.map(f=>{const p=f.properties;const st=p.housenumber&&p.street?p.housenumber+' '+p.street:p.street;return {name:p.name||st||q,sub:[p.name?st:'',p.district||p.locality,p.city||p.county,p.state].filter(Boolean).join(', '),p:f.geometry.coordinates}})}
+async function srcNomi(q){const j=await getJSON(SV.nomi+'search?format=json&limit=10&countrycodes=vn&accept-language=vi&q='+encodeURIComponent(q));
+  return j.map(x=>({name:x.name||x.display_name.split(',')[0],sub:x.display_name.split(',').slice(1,5).join(','),p:[+x.lon,+x.lat]}))}
+async function srcGoong(q,c){
+  const j=await getJSON('https://rsapi.goong.io/Place/AutoComplete?api_key='+encodeURIComponent(CFG.goong)+'&limit=10&input='+encodeURIComponent(q)+'&location='+c[1]+','+c[0]);
+  return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
+async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
 async function search(q,full){
   const n=++qN;const c=me||map.getCenter().toArray();
   const m=q.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/);if(m){showList([{name:q,sub:'Tọa độ',p:[+m[2],+m[1]]}]);return}
-  let items=[];
-  try{const j=await getJSON(SV.photon+'?q='+encodeURIComponent(q)+'&limit=8&lat='+c[1]+'&lon='+c[0]);
-    items=j.features.map(f=>{const p=f.properties;return {name:p.name||[p.street,p.housenumber].filter(Boolean).join(' ')||q,sub:[p.housenumber&&p.street?p.housenumber+' '+p.street:p.street,p.district,p.city||p.county,p.state].filter(Boolean).join(', '),p:f.geometry.coordinates}})}catch(e){}
-  if((full||!items.length)&&n===qN){try{const j=await getJSON(SV.nomi+'search?format=json&limit=8&countrycodes=vn&accept-language=vi&q='+encodeURIComponent(q));
-    const more=j.map(x=>({name:x.name||x.display_name.split(',')[0],sub:x.display_name.split(',').slice(1,4).join(','),p:[+x.lon,+x.lat]}));items=items.concat(more.filter(a=>!items.some(b=>dist(a.p,b.p)<50)))}catch(e){}}
+  $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';
+  const errs=[];const run=(name,pr)=>pr.catch(e=>{errs.push(name+': '+(e.name==='AbortError'?'quá lâu':e.message));return []});
+  const jobs=[];
+  if(CFG.goong)jobs.push(run('Goong',srcGoong(q,c)));
+  jobs.push(run('Photon',srcPhoton(q,c)));
+  jobs.push(run('Nominatim',srcNomi(q)));
+  const lists=await Promise.all(jobs);
   if(n!==qN)return;
-  if(!items.length){$('res').innerHTML='<div class="it"><span>Không tìm thấy. Thử gõ tên đường + tỉnh/thành, hoặc giữ ngón tay trên bản đồ.</span></div>';return}
-  if(me)items.sort((a,b)=>dist(me,a.p)-dist(me,b.p)>200000?1:0);
+  const items=[];const addAll=(L,tag)=>{for(const a of L){if(!items.some(b=>a.p&&b.p&&dist(a.p,b.p)<60&&a.name===b.name)){if(tag)a.sub=(a.sub?a.sub+' · ':'')+tag;items.push(a)}}};
+  lists.forEach(L=>addAll(L));
+  if(!items.length){
+    const q2=q.replace(/^\s*(số\s*)?\d+[\w\/\-]*\s*,?\s*/i,'');
+    const tries=[];if(q2&&q2!==q)tries.push([q2,'gần đúng (bỏ số nhà)']);tries.push([bo_dau(q),'']);
+    for(const [qq,tag] of tries){const L=await Promise.all([run('Photon',srcPhoton(qq,c)),run('Nominatim',srcNomi(qq))]);if(n!==qN)return;L.forEach(x=>addAll(x,tag));if(items.length)break}
+  }
+  if(!items.length){
+    const net=errs.length>=jobs.length;
+    $('res').innerHTML='<div class="it"><span>'+(net?'Không kết nối được máy chủ tìm địa chỉ ('+esc(errs.join('; '))+'). Kiểm tra mạng rồi thử lại.':'Không tìm thấy "'+esc(q)+'". Thử gõ tên đường + tỉnh (VD: Trường Chinh, Quảng Ngãi), tên địa điểm, hoặc giữ ngón tay trên bản đồ để chọn.')+(CFG.goong?'':'<br>Bản đồ miễn phí còn thiếu nhiều số nhà ở Việt Nam. Muốn tìm chính xác hơn, nhập khoá Goong trong ⚙ Cài đặt.')+'</span></div>';return}
+  items.forEach(x=>x.d=x.p?dist(c,x.p):(x.pid?-1:5e5));items.sort((a,b)=>a.d-b.d);
   showList(items);
 }
 $('q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();$('planBox').classList.add('hide');if(v.length<2){showRecent();return}qT=setTimeout(()=>search(v),450)});
+$('bQ').onclick=()=>{clearTimeout(qT);const v=$('q').value.trim();if(v.length>=2)search(v,true)};
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(qT);search(e.target.value.trim(),true)}});
 $('q').addEventListener('focus',()=>{if(!$('q').value)showRecent()});
 function showRecent(){const r=LS.get('recent',[]);if(!r.length){$('res').innerHTML='';return}$('res').innerHTML='<div style="font-size:12px;color:var(--mu);padding:6px 8px">Gần đây</div>';const box=document.createElement('div');$('res').appendChild(box);r.forEach(x=>{const el=document.createElement('div');el.className='it';el.innerHTML='<b>🕘 '+esc(x.name)+'</b><span>'+esc(x.sub||'')+'</span>';el.onclick=()=>planTo(x);box.appendChild(el)})}
@@ -602,9 +625,15 @@ $('bEnd').onclick=()=>{if(confirm('Kết thúc dẫn đường?'))endNav()};
 
 
 /* ================= CÀI ĐẶT ================= */
-const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true},LS.get('cfg',{}));
+const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true,goong:'',camSrv:''},LS.get('cfg',{}));
 function saveCfg(){LS.set('cfg',CFG)}
-let myCams=LS.get('mycams',[]);
+let myCams=LS.get('mycams',[]),sharedCams=LS.get('sharedcams',[]);
+/* camera chung: máy chủ Google Apps Script của MachTech (miễn phí) */
+async function loadShared(force){
+  if(!CFG.camSrv)return;const t=LS.get('sharedAt',0);if(!force&&Date.now()-t<6*3600e3&&sharedCams.length)return;
+  try{const j=await getJSON(CFG.camSrv+'?a=list');if(j.ok){sharedCams=j.c.map(x=>({p:[x[0],x[1]],h:x[2]<0?null:x[2],n:x[3],s:1}));LS.set('sharedcams',sharedCams);LS.set('sharedAt',Date.now());if(route){addUserCams(route);drawEv()}}}catch(e){console.warn('camSrv',e)}
+}
+function postShared(body){if(!CFG.camSrv)return Promise.resolve(null);return fetch(CFG.camSrv,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({dev:BQ.maMay()},body))}).then(r=>r.json()).catch(()=>null)}
 
 /* ================= BIỂU TƯỢNG CẢNH BÁO ================= */
 const SVG={
@@ -639,7 +668,7 @@ function alongOf(p,maxD,from){
   return best.d<=maxD?best:null;
 }
 function addUserCams(r){
-  for(const c of myCams){const a=alongOf(c.p,30);if(a&&(c.h==null||angDiff(c.h,a.h)<60)&&!r.ev.some(e=>e.k==='cam'&&Math.abs(e.at-a.at)<40))r.ev.push({k:'cam',p:c.p,at:a.at,user:1})}
+  for(const c of myCams.concat(sharedCams)){const a=alongOf(c.p,30);if(a&&(c.h==null||angDiff(c.h,a.h)<60)&&!r.ev.some(e=>e.k==='cam'&&Math.abs(e.at-a.at)<40))r.ev.push({k:'cam',p:c.p,at:a.at,user:1,shared:c.s})}
   r.ev.sort((a,b)=>a.at-b.at);
 }
 async function enrich(r){
@@ -649,11 +678,12 @@ async function enrich(r){
   // lấy mẫu tuyến mỗi ~150 m, chia đoạn ~18 km
   const c=r.coords,samp=[];let last=-1e9;
   for(let i=0;i<c.length;i++){if(r.cum[i]-last>=150||i===c.length-1){samp.push(i);last=r.cum[i]}}
-  for(let k=0;k<samp.length-1;k+=120){
+  r.osmOk=0;r.osmErr=0;r.osmTot=Math.ceil((samp.length-1)/60);evStatus(r);
+  for(let k=0;k<samp.length-1;k+=60){
     if(route!==r)return;
-    const ids=samp.slice(k,k+121);const poly=ids.map(i=>c[i][1].toFixed(5)+','+c[i][0].toFixed(5)).join(',');
+    const ids=samp.slice(k,k+61);const poly=ids.map(i=>c[i][1].toFixed(5)+','+c[i][0].toFixed(5)).join(',');
     const q='[out:json][timeout:25];(node(around:35,'+poly+')[highway~"^(speed_camera|traffic_signals)$"];node(around:35,'+poly+')[man_made=surveillance][~"^surveillance"~"traffic"];node(around:35,'+poly+')[traffic_sign];way(around:12,'+poly+')[highway][~"^(maxspeed|overtaking)"~"."];);out tags geom qt;';
-    let j;try{j=await overpass(q)}catch(e){console.warn('overpass',e);continue}
+    let j;try{j=await overpass(q);r.osmOk++}catch(e){console.warn('overpass',e);r.osmErr++;evStatus(r);continue}
     if(route!==r)return;
     const i0=ids[0],i1=ids[ids.length-1];
     // các điểm: camera, đèn, biển
@@ -683,9 +713,15 @@ async function enrich(r){
       const ms=parseMs(best.fw?(t['maxspeed:forward']||t.maxspeed):(t['maxspeed:backward']||t.maxspeed));if(ms)r.lim2[i]=ms;
       const ov=best.fw?(t['overtaking:forward']||t.overtaking):(t['overtaking:backward']||t.overtaking);if(ov==='no')r.nov[i]=1;
     }
-    drawEv();
-    await new Promise(z=>setTimeout(z,800));
+    drawEv();evStatus(r);
+    await new Promise(z=>setTimeout(z,600));
   }
+}
+function evStatus(r){
+  if(route!==r)return;const n=k=>r.ev.filter(e=>e.k===k).length;
+  let t='Dọc tuyến: '+n('cam')+' camera, '+n('light')+' đèn giao thông'+(r.nov&&r.nov.some(x=>x)?' , có đoạn cấm vượt':'');
+  if(r.osmTot){if(r.osmOk+r.osmErr<r.osmTot)t+=' · đang tải '+(r.osmOk+r.osmErr)+'/'+r.osmTot;else if(r.osmErr)t+=' · '+r.osmErr+'/'+r.osmTot+' phần không tải được (máy chủ bận)';}
+  $('sE').textContent=t;
 }
 function limAt(i){
   if(!route)return null;let v=null;
@@ -741,6 +777,7 @@ $('bCam').onclick=()=>{
   myCams.push({p:[+p[0].toFixed(6),+p[1].toFixed(6)],h:Math.round(meHead),t:Date.now()});LS.set('mycams',myCams);
   if(route){addUserCams(route);drawEv()}
   beep(990,1);toast('Đã lưu camera tại đây ('+myCams.length+' camera của bạn)');
+  postShared({a:'add',p:myCams[myCams.length-1].p,h:Math.round(meHead)}).then(j=>{if(j&&j.ok)toast('Đã gửi camera lên danh sách chung')});
 };
 
 /* ================= BẢN QUYỀN: dùng thử 7 ngày + key theo mã máy ================= */
@@ -800,6 +837,11 @@ function openSet(sec){
   '<div class="sw"><span>Tải dữ liệu từ OpenStreetMap<small>Camera, đèn, biển báo, tốc độ dọc tuyến</small></span>'+tg('osm',CFG.osm)+'</div>'+
   '<div class="sw"><span>Camera bạn tự thêm: <b>'+myCams.length+'</b><small>Khi đang chạy, bấm nút 📷 bên trái để lưu camera tại chỗ</small></span></div>'+
   '<div class="row"><button class="sbtn" id="sExp" style="flex:1">Gửi danh sách</button><button class="sbtn" id="sImp" style="flex:1">Nhập danh sách</button><button class="sbtn" id="sDel">Xoá hết</button></div>'+
+  '<div class="sw"><span>Camera chung: <b>'+sharedCams.length+'</b><small>Máy chủ camera chung (mọi người cùng góp). Dán link máy chủ MachTech gửi</small></span></div>'+
+  '<input id="sSrv" class="lic" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(CFG.camSrv)+'">'+
+  '<h3>Tìm địa chỉ</h3>'+
+  '<div class="sw"><span>Khoá Goong (tuỳ chọn)<small>Tìm số nhà ở Việt Nam chính xác hơn. Đăng ký ở goong.io, có phí theo lượt sau khi hết tiền tặng</small></span></div>'+
+  '<input id="sGoong" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Goong (để trống = chỉ dùng miễn phí)" value="'+esc(CFG.goong)+'">'+
   '<h3 id="s-bq">Bản quyền</h3>'+
   '<div class="sw"><span>'+BQ.trangThai()+'</span></div>'+
   '<div style="margin-top:8px;color:var(--mu);font-size:13px">Mã máy (gửi mã này để mua key)</div>'+
@@ -814,6 +856,8 @@ function openSet(sec){
   B.querySelectorAll('input[data-r]').forEach(el=>el.oninput=()=>{const k=el.dataset.r;CFG[k]=+el.value;saveCfg();$({rate:'vR',pitch:'vP',vol:'vV'}[k]).textContent=CFG[k]});
   $('sVoice').onchange=e=>{CFG.voice=e.target.value;saveCfg();pickVoice();testVoice()};
   $('sTest').onclick=testVoice;
+  $('sSrv').onchange=e=>{CFG.camSrv=e.target.value.trim();saveCfg();loadShared(true).then(()=>toast('Đã tải '+sharedCams.length+' camera chung'))};
+  $('sGoong').onchange=e=>{CFG.goong=e.target.value.trim();saveCfg();toast(CFG.goong?'Đã lưu khoá Goong':'Đã bỏ khoá Goong')};
   $('sClose').onclick=()=>$('set').classList.add('hide');
   $('set').onclick=e=>{if(e.target.id==='set')$('set').classList.add('hide')};
   $('sCopy').onclick=()=>{const m=BQ.maMay();navigator.clipboard?navigator.clipboard.writeText(m).then(()=>toast('Đã copy mã máy')):toast(m)};
@@ -826,6 +870,7 @@ function openSet(sec){
 function testVoice(){unlockAudio();speak('Sau 300 mét, rẽ phải vào đường Trường Chinh. Phía trước có camera phạt nguội, giới hạn 60 ki lô mét trên giờ.',true)}
 $('bSet').onclick=()=>openSet();
 BQ.batDau();
+loadShared();
 
 startGPS();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
