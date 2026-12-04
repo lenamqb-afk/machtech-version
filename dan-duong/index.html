@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.2.1',HOTLINE='0911337373';
+const PHIEN_BAN='1.2.2',HOTLINE='0911337373';
 document.getElementById('ver').textContent=PHIEN_BAN;
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem('dd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('dd_'+k,JSON.stringify(v))}catch(e){}}};
@@ -573,6 +573,7 @@ async function search(q,full){
   const n=++qN;const c=me||map.getCenter().toArray();
   const m=q.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/);if(m){showList([{name:q,sub:'Tọa độ',p:[+m[2],+m[1]]}]);return}
   const gm=parseMapLink(q);if(gm){showList([gm]);return}
+  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)&&CFG.camSrv){$('res').innerHTML='<div class="it"><span>Đang mở link…</span></div>';try{const u=q.match(/https?:\/\/\S+/)[0];const j=await getJSON(CFG.camSrv+'?a=link&u='+encodeURIComponent(u));const g=j.ok&&parseMapLink(j.url||'');if(g){showList([g]);return}}catch(e){}}
   if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)){$('res').innerHTML='<div class="it"><span>Link rút gọn của Google Maps không đọc được toạ độ. Trong Google Maps: giữ ngón tay lên điểm ghim → toạ độ hiện ở ô tìm kiếm (VD 17.4521, 106.6123) → chạm để copy → dán vào đây.</span></div>';return}
   const sv=LS.get('places',[]).filter(x=>bo_dau(x.name).toLowerCase().includes(bo_dau(q).toLowerCase()));
   $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';

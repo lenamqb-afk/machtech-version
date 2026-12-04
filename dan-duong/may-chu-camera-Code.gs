@@ -21,6 +21,17 @@ var GAN = 30; // mét: 2 camera gần hơn thế coi là một
 
 function doGet(e) {
   var a = (e && e.parameter && e.parameter.a) || 'list';
+  if (a === 'link') { // mở link rút gọn Google Maps (maps.app.goo.gl) để app đọc toạ độ
+    var u = String(e.parameter.u || '');
+    if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//.test(u)) return json_({ ok: false, err: 'Link không hợp lệ' });
+    for (var i = 0; i < 5; i++) {
+      var r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true });
+      var loc = r.getHeaders()['Location'] || r.getHeaders()['location'];
+      if (!loc) break; u = loc;
+      if (/!3d|@-?\d/.test(u)) break;
+    }
+    return json_({ ok: true, url: u });
+  }
   if (a === 'list') {
     var d = doc_();
     return json_({ ok: true, n: d.c.length, c: d.c.map(function (x) { return [x.lon, x.lat, x.h == null ? -1 : x.h, x.n]; }) });
