@@ -244,7 +244,7 @@ body.nav #plan{display:none}
   <div id="planBox" class="hide">
     <div class="veh" id="veh"><span data-v="car" class="on">🚗 Ô tô</span><span data-v="moto">🛵 Xe máy</span><span data-v="foot">🚶 Đi bộ</span></div>
     <div id="sum"><div class="tt" id="sT"></div><div class="mm" id="sM"></div><div style="font-size:13px;color:var(--mu)" id="sV"></div><div style="font-size:13px;color:#ffd34d;margin-top:4px" id="sE"></div></div>
-    <div class="row"><button class="bb" id="bGo">▶ Bắt đầu</button><button class="bb g" id="bSim">Chạy thử</button></div>
+    <div class="row"><button class="bb" id="bGo">▶ Bắt đầu</button><button class="bb g" id="bSim">Chạy thử</button><button class="bb g" id="bSave" style="flex:0 0 56px" title="Lưu địa điểm">⭐</button></div>
   </div>
   <div class="ft">MachTech Dẫn Đường <span id="ver"></span> · Giữ ngón tay trên bản đồ để chọn điểm đến</div>
 </div>
@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.2.0',HOTLINE='0911337373';
+const PHIEN_BAN='1.2.1',HOTLINE='0911337373';
 document.getElementById('ver').textContent=PHIEN_BAN;
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem('dd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('dd_'+k,JSON.stringify(v))}catch(e){}}};
@@ -563,9 +563,18 @@ async function srcGoong(q,c){
   const j=await getJSON('https://rsapi.goong.io/Place/AutoComplete?api_key='+encodeURIComponent(CFG.goong)+'&limit=10&input='+encodeURIComponent(q)+'&location='+c[1]+','+c[0]);
   return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
 async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
+function parseMapLink(t){
+  let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/geo:(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if(!m)return null;const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180)return null;
+  let name='Điểm từ link bản đồ';const nm=t.match(/\/place\/([^\/@?]+)/);if(nm){try{name=decodeURIComponent(nm[1].replace(/\+/g,' '))}catch(e){}}
+  return {name,sub:lat.toFixed(5)+', '+lon.toFixed(5),p:[lon,lat]};
+}
 async function search(q,full){
   const n=++qN;const c=me||map.getCenter().toArray();
   const m=q.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/);if(m){showList([{name:q,sub:'Tọa độ',p:[+m[2],+m[1]]}]);return}
+  const gm=parseMapLink(q);if(gm){showList([gm]);return}
+  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)){$('res').innerHTML='<div class="it"><span>Link rút gọn của Google Maps không đọc được toạ độ. Trong Google Maps: giữ ngón tay lên điểm ghim → toạ độ hiện ở ô tìm kiếm (VD 17.4521, 106.6123) → chạm để copy → dán vào đây.</span></div>';return}
+  const sv=LS.get('places',[]).filter(x=>bo_dau(x.name).toLowerCase().includes(bo_dau(q).toLowerCase()));
   $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';
   const errs=[];const run=(name,pr)=>pr.catch(e=>{errs.push(name+': '+(e.name==='AbortError'?'quá lâu':e.message));return []});
   const jobs=[];
@@ -575,7 +584,7 @@ async function search(q,full){
   const lists=await Promise.all(jobs);
   if(n!==qN)return;
   const items=[];const addAll=(L,tag)=>{for(const a of L){if(!items.some(b=>a.p&&b.p&&dist(a.p,b.p)<60&&a.name===b.name)){if(tag)a.sub=(a.sub?a.sub+' · ':'')+tag;items.push(a)}}};
-  lists.forEach(L=>addAll(L));
+  addAll(sv.map(x=>Object.assign({},x,{sub:'⭐ Đã lưu'})));lists.forEach(L=>addAll(L));
   if(!items.length){
     const q2=q.replace(/^\s*(số\s*)?\d+[\w\/\-]*\s*,?\s*/i,'');
     const tries=[];if(q2&&q2!==q)tries.push([q2,'gần đúng (bỏ số nhà)']);tries.push([bo_dau(q),'']);
@@ -589,6 +598,7 @@ async function search(q,full){
 }
 $('q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();$('planBox').classList.add('hide');if(v.length<2){showRecent();return}qT=setTimeout(()=>search(v),450)});
 $('bQ').onclick=()=>{clearTimeout(qT);const v=$('q').value.trim();if(v.length>=2)search(v,true)};
+$('q').addEventListener('paste',()=>setTimeout(()=>{const v=$('q').value.trim();if(v.length>=2){clearTimeout(qT);search(v,true)}},50));
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(qT);search(e.target.value.trim(),true)}});
 $('q').addEventListener('focus',()=>{if(!$('q').value)showRecent()});
 function showRecent(){const r=LS.get('recent',[]);if(!r.length){$('res').innerHTML='';return}$('res').innerHTML='<div style="font-size:12px;color:var(--mu);padding:6px 8px">Gần đây</div>';const box=document.createElement('div');$('res').appendChild(box);r.forEach(x=>{const el=document.createElement('div');el.className='it';el.innerHTML='<b>🕘 '+esc(x.name)+'</b><span>'+esc(x.sub||'')+'</span>';el.onclick=()=>planTo(x);box.appendChild(el)})}
@@ -621,6 +631,7 @@ $('veh').onclick=e=>{const v=e.target.dataset.v;if(!v)return;veh=v;LS.set('veh',
 [...$('lyr').children].forEach(x=>x.classList.toggle('on',x.dataset.s===styleKey));
 $('bGo').onclick=()=>{startNav(false)};
 $('bSim').onclick=()=>{startNav(true)};
+$('bSave').onclick=()=>{if(!dest)return;const n=prompt('Tên để lưu (lần sau gõ tên này là ra):',dest.name);if(!n)return;const L=LS.get('places',[]).filter(x=>x.name!==n);L.unshift({name:n.trim(),sub:dest.sub||'',p:dest.p});LS.set('places',L.slice(0,200));toast('Đã lưu "'+n+'"')};
 $('bEnd').onclick=()=>{if(confirm('Kết thúc dẫn đường?'))endNav()};
 
 
