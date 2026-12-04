@@ -9,3 +9,9 @@ App dẫn đường bản đồ 3D chạy trên trình duyệt điện thoại, 
 - Giọng nói: Web Speech API, giọng vi-VN có sẵn trên máy
 
 Các máy chủ công khai miễn phí có giới hạn lượt dùng, hợp cho dùng thử/ít người. Khi bán cho nhiều người nên tự dựng OSRM/Valhalla + tile.
+
+## 1.1.0
+- Cảnh báo tốc độ (bíp, giọng, nháy đỏ), báo trước biển giới hạn mới, giới hạn mặc định, xe máy tối đa 70.
+- Camera phạt nguội, đèn giao thông, biển/đoạn cấm vượt lấy từ OpenStreetMap qua Overpass (miễn phí); người dùng tự thêm camera, gửi/nhập danh sách.
+- Cài đặt giọng đọc: chọn giọng, tốc độ, cao độ, âm lượng, chuông, nghe thử.
+- Bản quyền: dùng thử 7 ngày, key ECDSA gắn mã máy (mã app 0x44). Khoá bí mật + công cụ tạo key KHÔNG để trong repo.
