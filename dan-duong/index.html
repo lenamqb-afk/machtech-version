@@ -215,7 +215,7 @@ body.nav #plan{display:none}
   <div class="btn hide" id="bCam" title="Báo camera tại đây"><svg viewBox="0 0 24 24"><path d="M4 7h11l3-3v12l-3-3H4z"/><path d="M8 13v6H6v-6z"/><path d="M19 5h2v2h-2zM21 9h2v2h-2z" fill="#ffd34d"/></svg></div>
 </div>
 <div id="lyr" class="pn hide">
-  <div data-s="liberty" class="on">Bản đồ</div><div data-s="bright">Sáng</div><div data-s="dark">Ban đêm</div><div data-s="sat">Vệ tinh</div>
+  <div data-s="liberty" class="on">Bản đồ</div><div data-s="bright">Sáng</div><div data-s="dark">Ban đêm</div><div data-s="sat">Vệ tinh</div><div data-s="vm" class="vmo">Vietmap</div><div data-s="vmh" class="vmo">Vietmap vệ tinh</div>
 </div>
 
 <div id="zc"><div id="zi">+</div><div id="zo">−</div></div>
@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.2.3',HOTLINE='0911337373';
+const PHIEN_BAN='1.3.0',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -323,7 +323,9 @@ function icon(s,sz){
 
 /* ================= BẢN ĐỒ ================= */
 let mode3D=LS.get('3d',true),styleKey=LS.get('style','liberty'),muted=LS.get('mute',false),veh=LS.get('veh','car');
+const vmKey=()=>(LS.get('cfg',{}).vmKey||'').trim();
 function styleFor(k){
+  if((k==='vm'||k==='vmh')&&vmKey())return 'https://maps.vietmap.vn/maps/styles/'+(k==='vm'?'tm':'hm')+'/style.json?apikey='+encodeURIComponent(vmKey());
   if(k==='sat')return {version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{s:{type:'raster',tiles:[SV.sat],tileSize:256,maxzoom:19,attribution:'Ảnh © Esri, Maxar'}},layers:[{id:'s',type:'raster',source:'s'}]};
   return SV.style[k]||SV.style.liberty;
 }
@@ -402,9 +404,21 @@ function camera(c,h){
 
 /* ================= TÌM ĐƯỜNG ================= */
 async function getRoute(from,to,v){
+  if(vmKey()&&v!=='foot'){try{return await vietmapRoute(from,to,v==='moto'?'motorcycle':'car')}catch(e){console.warn('vietmap',e)}}
   if(v==='moto'){try{return await valhalla(from,to,'motor_scooter')}catch(e){console.warn('valhalla',e)}}
   if(v==='foot'){try{return await osrm(from,to,SV.osrm.foot)}catch(e){try{return await valhalla(from,to,'pedestrian')}catch(e2){}}}
   try{return await osrm(from,to,SV.osrm.car)}catch(e){console.warn('osrm',e);return await valhalla(from,to,v==='foot'?'pedestrian':v==='moto'?'motor_scooter':'auto')}
+}
+// Vietmap Route v4 (GraphHopper sign codes)
+const VMS={'-98':['turn','uturn'],'-8':['turn','uturn'],'8':['turn','uturn'],'-7':['fork','left'],'7':['fork','right'],'-6':['exit roundabout'],'6':['roundabout'],'-3':['turn','sharp left'],'-2':['turn','left'],'-1':['turn','slight left'],'0':['continue','straight'],'1':['turn','slight right'],'2':['turn','right'],'3':['turn','sharp right'],'4':['arrive'],'5':['arrive']};
+async function vietmapRoute(a,b,vehicle){
+  const u='https://maps.vietmap.vn/api/route/v4?apikey='+encodeURIComponent(vmKey())+'&point='+a[1]+','+a[0]+'&point='+b[1]+','+b[0]+'&vehicle='+vehicle+'&points_encoded=false';
+  const j=await getJSON(u);if(j.code&&j.code!=='OK')throw new Error(j.code+' '+(j.messages||''));
+  const pth=j.paths[0],coords=pth.points.coordinates;
+  const steps=pth.instructions.map((ins,i)=>{const t=VMS[String(ins.sign)]||['continue','straight'];return {type:i===0?'depart':t[0],mod:t[1],name:ins.street_name||'',idx:ins.interval[0],loc:coords[ins.interval[0]],dur:ins.time/1000,dist:ins.distance,vt:ins.text}});
+  const r=build(coords,steps,pth.distance,pth.time/1000,null,'Vietmap');
+  for(const s of r.steps)if(s.vt&&s.type!=='depart'&&s.type!=='arrive')s.text=s.vt.charAt(0).toUpperCase()+s.vt.slice(1);
+  return r;
 }
 async function osrm(a,b,base){
   const u=base+a[0]+','+a[1]+';'+b[0]+','+b[1]+'?overview=full&geometries=geojson&steps=true&annotations=maxspeed&continue_straight=false';
@@ -439,7 +453,7 @@ async function planTo(d){
   try{route=await getRoute(me,d.p,veh)}catch(e){$('sM').innerHTML='<small>Không tìm được đường ('+e.message+'). Kiểm tra mạng rồi thử lại.</small>';return}
   drawRoute();enrich(route);
   $('sM').innerHTML=fmtT(route.duration)+' <small>· '+fmtD(route.distance)+'</small>';
-  $('sV').textContent='Theo '+(route.steps.length-1)+' hướng dẫn · dữ liệu '+route.src+' / OpenStreetMap';
+  $('sV').textContent='Theo '+(route.steps.length-1)+' hướng dẫn · dữ liệu '+route.src+(route.src==='Vietmap'?'':' / OpenStreetMap');
   const b=new maplibregl.LngLatBounds();route.coords.forEach(c=>b.extend(c));
   map.fitBounds(b,{padding:{top:80,bottom:60,left:Math.min(440,innerWidth*.5),right:60},pitch:mode3D?45:0,bearing:0,duration:800});
   mini.fitBounds(b,{padding:16,duration:0});
@@ -552,7 +566,7 @@ clock();setInterval(clock,10000);
 let qT,qN=0;
 function showList(items){
   $('res').innerHTML=items.map((x,i)=>'<div class="it" data-i="'+i+'"><b>'+esc(x.name)+'</b><span>'+esc(x.sub||'')+(me&&x.p?' · '+fmtD(dist(me,x.p)):'')+'</span></div>').join('');
-  $('res').querySelectorAll('.it').forEach(el=>el.onclick=async()=>{const it=items[+el.dataset.i];if(!it.p){try{it.p=await goongPoint(it)}catch(e){toast('Không lấy được toạ độ: '+e.message);return}}planTo(it)});
+  $('res').querySelectorAll('.it').forEach(el=>el.onclick=async()=>{const it=items[+el.dataset.i];if(!it.p){try{it.p=it.vref?await vmPoint(it):await goongPoint(it)}catch(e){toast('Không lấy được toạ độ: '+e.message);return}}planTo(it)});
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 const VNBOX='102.1,8.2,109.7,23.4';
@@ -564,6 +578,10 @@ async function srcNomi(q){const j=await getJSON(SV.nomi+'search?format=json&limi
 async function srcGoong(q,c){
   const j=await getJSON('https://rsapi.goong.io/Place/AutoComplete?api_key='+encodeURIComponent(CFG.goong)+'&limit=10&input='+encodeURIComponent(q)+'&location='+c[1]+','+c[0]);
   return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
+async function srcVietmap(q,c){
+  const j=await getJSON('https://maps.vietmap.vn/api/autocomplete/v4?apikey='+encodeURIComponent(CFG.vmKey)+'&display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
+  return (Array.isArray(j)?j:(j.data||[])).map(x=>({name:x.name||x.display,sub:x.address||x.display||'',vref:x.ref_id,p:null}))}
+async function vmPoint(it){const j=await getJSON('https://maps.vietmap.vn/api/place/v4?apikey='+encodeURIComponent(CFG.vmKey)+'&refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
 async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
 function parseMapLink(t){
   let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/geo:(-?\d+\.\d+),(-?\d+\.\d+)/);
@@ -581,6 +599,7 @@ async function search(q,full){
   $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';
   const errs=[];const run=(name,pr)=>pr.catch(e=>{errs.push(name+': '+(e.name==='AbortError'?'quá lâu':e.message));return []});
   const jobs=[];
+  if(CFG.vmKey)jobs.push(run('Vietmap',srcVietmap(q,c)));
   if(CFG.goong)jobs.push(run('Goong',srcGoong(q,c)));
   jobs.push(run('Photon',srcPhoton(q,c)));
   jobs.push(run('Nominatim',srcNomi(q)));
@@ -596,7 +615,7 @@ async function search(q,full){
   if(!items.length){
     const net=errs.length>=jobs.length;
     $('res').innerHTML='<div class="it"><span>'+(net?'Không kết nối được máy chủ tìm địa chỉ ('+esc(errs.join('; '))+'). Kiểm tra mạng rồi thử lại.':'Không tìm thấy "'+esc(q)+'". Thử gõ tên đường + tỉnh (VD: Trường Chinh, Quảng Ngãi), tên địa điểm, hoặc giữ ngón tay trên bản đồ để chọn.')+(CFG.goong?'':'<br>Bản đồ miễn phí còn thiếu nhiều số nhà ở Việt Nam. Muốn tìm chính xác hơn, nhập khoá Goong trong ⚙ Cài đặt.')+'</span></div>';return}
-  items.forEach(x=>x.d=x.p?dist(c,x.p):(x.pid?-1:5e5));items.sort((a,b)=>a.d-b.d);
+  items.forEach(x=>x.d=x.p?dist(c,x.p):(x.vref?-2:x.pid?-1:5e5));items.sort((a,b)=>a.d-b.d);
   showList(items);
 }
 $('q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();$('planBox').classList.add('hide');if(v.length<2){showRecent();return}qT=setTimeout(()=>search(v),450)});
@@ -639,7 +658,7 @@ $('bEnd').onclick=()=>{if(confirm('Kết thúc dẫn đường?'))endNav()};
 
 
 /* ================= CÀI ĐẶT ================= */
-const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true,goong:'',camSrv:''},LS.get('cfg',{}));
+const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true,goong:'',camSrv:'',vmKey:''},LS.get('cfg',{}));
 function saveCfg(){LS.set('cfg',CFG)}
 let myCams=LS.get('mycams',[]),sharedCams=LS.get('sharedcams',[]);
 /* camera chung: máy chủ Google Apps Script của MachTech (miễn phí) */
@@ -854,6 +873,8 @@ function openSet(sec){
   '<div class="sw"><span>Camera chung: <b>'+sharedCams.length+'</b><small>Máy chủ camera chung (mọi người cùng góp). Dán link máy chủ MachTech gửi</small></span></div>'+
   '<input id="sSrv" class="lic" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Mặc định: máy chủ MachTech" value="'+esc(CFG.camSrv)+'">'+
   '<h3>Tìm địa chỉ</h3>'+
+  '<div class="sw"><span>Khoá Vietmap (khuyên dùng)<small>Tìm số nhà, quán xá, đường cho xe máy theo dữ liệu Việt Nam, bản đồ Vietmap. Đăng ký ở maps.vietmap.vn (tặng 60.000 lượt)</small></span></div>'+
+  '<input id="sVm" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Vietmap" value="'+esc(CFG.vmKey)+'">'+
   '<div class="sw"><span>Khoá Goong (tuỳ chọn)<small>Tìm số nhà ở Việt Nam chính xác hơn. Đăng ký ở goong.io, có phí theo lượt sau khi hết tiền tặng</small></span></div>'+
   '<input id="sGoong" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Goong (để trống = chỉ dùng miễn phí)" value="'+esc(CFG.goong)+'">'+
   '<h3 id="s-bq">Bản quyền</h3>'+
@@ -871,6 +892,7 @@ function openSet(sec){
   $('sVoice').onchange=e=>{CFG.voice=e.target.value;saveCfg();pickVoice();testVoice()};
   $('sTest').onclick=testVoice;
   $('sSrv').onchange=e=>{CFG.camSrv=e.target.value.trim();saveCfg();loadShared(true).then(()=>toast('Đã tải '+sharedCams.length+' camera chung'))};
+  $('sVm').onchange=e=>{CFG.vmKey=e.target.value.trim();saveCfg();vmUi();toast(CFG.vmKey?'Đã lưu khoá Vietmap':'Đã bỏ khoá Vietmap')};
   $('sGoong').onchange=e=>{CFG.goong=e.target.value.trim();saveCfg();toast(CFG.goong?'Đã lưu khoá Goong':'Đã bỏ khoá Goong')};
   $('sClose').onclick=()=>$('set').classList.add('hide');
   $('set').onclick=e=>{if(e.target.id==='set')$('set').classList.add('hide')};
@@ -885,6 +907,8 @@ function testVoice(){unlockAudio();speak('Sau 300 mét, rẽ phải vào đườ
 $('bSet').onclick=()=>openSet();
 BQ.batDau();
 loadShared();
+function vmUi(){document.querySelectorAll('.vmo').forEach(el=>el.classList.toggle('hide',!vmKey()))}
+vmUi();
 
 startGPS();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
