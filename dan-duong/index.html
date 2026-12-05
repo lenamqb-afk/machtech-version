@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.3.0',HOTLINE='0911337373';
+const PHIEN_BAN='1.3.1',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -323,7 +323,8 @@ function icon(s,sz){
 
 /* ================= BẢN ĐỒ ================= */
 let mode3D=LS.get('3d',true),styleKey=LS.get('style','liberty'),muted=LS.get('mute',false),veh=LS.get('veh','car');
-const vmKey=()=>(LS.get('cfg',{}).vmKey||'').trim();
+const VM_KEY='5b37dca5f1ce5a5e0ce66d2ac90adc7711ccc7169c81574d';
+const vmKey=()=>(LS.get('cfg',{}).vmKey||'').trim()||VM_KEY;
 function styleFor(k){
   if((k==='vm'||k==='vmh')&&vmKey())return 'https://maps.vietmap.vn/maps/styles/'+(k==='vm'?'tm':'hm')+'/style.json?apikey='+encodeURIComponent(vmKey());
   if(k==='sat')return {version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{s:{type:'raster',tiles:[SV.sat],tileSize:256,maxzoom:19,attribution:'Ảnh © Esri, Maxar'}},layers:[{id:'s',type:'raster',source:'s'}]};
@@ -579,9 +580,9 @@ async function srcGoong(q,c){
   const j=await getJSON('https://rsapi.goong.io/Place/AutoComplete?api_key='+encodeURIComponent(CFG.goong)+'&limit=10&input='+encodeURIComponent(q)+'&location='+c[1]+','+c[0]);
   return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
 async function srcVietmap(q,c){
-  const j=await getJSON('https://maps.vietmap.vn/api/autocomplete/v4?apikey='+encodeURIComponent(CFG.vmKey)+'&display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
+  const j=await getJSON('https://maps.vietmap.vn/api/autocomplete/v4?apikey='+encodeURIComponent(vmKey())+'&display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
   return (Array.isArray(j)?j:(j.data||[])).map(x=>({name:x.name||x.display,sub:x.address||x.display||'',vref:x.ref_id,p:null}))}
-async function vmPoint(it){const j=await getJSON('https://maps.vietmap.vn/api/place/v4?apikey='+encodeURIComponent(CFG.vmKey)+'&refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
+async function vmPoint(it){const j=await getJSON('https://maps.vietmap.vn/api/place/v4?apikey='+encodeURIComponent(vmKey())+'&refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
 async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
 function parseMapLink(t){
   let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/geo:(-?\d+\.\d+),(-?\d+\.\d+)/);
@@ -599,7 +600,7 @@ async function search(q,full){
   $('res').innerHTML='<div class="it"><span>Đang tìm…</span></div>';
   const errs=[];const run=(name,pr)=>pr.catch(e=>{errs.push(name+': '+(e.name==='AbortError'?'quá lâu':e.message));return []});
   const jobs=[];
-  if(CFG.vmKey)jobs.push(run('Vietmap',srcVietmap(q,c)));
+  if(vmKey())jobs.push(run('Vietmap',srcVietmap(q,c)));
   if(CFG.goong)jobs.push(run('Goong',srcGoong(q,c)));
   jobs.push(run('Photon',srcPhoton(q,c)));
   jobs.push(run('Nominatim',srcNomi(q)));
@@ -874,7 +875,7 @@ function openSet(sec){
   '<input id="sSrv" class="lic" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Mặc định: máy chủ MachTech" value="'+esc(CFG.camSrv)+'">'+
   '<h3>Tìm địa chỉ</h3>'+
   '<div class="sw"><span>Khoá Vietmap (khuyên dùng)<small>Tìm số nhà, quán xá, đường cho xe máy theo dữ liệu Việt Nam, bản đồ Vietmap. Đăng ký ở maps.vietmap.vn (tặng 60.000 lượt)</small></span></div>'+
-  '<input id="sVm" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Vietmap" value="'+esc(CFG.vmKey)+'">'+
+  '<input id="sVm" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Mặc định: khoá MachTech" value="'+esc(CFG.vmKey)+'">'+
   '<div class="sw"><span>Khoá Goong (tuỳ chọn)<small>Tìm số nhà ở Việt Nam chính xác hơn. Đăng ký ở goong.io, có phí theo lượt sau khi hết tiền tặng</small></span></div>'+
   '<input id="sGoong" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--bd)" placeholder="Dán API key Goong (để trống = chỉ dùng miễn phí)" value="'+esc(CFG.goong)+'">'+
   '<h3 id="s-bq">Bản quyền</h3>'+
