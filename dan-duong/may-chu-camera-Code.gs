@@ -18,9 +18,17 @@
 var TEN_FILE = 'danduong-camera.json';
 var MA_QUAN_LY = 'doi-ma-nay-di-456';
 var GAN = 30; // mét: 2 camera gần hơn thế coi là một
+var VM_KEY = '5b37dca5f1ce5a5e0ce66d2ac90adc7711ccc7169c81574d'; // khoá Vietmap của MachTech
 
 function doGet(e) {
   var a = (e && e.parameter && e.parameter.a) || 'list';
+  if (a === 'vm') { // chuyển tiếp lời gọi Vietmap (app trên web bị chặn gọi thẳng)
+    var p = String(e.parameter.p || '');
+    if (['autocomplete/v4', 'place/v4', 'route/v4', 'reverse/v4', 'search/v4'].indexOf(p) < 0) return json_({ ok: false, err: 'API không cho phép' });
+    var k = e.parameter.k || VM_KEY;
+    var r = UrlFetchApp.fetch('https://maps.vietmap.vn/api/' + p + '?apikey=' + encodeURIComponent(k) + '&' + String(e.parameter.q || ''), { muteHttpExceptions: true });
+    return ContentService.createTextOutput(r.getContentText()).setMimeType(ContentService.MimeType.JSON);
+  }
   if (a === 'link') { // mở link rút gọn Google Maps (maps.app.goo.gl) để app đọc toạ độ
     var u = String(e.parameter.u || '');
     if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//.test(u)) return json_({ ok: false, err: 'Link không hợp lệ' });

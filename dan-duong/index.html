@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.3.1',HOTLINE='0911337373';
+const PHIEN_BAN='1.3.2',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -410,11 +410,20 @@ async function getRoute(from,to,v){
   if(v==='foot'){try{return await osrm(from,to,SV.osrm.foot)}catch(e){try{return await valhalla(from,to,'pedestrian')}catch(e2){}}}
   try{return await osrm(from,to,SV.osrm.car)}catch(e){console.warn('osrm',e);return await valhalla(from,to,v==='foot'?'pedestrian':v==='moto'?'motor_scooter':'auto')}
 }
+// Gọi Vietmap: thử thẳng, bị chặn (CORS) thì đi qua máy chủ Apps Script của MachTech
+let vmMode=sessionStorage.getItem('dd_vmMode')||'',vmErr='';
+async function vmGet(path,qs){
+  const direct=()=>getJSON('https://maps.vietmap.vn/api/'+path+'?apikey='+encodeURIComponent(vmKey())+'&'+qs);
+  const proxy=async()=>{const j=await getJSON(srv()+'?a=vm&p='+encodeURIComponent(path)+'&q='+encodeURIComponent(qs)+((LS.get('cfg',{}).vmKey||'')?'&k='+encodeURIComponent(vmKey()):''));if(j&&j.ok===false&&j.err)throw new Error('máy chủ: '+j.err);return j};
+  if(vmMode==='proxy'){try{return await proxy()}catch(e){vmErr='qua máy chủ: '+e.message;throw e}}
+  try{const j=await direct();if(!vmMode){vmMode='direct';sessionStorage.setItem('dd_vmMode','direct')}return j}
+  catch(e){vmErr='trực tiếp: '+e.message;
+    try{const j=await proxy();vmMode='proxy';sessionStorage.setItem('dd_vmMode','proxy');return j}catch(e2){vmErr+=' | qua máy chủ: '+e2.message;throw new Error(vmErr)}}
+}
 // Vietmap Route v4 (GraphHopper sign codes)
 const VMS={'-98':['turn','uturn'],'-8':['turn','uturn'],'8':['turn','uturn'],'-7':['fork','left'],'7':['fork','right'],'-6':['exit roundabout'],'6':['roundabout'],'-3':['turn','sharp left'],'-2':['turn','left'],'-1':['turn','slight left'],'0':['continue','straight'],'1':['turn','slight right'],'2':['turn','right'],'3':['turn','sharp right'],'4':['arrive'],'5':['arrive']};
 async function vietmapRoute(a,b,vehicle){
-  const u='https://maps.vietmap.vn/api/route/v4?apikey='+encodeURIComponent(vmKey())+'&point='+a[1]+','+a[0]+'&point='+b[1]+','+b[0]+'&vehicle='+vehicle+'&points_encoded=false';
-  const j=await getJSON(u);if(j.code&&j.code!=='OK')throw new Error(j.code+' '+(j.messages||''));
+  const j=await vmGet('route/v4','point='+a[1]+','+a[0]+'&point='+b[1]+','+b[0]+'&vehicle='+vehicle+'&points_encoded=false');if(j.code&&j.code!=='OK')throw new Error(j.code+' '+(j.messages||''));
   const pth=j.paths[0],coords=pth.points.coordinates;
   const steps=pth.instructions.map((ins,i)=>{const t=VMS[String(ins.sign)]||['continue','straight'];return {type:i===0?'depart':t[0],mod:t[1],name:ins.street_name||'',idx:ins.interval[0],loc:coords[ins.interval[0]],dur:ins.time/1000,dist:ins.distance,vt:ins.text}});
   const r=build(coords,steps,pth.distance,pth.time/1000,null,'Vietmap');
@@ -580,9 +589,9 @@ async function srcGoong(q,c){
   const j=await getJSON('https://rsapi.goong.io/Place/AutoComplete?api_key='+encodeURIComponent(CFG.goong)+'&limit=10&input='+encodeURIComponent(q)+'&location='+c[1]+','+c[0]);
   return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
 async function srcVietmap(q,c){
-  const j=await getJSON('https://maps.vietmap.vn/api/autocomplete/v4?apikey='+encodeURIComponent(vmKey())+'&display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
+  const j=await vmGet('autocomplete/v4','display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
   return (Array.isArray(j)?j:(j.data||[])).map(x=>({name:x.name||x.display,sub:x.address||x.display||'',vref:x.ref_id,p:null}))}
-async function vmPoint(it){const j=await getJSON('https://maps.vietmap.vn/api/place/v4?apikey='+encodeURIComponent(vmKey())+'&refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
+async function vmPoint(it){const j=await vmGet('place/v4','refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
 async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
 function parseMapLink(t){
   let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/geo:(-?\d+\.\d+),(-?\d+\.\d+)/);
@@ -618,6 +627,8 @@ async function search(q,full){
     $('res').innerHTML='<div class="it"><span>'+(net?'Không kết nối được máy chủ tìm địa chỉ ('+esc(errs.join('; '))+'). Kiểm tra mạng rồi thử lại.':'Không tìm thấy "'+esc(q)+'". Thử gõ tên đường + tỉnh (VD: Trường Chinh, Quảng Ngãi), tên địa điểm, hoặc giữ ngón tay trên bản đồ để chọn.')+(CFG.goong?'':'<br>Bản đồ miễn phí còn thiếu nhiều số nhà ở Việt Nam. Muốn tìm chính xác hơn, nhập khoá Goong trong ⚙ Cài đặt.')+'</span></div>';return}
   items.forEach(x=>x.d=x.p?dist(c,x.p):(x.vref?-2:x.pid?-1:5e5));items.sort((a,b)=>a.d-b.d);
   showList(items);
+  const ve=errs.find(x=>x.startsWith('Vietmap'));const vn=items.filter(x=>x.vref).length;
+  $('res').insertAdjacentHTML('beforeend','<div class="it" style="cursor:default"><span>'+(ve?'⚠ '+esc(ve):'Vietmap: '+vn+' kết quả')+'</span></div>');
 }
 $('q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();$('planBox').classList.add('hide');if(v.length<2){showRecent();return}qT=setTimeout(()=>search(v),450)});
 $('bQ').onclick=()=>{clearTimeout(qT);const v=$('q').value.trim();if(v.length>=2)search(v,true)};
