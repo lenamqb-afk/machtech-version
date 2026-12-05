@@ -18,7 +18,7 @@
 var TEN_FILE = 'danduong-camera.json';
 var MA_QUAN_LY = 'doi-ma-nay-di-456';
 var GAN = 30; // mét: 2 camera gần hơn thế coi là một
-var VM_KEY = '5b37dca5f1ce5a5e0ce66d2ac90adc7711ccc7169c81574d'; // khoá Vietmap của MachTech
+var VM_KEY = '4b9fbed5b9daff175b6557943fa961237423ec5ec2f8514c'; // khoá Vietmap của MachTech
 
 function doGet(e) {
   var a = (e && e.parameter && e.parameter.a) || 'list';

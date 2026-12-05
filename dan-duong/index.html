@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.3.3',HOTLINE='0911337373';
+const PHIEN_BAN='1.3.4',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -323,9 +323,9 @@ function icon(s,sz){
 
 /* ================= BẢN ĐỒ ================= */
 let mode3D=LS.get('3d',true),styleKey=LS.get('style','liberty'),muted=LS.get('mute',false),veh=LS.get('veh','car');
-const VM_KEY='5b37dca5f1ce5a5e0ce66d2ac90adc7711ccc7169c81574d';
+const VM_KEY='4b9fbed5b9daff175b6557943fa961237423ec5ec2f8514c';
 const vmKey=()=>(LS.get('cfg',{}).vmKey||'').trim()||VM_KEY;
-const VM_TILE_KEY='4b9fbed5b9daff175b6557943fa961237423ec5ec2f8514c';
+const VM_TILE_KEY='5b37dca5f1ce5a5e0ce66d2ac90adc7711ccc7169c81574d';
 function styleFor(k){
   if((k==='vm'||k==='vmh')&&vmKey())return 'https://maps.vietmap.vn/maps/styles/'+(k==='vm'?'tm':'hm')+'/style.json?apikey='+encodeURIComponent(VM_TILE_KEY);
   if(k==='sat')return {version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{s:{type:'raster',tiles:[SV.sat],tileSize:256,maxzoom:19,attribution:'Ảnh © Esri, Maxar'}},layers:[{id:'s',type:'raster',source:'s'}]};
