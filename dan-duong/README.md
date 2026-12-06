@@ -19,3 +19,6 @@ Các máy chủ công khai miễn phí có giới hạn lượt dùng, hợp cho
 ## 1.2.0
 - Tìm địa chỉ: Photon (giới hạn trong VN) + Nominatim chạy song song, tự thử lại bỏ số nhà / bỏ dấu, báo rõ lỗi mạng hay không có dữ liệu; nút Tìm; khoá Goong tuỳ chọn.
 - Camera: hiện số camera/đèn dọc tuyến và trạng thái tải; máy chủ camera chung (may-chu-camera-Code.gs, Google Apps Script) để mọi người cùng góp.
+
+## Giọng miễn phí Piper (1.5.0)
+Cài đặt › Giọng đọc › Nguồn giọng = "Giọng miễn phí Piper". Lần đầu tải ~63 MB (mô hình vi_VN-vais1000-medium từ Hugging Face rhasspy/piper-voices, giấy phép CC BY 4.0) + bộ phiên âm espeak (~18 MB, jsDelivr) + onnxruntime-web 1.18.0, lưu trong Cache Storage `dd_piper`. Sau đó đọc hoàn toàn trên máy, không cần mạng. Câu đã đọc lưu trong IndexedDB `dd_tts`. `vendor/piper-phonemize.js` lấy từ @diffusionstudio/vits-web 1.0.3 (MIT).
