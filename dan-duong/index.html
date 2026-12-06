@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.3.4',HOTLINE='0911337373';
+const PHIEN_BAN='1.4.0',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -462,7 +462,7 @@ async function planTo(d){
   if(!me){toast('Đang chờ GPS…');startGPS();await waitMe()}
   $('planBox').classList.remove('hide');$('sT').textContent=d.name;$('sM').innerHTML='Đang tìm đường…';$('sV').textContent='';
   try{route=await getRoute(me,d.p,veh)}catch(e){$('sM').innerHTML='<small>Không tìm được đường ('+e.message+'). Kiểm tra mạng rồi thử lại.</small>';return}
-  drawRoute();enrich(route);
+  drawRoute();enrich(route);ttsRoute(route);
   $('sM').innerHTML=fmtT(route.duration)+' <small>· '+fmtD(route.distance)+'</small>';
   $('sV').textContent='Theo '+(route.steps.length-1)+' hướng dẫn · dữ liệu '+route.src+(route.src==='Vietmap'?'':' / OpenStreetMap');
   const b=new maplibregl.LngLatBounds();route.coords.forEach(c=>b.extend(c));
@@ -512,11 +512,11 @@ function updateUI(along){
 }
 async function reroute(){
   lastReroute=Date.now();offCnt=0;toast('Đang tính lại đường…');speak('Đang tính lại đường',true);
-  try{route=await getRoute(me,dest.p,veh);curSeg=0;spoken={};drawRoute();enrich(route);$('dN').textContent=dest.name}catch(e){toast('Không tính lại được đường, sẽ thử lại')}
+  try{route=await getRoute(me,dest.p,veh);curSeg=0;spoken={};drawRoute();enrich(route);ttsRoute(route);$('dN').textContent=dest.name}catch(e){toast('Không tính lại được đường, sẽ thử lại')}
 }
 async function startNav(simulate){
   if(!route)return;
-  unlockAudio();
+  unlockAudio();unlockTts();
   if(!simulate&&!BQ.ok()){toast('Hết hạn dùng thử. Nhập key để dẫn đường thật (Chạy thử vẫn dùng được).',4500);openSet('bq');return}
   $('bCam').classList.remove('hide');wasNov=false;nav=true;arrived=false;spoken={};curSeg=0;follow=true;
   document.body.classList.remove('idle');document.body.classList.add('nav');
@@ -550,7 +550,15 @@ let viVoice=null;
 function pickVoice(){const vs=speechSynthesis.getVoices();const c=typeof CFG!=='undefined'&&CFG.voice;viVoice=(c&&vs.find(v=>v.voiceURI===c))||vs.find(v=>/^vi/i.test(v.lang)&&/linh|google|an|nam|hoaimy/i.test(v.name))||vs.find(v=>/^vi/i.test(v.lang))||null}
 if('speechSynthesis' in window){setTimeout(pickVoice,0);speechSynthesis.onvoiceschanged=pickVoice}
 function speak(t,urgent,alert){
-  if(muted||!('speechSynthesis' in window)||!t||!t.trim())return;
+  if(muted||!t||!t.trim())return;
+  if(typeof CFG!=='undefined'&&CFG.ttsMode==='fpt'){
+    if(CFG.chime&&!alert&&typeof beep==='function')beep(1050,1,0.12);
+    speakFpt(t,urgent).then(ok=>{if(!ok)speakDevice(t,urgent,true)});return;
+  }
+  speakDevice(t,urgent,alert);
+}
+function speakDevice(t,urgent,alert){
+  if(!('speechSynthesis' in window))return;
   try{
     if(urgent)speechSynthesis.cancel();else if(speechSynthesis.pending)return;
     if(typeof CFG!=='undefined'&&CFG.chime&&!alert&&typeof beep==='function')beep(1050,1,0.12);
@@ -671,7 +679,7 @@ $('bEnd').onclick=()=>{if(confirm('Kết thúc dẫn đường?'))endNav()};
 
 
 /* ================= CÀI ĐẶT ================= */
-const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true,goong:'',camSrv:'',vmKey:''},LS.get('cfg',{}));
+const CFG=Object.assign({voice:'',rate:1,pitch:1,vol:1,chime:true,spdOver:5,spdBeep:true,spdVoice:true,spdAhead:true,cam:true,camDist:500,light:true,nov:true,defLim:0,motoCap:true,osm:true,goong:'',camSrv:'',vmKey:'',ttsMode:'may',fptVoice:'banmai',fptSpeed:0,fptKey:''},LS.get('cfg',{}));
 function saveCfg(){LS.set('cfg',CFG)}
 let myCams=LS.get('mycams',[]),sharedCams=LS.get('sharedcams',[]);
 /* camera chung: máy chủ Google Apps Script của MachTech (miễn phí) */
@@ -816,6 +824,67 @@ function alerts(along){
   return lim;
 }
 
+/* ================= GIỌNG FPT.AI (qua máy chủ Apps Script, lưu sẵn trong máy) ================= */
+const FPT_VOICES=[['banmai','Ban Mai · nữ miền Bắc'],['thuminh','Thu Minh · nữ miền Bắc'],['leminh','Lê Minh · nam miền Bắc'],['myan','Mỹ An · nữ miền Trung'],['giahuy','Gia Huy · nam miền Trung'],['lannhi','Lan Nhi · nữ miền Nam'],['linhsan','Linh San · nữ miền Nam']];
+const TTS={db:null,q:[],busy:false,pending:new Set(),audio:new Audio(),playQ:[],playing:false,fail:0};
+TTS.audio.preload='auto';
+function ttsDb(){if(TTS.db)return TTS.db;TTS.db=new Promise((ok,no)=>{const r=indexedDB.open('dd_tts',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return TTS.db}
+const ttsKey=t=>CFG.fptVoice+'|'+CFG.fptSpeed+'|'+t.trim().toLowerCase();
+async function ttsGet(t){try{const db=await ttsDb();return await new Promise(ok=>{const r=db.transaction('a').objectStore('a').get(ttsKey(t));r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
+async function ttsPut(t,blob){try{const db=await ttsDb();db.transaction('a','readwrite').objectStore('a').put(blob,ttsKey(t))}catch(e){}}
+function ttsSegs(t){return t.split(/(?<=[,.!?])\s+/).map(x=>x.replace(/[,.!?]+$/,'').trim()).filter(x=>x.length>1)}
+// tải giọng cho các câu, chạy nền từng câu một
+function ttsWant(texts){
+  if(CFG.ttsMode!=='fpt')return;
+  for(const t of texts)for(const s of ttsSegs(t)){const k=ttsKey(s);if(!TTS.pending.has(k)){TTS.pending.add(k);TTS.q.push(s)}}
+  ttsPump();
+}
+async function ttsPump(){
+  if(TTS.busy)return;TTS.busy=true;
+  while(TTS.q.length&&TTS.fail<5){
+    const s=TTS.q.shift();if(await ttsGet(s)){continue}
+    try{
+      const r=await fetch(srv(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a:'tts',text:s,voice:CFG.fptVoice,speed:CFG.fptSpeed,k:CFG.fptKey||undefined})});
+      const j=await r.json();if(!j.ok)throw new Error(j.err||'lỗi');
+      const bin=atob(j.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      await ttsPut(s,new Blob([u8],{type:'audio/mpeg'}));TTS.fail=0;
+    }catch(e){TTS.fail++;TTS.lastErr=e.message;TTS.pending.delete(ttsKey(s));console.warn('tts',e)}
+  }
+  TTS.busy=false;
+}
+function ttsPlayNext(){
+  const b=TTS.playQ.shift();if(!b){TTS.playing=false;return}
+  TTS.playing=true;const u=URL.createObjectURL(b);TTS.audio.src=u;TTS.audio.volume=CFG.vol;
+  TTS.audio.onended=TTS.audio.onerror=()=>{URL.revokeObjectURL(u);ttsPlayNext()};
+  TTS.audio.play().catch(()=>{TTS.playing=false;TTS.playQ=[]});
+}
+// đọc bằng FPT nếu đã có sẵn đủ các đoạn; trả về false để dùng giọng máy
+async function speakFpt(t,urgent){
+  const segs=ttsSegs(t);if(!segs.length)return true;
+  const blobs=[];for(const s of segs){const b=await ttsGet(s);if(!b){ttsWant([t]);return false}blobs.push(b)}
+  if(urgent){TTS.playQ=[];try{TTS.audio.pause()}catch(e){}TTS.playing=false}
+  else if(TTS.playing&&TTS.playQ.length)return true;
+  TTS.playQ.push(...blobs);if(!TTS.playing)ttsPlayNext();return true;
+}
+function silentWav(){const n=800,b=new ArrayBuffer(44+n),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function unlockTts(){if(TTS.unlocked)return;try{TTS.audio.src=silentWav();TTS.audio.play().then(()=>{TTS.unlocked=true}).catch(()=>{})}catch(e){}}
+// các câu cố định, tải sẵn một lần
+function ttsFixed(){
+  const L=['Bắt đầu dẫn đường','Bắt đầu chạy thử','Đang tính lại đường','Bạn đã đến nơi','Điểm đến ở bên trái','Điểm đến ở bên phải','Đã bật giọng nói','Đoạn đường cấm vượt','Phía trước có biển cấm vượt','Chú ý đèn giao thông phía trước','Giảm tốc độ, camera phía trước','Bạn đang chạy quá tốc độ'];
+  for(const m of [100,150,200,250,300,400,500,600,700,800,900])L.push('Sau '+m+' mét');
+  for(const k of ['1','1,5','2'])L.push('Sau '+k+' ki lô mét');
+  for(const v of [30,40,50,60,70,80,90,100,120]){L.push('Giới hạn '+v+' ki lô mét trên giờ');L.push('Phía trước giới hạn tốc độ '+v+' ki lô mét trên giờ')}
+  for(const m of [300,500,800])L.push('Phía trước '+m+' mét có camera phạt nguội');
+  L.push('Phía trước 1 ki lô mét có camera phạt nguội');
+  ttsWant(L);
+}
+// câu dẫn đường của một tuyến
+function ttsRoute(r){
+  if(CFG.ttsMode!=='fpt'||!r)return;
+  const L=[];for(let i=0;i<r.steps.length;i++){const s=r.steps[i];L.push(s.text);L.push(s.text.charAt(0).toLowerCase()+s.text.slice(1));const n2=r.steps[i+1];if(n2&&n2.at-s.at<120&&n2.type!=='arrive')L.push('sau đó '+n2.text.toLowerCase())}
+  ttsWant(L);
+}
+
 /* ================= BÁO CAMERA ================= */
 $('bCam').onclick=()=>{
   if(!me)return toast('Chưa có vị trí GPS');
@@ -861,6 +930,8 @@ function openSet(sec){
   const sel=(k,opts)=>'<select data-k="'+k+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(CFG[k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   $('setBox').innerHTML='<h2><span>⚙ Cài đặt</span><button class="sbtn" id="sClose">✕</button></h2>'+
   '<h3 id="s-voice">Giọng đọc</h3>'+
+  '<div class="sw"><span>Nguồn giọng<small>FPT.AI: 7 giọng Việt tự nhiên Bắc/Trung/Nam, cần mạng lúc tải, đọc lại không tốn mạng</small></span>'+sel('ttsMode',[['may','Giọng có sẵn trên máy'],['fpt','Giọng FPT.AI']])+'</div>'+
+  (CFG.ttsMode==='fpt'?'<div class="sw"><span>Giọng FPT.AI</span>'+sel('fptVoice',FPT_VOICES)+'</div><div class="sw"><span>Tốc độ đọc FPT</span>'+sel('fptSpeed',[[-2,'Chậm'],[-1,'Hơi chậm'],[0,'Bình thường'],[1,'Hơi nhanh'],[2,'Nhanh']])+'</div>'+(TTS.lastErr?'<div class="ft" style="text-align:left;color:#ffb4b4">Lỗi tải giọng: '+esc(TTS.lastErr)+'</div>':''):'')+
   '<div class="sw"><span>Giọng<small>'+(vi.length?vi.length+' giọng tiếng Việt trên máy này':'Máy chưa có giọng tiếng Việt')+'</small></span><select id="sVoice">'+vopt+'</select></div>'+
   '<div class="sw"><span>Tốc độ đọc <b id="vR">'+CFG.rate+'</b></span><input type="range" min="0.6" max="1.6" step="0.05" value="'+CFG.rate+'" data-r="rate"></div>'+
   '<div class="sw"><span>Cao độ (trầm ↔ bổng) <b id="vP">'+CFG.pitch+'</b></span><input type="range" min="0.5" max="1.6" step="0.05" value="'+CFG.pitch+'" data-r="pitch"></div>'+
@@ -900,7 +971,7 @@ function openSet(sec){
   $('set').classList.remove('hide');
   const B=$('setBox');
   B.querySelectorAll('.tg').forEach(el=>el.onclick=()=>{const k=el.dataset.k;CFG[k]=!CFG[k];el.classList.toggle('on',CFG[k]);saveCfg();if(k==='osm'&&CFG.osm&&route)enrich(route)});
-  B.querySelectorAll('select[data-k]').forEach(el=>el.onchange=()=>{CFG[el.dataset.k]=+el.value;saveCfg()});
+  B.querySelectorAll('select[data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k;CFG[k]=isNaN(+el.value)?el.value:+el.value;saveCfg();if(['ttsMode','fptVoice','fptSpeed'].includes(k)){TTS.fail=0;if(CFG.ttsMode==='fpt'){ttsFixed();if(route)ttsRoute(route)}openSet('voice');if(k!=='ttsMode'||CFG.ttsMode==='fpt')testVoice()}});
   B.querySelectorAll('input[data-r]').forEach(el=>el.oninput=()=>{const k=el.dataset.r;CFG[k]=+el.value;saveCfg();$({rate:'vR',pitch:'vP',vol:'vV'}[k]).textContent=CFG[k]});
   $('sVoice').onchange=e=>{CFG.voice=e.target.value;saveCfg();pickVoice();testVoice()};
   $('sTest').onclick=testVoice;
@@ -916,10 +987,13 @@ function openSet(sec){
   $('sDel').onclick=()=>{if(confirm('Xoá hết '+myCams.length+' camera bạn đã thêm?')){myCams=[];LS.set('mycams',myCams);openSet()}};
   if(sec){const el=$('s-'+sec);el&&el.scrollIntoView()}
 }
-function testVoice(){unlockAudio();speak('Sau 300 mét, rẽ phải vào đường Trường Chinh. Phía trước có camera phạt nguội, giới hạn 60 ki lô mét trên giờ.',true)}
+function testVoice(){unlockAudio();unlockTts();const t='Sau 300 mét, rẽ phải vào đường Trường Chinh. Phía trước 500 mét có camera phạt nguội, giới hạn 60 ki lô mét trên giờ.';
+  if(CFG.ttsMode==='fpt'){ttsWant([t]);let n=0;const tick=async()=>{if(await speakFpt(t,true))return;if(++n>40){toast('Chưa tải được giọng FPT'+(TTS.lastErr?': '+TTS.lastErr:''),4000);return}if(n===1)toast('Đang tải giọng FPT…');setTimeout(tick,500)};tick();return}
+  speak(t,true)}
 $('bSet').onclick=()=>openSet();
 BQ.batDau();
 loadShared();
+if(CFG.ttsMode==='fpt')setTimeout(ttsFixed,3000);
 function vmUi(){document.querySelectorAll('.vmo').forEach(el=>el.classList.toggle('hide',!vmKey()))}
 vmUi();
 

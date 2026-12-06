@@ -18,6 +18,7 @@
 var TEN_FILE = 'danduong-camera.json';
 var MA_QUAN_LY = 'doi-ma-nay-di-456';
 var GAN = 30; // mét: 2 camera gần hơn thế coi là một
+var FPT_KEY = 'DAN_KHOA_FPT_AI_VAO_DAY'; // khoá FPT.AI (console.fpt.ai) cho giọng đọc
 var VM_KEY = '4b9fbed5b9daff175b6557943fa961237423ec5ec2f8514c'; // khoá Vietmap của MachTech
 
 function doGet(e) {
@@ -48,6 +49,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  try { var r0 = JSON.parse((e && e.postData && e.postData.contents) || '{}'); if (r0.a === 'tts') return tts_(r0); } catch (x) { }
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
@@ -78,6 +80,29 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, err: String(err.message || err) });
   } finally { lock.releaseLock(); }
+}
+
+function tts_(r) {
+  // giọng đọc FPT.AI: trả file mp3 dạng base64
+      var key = r.k || FPT_KEY, text = String(r.text || '').slice(0, 300);
+      if (!key || key.indexOf('DAN_KHOA') === 0) return json_({ ok: false, err: 'Máy chủ chưa có khoá FPT.AI' });
+      if (text.length < 2) return json_({ ok: false, err: 'Câu quá ngắn' });
+      var cache = CacheService.getScriptCache(), ck = 'tts' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, r.voice + '|' + r.speed + '|' + text));
+      var hit = cache.get(ck); if (hit) return json_({ ok: true, b64: hit });
+      var res = UrlFetchApp.fetch('https://api.fpt.ai/hmi/tts/v5', { method: 'post', payload: text, muteHttpExceptions: true,
+        headers: { 'api_key': key, 'voice': String(r.voice || 'banmai'), 'speed': String(r.speed || 0), 'format': 'mp3' } });
+      var j = JSON.parse(res.getContentText() || '{}');
+      if (j.error !== 0 || !j.async) return json_({ ok: false, err: 'FPT: ' + (j.message || res.getResponseCode()) });
+      for (var i = 0; i < 25; i++) {
+        Utilities.sleep(i < 5 ? 400 : 800);
+        var m = UrlFetchApp.fetch(j.async, { muteHttpExceptions: true });
+        if (m.getResponseCode() === 200 && m.getBlob().getBytes().length > 500) {
+          var b64 = Utilities.base64Encode(m.getBlob().getBytes());
+          if (b64.length < 95000) cache.put(ck, b64, 21600);
+          return json_({ ok: true, b64: b64 });
+        }
+      }
+      return json_({ ok: false, err: 'FPT chưa trả file, thử lại sau' });
 }
 
 function kc_(x, lon, lat) {
