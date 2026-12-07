@@ -253,7 +253,7 @@ body.nav #plan{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='1.5.0',HOTLINE='0911337373';
+const PHIEN_BAN='1.5.1',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -415,7 +415,7 @@ async function getRoute(from,to,v){
 let vmMode=sessionStorage.getItem('dd_vmMode')||'',vmErr='';
 async function vmGet(path,qs){
   const direct=()=>getJSON('https://maps.vietmap.vn/api/'+path+'?apikey='+encodeURIComponent(vmKey())+'&'+qs);
-  const proxy=async()=>{const j=await getJSON(srv()+'?a=vm&p='+encodeURIComponent(path)+'&q='+encodeURIComponent(qs)+((LS.get('cfg',{}).vmKey||'')?'&k='+encodeURIComponent(vmKey()):''));if(j&&j.ok===false&&j.err)throw new Error('máy chủ: '+j.err);return j};
+  const proxy=async()=>{const j=await getJSON(srv()+'?a=vm&p='+encodeURIComponent(path)+'&q='+encodeURIComponent(qs)+((LS.get('cfg',{}).vmKey||'')?'&k='+encodeURIComponent(vmKey()):''));if(j&&j.ok===false&&j.err)throw new Error('máy chủ: '+j.err);if(j&&j.msg&&/May chu camera/.test(j.msg))throw new Error('máy chủ chưa cập nhật Code.gs mới (cần dán Code.gs mới và triển khai Phiên bản mới)');return j};
   if(vmMode==='proxy'){try{return await proxy()}catch(e){vmErr='qua máy chủ: '+e.message;throw e}}
   try{const j=await direct();if(!vmMode){vmMode='direct';sessionStorage.setItem('dd_vmMode','direct')}return j}
   catch(e){vmErr='trực tiếp: '+e.message;
@@ -599,7 +599,8 @@ async function srcGoong(q,c){
   return (j.predictions||[]).map(x=>({name:(x.structured_formatting&&x.structured_formatting.main_text)||x.description,sub:(x.structured_formatting&&x.structured_formatting.secondary_text)||'',pid:x.place_id,p:null}))}
 async function srcVietmap(q,c){
   const j=await vmGet('autocomplete/v4','display_type=1&focus='+c[1]+','+c[0]+'&text='+encodeURIComponent(q));
-  return (Array.isArray(j)?j:(j.data||[])).map(x=>({name:x.name||x.display,sub:x.address||x.display||'',vref:x.ref_id,p:null}))}
+  if(!Array.isArray(j)&&!Array.isArray(j.data)){vmMode='';sessionStorage.removeItem('dd_vmMode');throw new Error(j.message||j.msg||j.err||'Vietmap trả về không đúng dạng')}
+  return (Array.isArray(j)?j:j.data).map(x=>({name:x.name||x.display,sub:x.address||x.display||'',vref:x.ref_id,p:null}))}
 async function vmPoint(it){const j=await vmGet('place/v4','refid='+encodeURIComponent(it.vref));return [+j.lng,+j.lat]}
 async function goongPoint(it){const j=await getJSON('https://rsapi.goong.io/Place/Detail?api_key='+encodeURIComponent(CFG.goong)+'&place_id='+encodeURIComponent(it.pid));const l=j.result.geometry.location;return [l.lng,l.lat]}
 function parseMapLink(t){
