@@ -22,3 +22,11 @@ Các máy chủ công khai miễn phí có giới hạn lượt dùng, hợp cho
 
 ## Giọng miễn phí Piper (1.5.0)
 Cài đặt › Giọng đọc › Nguồn giọng = "Giọng miễn phí Piper". Lần đầu tải ~63 MB (mô hình vi_VN-vais1000-medium từ Hugging Face rhasspy/piper-voices, giấy phép CC BY 4.0) + bộ phiên âm espeak (~18 MB, jsDelivr) + onnxruntime-web 1.18.0, lưu trong Cache Storage `dd_piper`. Sau đó đọc hoàn toàn trên máy, không cần mạng. Câu đã đọc lưu trong IndexedDB `dd_tts`. `vendor/piper-phonemize.js` lấy từ @diffusionstudio/vits-web 1.0.3 (MIT).
+
+## 2.0.0 – giao diện mới
+- Giao diện làm lại: thanh tìm kiếm + nút nhanh (Nhà, Cơ quan, Đã lưu, Cây xăng, Trạm dừng), ngăn xem tuyến vuốt từ dưới, thẻ rẽ xanh lớn, đồng hồ tốc độ tròn kèm biển giới hạn, thanh dưới có giờ đến nơi.
+- Cảnh báo mới dọc tuyến (OpenStreetMap): trạm thu phí, giao cắt đường sắt, sắp vào hầm, trạm dừng nghỉ. Dải cảnh báo có thanh đếm khoảng cách.
+- Chạy tự do: chưa chọn điểm đến vẫn báo camera, giới hạn tốc độ, trạm thu phí, đường sắt quanh xe (bán kính ~2 km).
+- Chỉ dẫn làn đường ở nút giao (dữ liệu làn của OSRM/OpenStreetMap; tuyến Vietmap được ghép làn từ OSRM).
+- Tìm bằng giọng nói (micro), chế độ HUD chiếu kính lái (lật gương), tự chuyển bản đồ ban đêm 18h–6h.
+- Cài đặt mới: bật/tắt từng loại cảnh báo, chạy tự do, chỉ dẫn làn, HUD lật gương, tự đổi ngày/đêm.
