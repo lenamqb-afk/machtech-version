@@ -30,3 +30,5 @@ Cài đặt › Giọng đọc › Nguồn giọng = "Giọng miễn phí Piper"
 - Chỉ dẫn làn đường ở nút giao (dữ liệu làn của OSRM/OpenStreetMap; tuyến Vietmap được ghép làn từ OSRM).
 - Tìm bằng giọng nói (micro), chế độ HUD chiếu kính lái (lật gương), tự chuyển bản đồ ban đêm 18h–6h.
 - Cài đặt mới: bật/tắt từng loại cảnh báo, chạy tự do, chỉ dẫn làn, HUD lật gương, tự đổi ngày/đêm.
+- Cài đặt chia mục (Bản đồ & hiển thị, Âm thanh, Cảnh báo, Dẫn đường & tìm kiếm, Bản quyền). Thêm: nền Tự động/Ngày/Đêm, độ mượt (Thấp/Trung bình/Cao), tự thu phóng thông minh, biểu tượng xe (mũi tên/ô tô/xe máy) và cỡ, 3 kiểu đồng hồ tốc độ, viền đỏ khi quá tốc, thanh làn Lớn/Gọn, tên đường (chỉ tên/đầy đủ địa chỉ), cảnh báo Smart (3 cảnh báo gần nhất) / Classic, ẩn hiện camera trên bản đồ.
+- Ô danh mục tìm quanh đây (OpenStreetMap + Vietmap): cây xăng, trạm sạc, ATM, nhà hàng, cafe, đỗ xe, bệnh viện, nhà thuốc, sửa xe, rửa xe, vá lốp, cứu hộ, trạm dừng, khách sạn, vệ sinh.
