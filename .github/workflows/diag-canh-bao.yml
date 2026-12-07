@@ -14,7 +14,7 @@ jobs:
           for u in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter https://overpass.kumi.systems/api/interpreter; do
             echo "== $u"
             curl -s -m 40 -o r.json -w 'HTTP %{http_code} %{time_total}s\n' -H 'Origin: https://localhost' -D h.txt --data-urlencode "data=$Q" $u || echo fail
-            grep -i 'access-control-allow-origin\|content-type' h.txt || echo 'no CORS header'; head -c 400 r.json; echo
+            grep -i 'access-control-allow-origin\|content-type' h.txt || echo 'no CORS header'; python3 -c "import re;t=open('r.json',errors='ignore').read();print(re.sub(r'<[^>]+>',' ',t)[-700:] if t.lstrip().startswith('<') else t[:200])"
             python3 -c "import json;j=json.load(open('r.json'));from collections import Counter;print(Counter((e['type'],e['tags'].get('highway') if e['type']=='node' else 'maxspeed') for e in j['elements']))" 2>&1 | tail -1
           done
       - name: May chu camera
