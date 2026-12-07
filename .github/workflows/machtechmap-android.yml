@@ -19,6 +19,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Cài ImageMagick (làm icon)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
       - name: Cài thư viện
         run: npm ci
       - name: Chép bản web và tạo project Android
