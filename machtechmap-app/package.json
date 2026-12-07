@@ -1,7 +1,7 @@
 {
   "name": "machtechmap-app",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "scripts": {
     "www": "rm -rf www && mkdir -p www && cp -r ../dan-duong/. www/ && rm -f www/may-chu-camera-Code.gs www/README.md",
     "sync": "npm run www && npx cap sync android"
