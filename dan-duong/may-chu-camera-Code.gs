@@ -28,7 +28,9 @@ function doGet(e) {
     if (['autocomplete/v4', 'place/v4', 'route/v4', 'reverse/v4', 'search/v4'].indexOf(p) < 0) return json_({ ok: false, err: 'API không cho phép' });
     var k = e.parameter.k || VM_KEY;
     var r = UrlFetchApp.fetch('https://maps.vietmap.vn/api/' + p + '?apikey=' + encodeURIComponent(k) + '&' + String(e.parameter.q || ''), { muteHttpExceptions: true });
-    return ContentService.createTextOutput(r.getContentText()).setMimeType(ContentService.MimeType.JSON);
+    var t = r.getContentText();
+    try { JSON.parse(t); } catch (x) { return json_({ ok: false, err: 'Vietmap tra ve loi ' + r.getResponseCode() + ': ' + t.slice(0, 150) }); }
+    return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.JSON);
   }
   if (a === 'link') { // mở link rút gọn Google Maps (maps.app.goo.gl) để app đọc toạ độ
     var u = String(e.parameter.u || '');
