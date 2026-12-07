@@ -18,6 +18,8 @@
 var TEN_FILE = 'danduong-camera.json';
 var MA_QUAN_LY = 'doi-ma-nay-di-456';
 var GAN = 30; // mét: 2 camera gần hơn thế coi là một
+// sự cố người dùng báo: số phút còn hiệu lực (speed = báo sai tốc độ, chỉ lưu để kiểm tra)
+var HAN = { jam: 60, acc: 180, work: 4320, obst: 180, flood: 720, speed: 0 };
 var FPT_KEY = 'DAN_KHOA_FPT_AI_VAO_DAY'; // khoá FPT.AI (console.fpt.ai) cho giọng đọc
 var VM_KEY = '4b9fbed5b9daff175b6557943fa961237423ec5ec2f8514c'; // khoá Vietmap của MachTech
 
@@ -42,6 +44,11 @@ function doGet(e) {
       if (/!3d|@-?\d/.test(u)) break;
     }
     return json_({ ok: true, url: u });
+  }
+  if (a === 'evs') { // sự cố người dùng báo (kẹt xe, tai nạn...) còn hiệu lực
+    var d0 = doc_(), now = Date.now();
+    var L = (d0.e || []).filter(function (x) { return x.k !== 'speed' && now - x.t < (HAN[x.k] || 0) * 60000; });
+    return json_({ ok: true, e: L.map(function (x) { return [x.k, x.lon, x.lat, x.h == null ? -1 : x.h, x.t, x.n || 1]; }) });
   }
   if (a === 'list') {
     var d = doc_();
@@ -68,6 +75,16 @@ function doPost(e) {
       }
       save_(d);
       return json_({ ok: true });
+    }
+    if (r.a === 'ev') { // báo sự cố trên đường
+      var k = String(r.k || ''), lo = +r.p[0], la = +r.p[1], now = Date.now();
+      if (!(k in HAN)) return json_({ ok: false, err: 'Loại sự cố không hợp lệ' });
+      if (!(lo > 100 && lo < 112 && la > 7 && la < 24)) return json_({ ok: false, err: 'Ngoài Việt Nam' });
+      d.e = (d.e || []).filter(function (x) { return x.k === 'speed' ? now - x.t < 90 * 864e5 : now - x.t < (HAN[x.k] || 0) * 60000; });
+      var cu2 = d.e.filter(function (x) { return x.k === k && kc_(x, lo, la) < 80; })[0];
+      if (cu2) { cu2.t = now; if (cu2.ai.indexOf(r.dev) < 0) { cu2.ai.push(r.dev); cu2.n = cu2.ai.length; } }
+      else d.e.push({ k: k, lon: lo, lat: la, h: r.h == null ? null : +r.h, v: r.v || null, t: now, n: 1, ai: [String(r.dev || '')] });
+      save_(d); return json_({ ok: true });
     }
     if (r.a === 'sai') { // báo camera không còn / sai chỗ
       d.c.forEach(function (x) { if (kc_(x, +r.p[0], +r.p[1]) < GAN) { x.sai = (x.sai || 0) + 1; } });
