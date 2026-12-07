@@ -1,4 +1,4 @@
-const CACHE='danduong-2.0.1';
+const CACHE='danduong-2.0.2';
 const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-180.png','./vendor/piper-phonemize.js',
  'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});

@@ -23,6 +23,9 @@ Các máy chủ công khai miễn phí có giới hạn lượt dùng, hợp cho
 ## Giọng miễn phí Piper (1.5.0)
 Cài đặt › Giọng đọc › Nguồn giọng = "Giọng miễn phí Piper". Lần đầu tải ~63 MB (mô hình vi_VN-vais1000-medium từ Hugging Face rhasspy/piper-voices, giấy phép CC BY 4.0) + bộ phiên âm espeak (~18 MB, jsDelivr) + onnxruntime-web 1.18.0, lưu trong Cache Storage `dd_piper`. Sau đó đọc hoàn toàn trên máy, không cần mạng. Câu đã đọc lưu trong IndexedDB `dd_tts`. `vendor/piper-phonemize.js` lấy từ @diffusionstudio/vits-web 1.0.3 (MIT).
 
+## 2.0.2 – màn hình đi kèm
+- Sau khi bấm 🚘 và chọn app bản đồ, điện thoại chuyển sang màn hình cảnh báo chữ to: tốc độ, biển giới hạn, camera, đèn giao thông, trạm thu phí… theo lộ trình. Tự giữ màn hình sáng, chỉ đọc cảnh báo (không đọc chỉ đường để khỏi trùng với app bản đồ trên xe). Nút Bản đồ quay về dẫn đường đầy đủ, nút Thoát kết thúc.
+
 ## 2.0.1 – mở trên màn hình xe
 - Nút 🚘 trong ngăn xem tuyến: mở lộ trình đang xem trong Google Maps (giữ điểm dừng, chế độ ô tô/xe máy/đi bộ) hoặc Apple Maps (chỉ điểm đến), để hiện trên CarPlay / Android Auto.
 

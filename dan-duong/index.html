@@ -386,6 +386,24 @@ body.plan #alWrap{display:none}
   #planBox{left:auto;right:calc(70px + var(--sr));bottom:calc(8px + var(--sb));max-height:calc(100% - 16px);overflow:auto}
   #lyr{top:calc(8px + var(--st))}
 }
+#comp{position:fixed;inset:0;z-index:9000;background:#0b0f17;color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px)}
+#comp.hide{display:none}
+#comp .ch{display:flex;align-items:center;gap:10px;font-size:15px;opacity:.8}
+#comp .cs{display:flex;align-items:center;justify-content:center;gap:26px;margin:18px 0}
+#cSpd{font-size:min(30vw,150px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
+#cSpd.ov{color:#ff3b4a}
+#cU{font-size:16px;opacity:.6;text-align:center}
+#cLim{width:min(26vw,120px);height:min(26vw,120px);box-sizing:border-box;border-radius:50%;border:min(2.6vw,12px) solid #e3242b;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-size:min(11vw,52px);font-weight:800}
+#cLim.unk{opacity:.25}
+#cA{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}
+#cA .c1{display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;background:rgba(200,24,40,.95)}
+#cA .c1.y{background:rgba(214,120,0,.95)}#cA .c1.b{background:rgba(30,90,200,.95)}
+#cA .c1 i{width:76px;height:76px;flex:none}#cA .c1 i svg{width:100%;height:100%}
+#cA .c1 b{font-size:40px;display:block;line-height:1.05}#cA .c1 span{font-size:20px}
+#cA .c2{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.08);font-size:17px}
+#cA .c2 b{white-space:nowrap;min-width:64px}#cA .c2 i{width:34px;height:34px;flex:none}#cA .c2 i svg{width:100%;height:100%}
+#cA .c0{text-align:center;font-size:18px;opacity:.5}
+#comp .cf{display:flex;gap:10px}
 </style>
 </head>
 <body class="idle">
@@ -508,9 +526,16 @@ body.plan #alWrap{display:none}
 <div id="set" class="hide"><div class="box" id="setBox"></div></div>
 <div id="toast" class="pn" style="opacity:0"></div>
 
+<div id="comp" class="hide">
+  <div class="ch"><b style="flex:1" id="cDst"></b><span id="cEta"></span></div>
+  <div class="cs"><div><div id="cSpd">0</div><div id="cU">km/h</div></div><div id="cLim" class="unk">--</div></div>
+  <div id="cA"></div>
+  <div class="ch" style="justify-content:center;margin:8px 0 12px">Để màn hình này mở và sáng để nhận cảnh báo</div>
+  <div class="cf"><button class="bb g" id="cMap">🚘 Mở lại bản đồ xe</button><button class="bb g" id="cMapV" style="flex:0 0 auto;padding:14px 16px">Bản đồ</button><button class="bb g" id="cEnd" style="flex:0 0 auto;padding:14px 16px">Thoát</button></div>
+</div>
 <script>
 'use strict';
-const PHIEN_BAN='2.0.1',HOTLINE='0911337373';
+const PHIEN_BAN='2.0.2',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -921,8 +946,9 @@ async function startNav(simulate){
   if(simulate)runSim();else startGPS();
   if(me)onFix(me,meHead,meSpeed,10);
 }
+document.addEventListener('visibilitychange',async()=>{if(nav&&document.visibilityState==='visible'&&(!wakeLock||wakeLock.released)){try{wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}});
 function endNav(){
-  nav=false;$('bCam').classList.add('hide');$('spdw').classList.remove('flash');$('ovx').classList.remove('on');showLim(null);showAlert(null);hudOff();rtShow(false);BQ.chip();if(sim){clearInterval(sim);sim=null}
+  nav=false;compOff();$('bCam').classList.add('hide');$('spdw').classList.remove('flash');$('ovx').classList.remove('on');showLim(null);showAlert(null);hudOff();rtShow(false);BQ.chip();if(sim){clearInterval(sim);sim=null}
   document.body.classList.add('idle');document.body.classList.remove('nav');if(dest&&route){document.body.classList.add('plan','route');drawAlts()}
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;speechSynthesis&&speechSynthesis.cancel();
   map.easeTo({padding:{top:0,bottom:0,left:0,right:0},pitch:mode3D?50:0,duration:600});
@@ -945,6 +971,7 @@ function pickVoice(){const vs=speechSynthesis.getVoices();const c=typeof CFG!=='
 if('speechSynthesis' in window){setTimeout(pickVoice,0);speechSynthesis.onvoiceschanged=pickVoice}
 function speak(t,urgent,alert){
   if(muted||!t||!t.trim())return;
+  if(companion&&!alert)return; // chế độ đi kèm: chỉ đọc cảnh báo, chỉ đường để app bản đồ trên xe lo
   if(clipMode()){
     if(CFG.chime&&!alert&&typeof beep==='function')beep(1050,1,0.12);
     speakFpt(t,urgent).then(ok=>{if(!ok)speakDevice(t,urgent,true)});return;
@@ -1086,8 +1113,30 @@ function carUrl(app){
   return 'https://maps.apple.com/?'+q.join('&');
 }
 $('bCar').onclick=()=>{if(!dest||(!dest.p&&!dest.me))return;const b=$('carBox');b.classList.toggle('hide');
-  const n=[];if(vias.length)n.push('Apple Maps chỉ nhận điểm đến, bỏ qua các điểm dừng.');if(veh==='moto')n.push('Apple Maps không có chế độ xe máy, sẽ dùng chế độ ô tô.');n.push('App bản đồ có thể chọn đường khác một chút so với lộ trình đang xem.');$('carN').textContent=n.join(' ')};
-function carOpen(app){if(!dest)return;$('carBox').classList.add('hide');location.href=carUrl(app)}
+  const n=[];if(vias.length)n.push('Apple Maps chỉ nhận điểm đến, bỏ qua các điểm dừng.');if(veh==='moto')n.push('Apple Maps không có chế độ xe máy, sẽ dùng chế độ ô tô.');n.push('Sau khi mở, MachTech chuyển sang màn hình cảnh báo chữ to trên điện thoại. Để màn hình đó mở và sáng.');$('carN').textContent=n.join(' ')};
+var companion=false,compApp='g',compT=null;
+function carOpen(app){if(!dest)return;$('carBox').classList.add('hide');compApp=app;const u=carUrl(app);
+  const w=window.open(u,'_blank');
+  if(route){companion=true;$('comp').classList.remove('hide');startNav(false).then(()=>{if(!nav){compOff();return}compT=setInterval(compUI,500);compUI()})}
+  if(!w)location.href=u;
+}
+function compOff(){companion=false;$('comp').classList.add('hide');if(compT){clearInterval(compT);compT=null}}
+function compUI(){
+  if(!companion)return;
+  $('cSpd').textContent=Math.round(meSpeed*3.6);$('cSpd').classList.toggle('ov',$('spdw').classList.contains('flash'));
+  const L=$('cLim');L.textContent=curLim||'--';L.classList.toggle('unk',!curLim);
+  $('cDst').textContent=dest?dest.name:'';
+  if(route&&dest){const left=Math.max(0,route.distance-curAlong);$('cEta').textContent=fmtD(left)+' · đến '+hhmm(Date.now()+route.duration*left/Math.max(1,route.distance)*1000)}
+  const ic=x=>x.k==='lim'?SVG.lim(x.l):(SVG[x.k]||'');
+  let h='';
+  if(lastShow)h+='<div class="c1 '+(lastShow.c||'')+'"><i>'+ic(lastShow)+'</i><div><b>'+fmtD(Math.max(0,lastShow.d))+'</b><span>'+esc(lastShow.t)+'</span></div></div>';
+  for(const x of lastAll.filter(x=>x!==lastShow).sort((a,b)=>a.d-b.d).slice(0,2))h+='<div class="c2"><i>'+ic(x)+'</i><b>'+fmtD(Math.max(0,x.d))+'</b><span>'+esc(x.t)+'</span></div>';
+  if(!h)h='<div class="c0">Chưa có cảnh báo phía trước</div>';
+  $('cA').innerHTML=h;
+}
+$('cMap').onclick=()=>{if(dest){const u=carUrl(compApp);if(!window.open(u,'_blank'))location.href=u}};
+$('cMapV').onclick=()=>{$('comp').classList.add('hide');companion=false;if(compT){clearInterval(compT);compT=null}toast('Đã về màn hình dẫn đường đầy đủ của MachTech')};
+$('cEnd').onclick=()=>{endNav()};
 $('carG').onclick=()=>carOpen('g');
 $('carA').onclick=()=>carOpen('a');
 $('bSave').onclick=()=>{if(!dest)return;const n=prompt('Tên để lưu (lần sau gõ tên này là ra):',dest.name);if(!n)return;const L=LS.get('places',[]).filter(x=>x.name!==n);L.unshift({name:n.trim(),sub:dest.sub||'',p:dest.p});LS.set('places',L.slice(0,200));toast('Đã lưu "'+n+'"')};
@@ -1371,7 +1420,9 @@ function overSpeed(lim){
     if(CFG.spdVoice&&now-lastOverVoice>30000){lastOverVoice=now;speak('Bạn đang chạy quá tốc độ. Giới hạn '+lim+' ki lô mét trên giờ',false,1)}}
   return over;
 }
+let lastShow=null,lastAll=[];
 function showAlert(show,all){
+  lastShow=show||null;lastAll=all||[];
   const A=$('alert');
   const rest=(all||[]).filter(x=>x!==show).sort((a,b)=>a.d-b.d).slice(0,2);
   $('alist').innerHTML=show&&CFG.alertStyle!=='classic'?rest.map(x=>'<div class="ar"><i>'+(x.k==='lim'?SVG.lim(x.l):SVG[x.k])+'</i><b>'+fmtD(Math.max(0,x.d))+'</b><span>'+esc(x.t)+'</span></div>').join(''):'';
