@@ -1036,6 +1036,7 @@ function rtShow(on){
 }
 $('bRoute').onclick=()=>rtShow(!rtOpen);
 $('bSteps').onclick=()=>rtShow(true);
+$('sE').onclick=()=>{if(route&&route.osmErr&&route.osmOk+route.osmErr>=route.osmTot)enrich(route)};
 $('rtClose').onclick=()=>rtShow(false);
 
 /* ================= HUD: chiếu lên kính lái ================= */
@@ -1092,8 +1093,14 @@ function drawEv(){const f=(route&&route.ev||[]).map(e=>({type:'Feature',properti
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function parseMs(v,fw){if(!v)return null;v=String(v).trim();if(/^VN:urban/i.test(v))return 50;if(/^VN:rural/i.test(v))return 80;if(/^VN:motorway/i.test(v))return 120;const m=v.match(/(\d+)\s*(mph)?/);if(!m)return null;return m[2]?Math.round(+m[1]*1.609):+m[1]}
 function angDiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d}
+let OVP_OK='';
 async function overpass(q){
-  let err;for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok)return await r.json();err=new Error('HTTP '+r.status)}catch(e){err=e}}throw err;
+  // mỗi máy chủ chờ tối đa 20 giây rồi thử máy chủ khác, máy chủ nào trả lời được thì dùng tiếp cho lần sau
+  let err;const L=OVERPASS.slice();if(OVP_OK)L.unshift(...L.splice(L.indexOf(OVP_OK),1));
+  for(const u of L){const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});if(r.ok){const j=await r.json();OVP_OK=u;return j}err=new Error('HTTP '+r.status)}
+    catch(e){err=e.name==='AbortError'?new Error('máy chủ chậm'):e}finally{clearTimeout(tm)}}
+  throw err;
 }
 function alongOf(p,maxD,from){
   const c=route.coords;let best={d:1e9,at:0};
@@ -1170,7 +1177,7 @@ function evStatus(r){
   if(r.nov&&r.nov.some(x=>x))h+='<span>'+SVG.nov+'cấm vượt</span>';
   $('evc').innerHTML=h;
   let t='';
-  if(r.osmTot){if(r.osmOk+r.osmErr<r.osmTot)t='Đang tải cảnh báo dọc tuyến '+(r.osmOk+r.osmErr)+'/'+r.osmTot+'…';else if(r.osmErr)t=r.osmErr+'/'+r.osmTot+' phần dữ liệu cảnh báo không tải được (máy chủ bận)';}
+  if(r.osmTot){if(r.osmOk+r.osmErr<r.osmTot)t='Đang tải cảnh báo dọc tuyến '+(r.osmOk+r.osmErr)+'/'+r.osmTot+'…';else if(r.osmErr)t=r.osmErr+'/'+r.osmTot+' phần dữ liệu cảnh báo không tải được (máy chủ bận) · chạm để thử lại';}
   if(!h&&!t)t='Chưa thấy camera hay cảnh báo nào dọc tuyến';
   $('sE').textContent=t;
 }
