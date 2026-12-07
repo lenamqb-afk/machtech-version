@@ -4,6 +4,8 @@ on:
     branches: [claude/machtechmap-android]
     paths: ['dan-duong/**', 'machtechmap-app/**', '.github/workflows/machtechmap-android.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -51,3 +53,12 @@ jobs:
         with:
           name: Machtechmap-apk
           path: Machtechmap-*-debug.apk
+      - name: Đăng lên Releases (tải trên điện thoại)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: machtechmap-build-${{ github.run_number }}
+          name: Machtechmap APK test (build ${{ github.run_number }})
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: Bản APK debug để thử. Cài trên Android, cho phép cài từ nguồn không xác định.
+          files: Machtechmap-*-debug.apk
