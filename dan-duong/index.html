@@ -483,7 +483,8 @@ body.plan #alWrap{display:none}
   <div id="evc"></div>
   <div id="sE"></div>
   <div class="veh" id="veh"><span data-v="car" class="on">🚗 Ô tô</span><span data-v="moto">🛵 Xe máy</span><span data-v="foot">🚶 Đi bộ</span></div>
-  <div class="row"><button class="bb go" id="bGo">▶ Bắt đầu</button><button class="bb g" id="bSim">Chạy thử</button><button class="bb g x" id="bSteps" title="Xem lộ trình">☰</button><button class="bb g x" id="bSave" title="Lưu địa điểm">⭐</button></div>
+  <div class="row"><button class="bb go" id="bGo">▶ Bắt đầu</button><button class="bb g" id="bSim">Chạy thử</button><button class="bb g x" id="bSteps" title="Xem lộ trình">☰</button><button class="bb g x" id="bSave" title="Lưu địa điểm">⭐</button><button class="bb g x" id="bCar" title="Mở trên màn hình xe (CarPlay / Android Auto)">🚘</button></div>
+  <div id="carBox" class="hide" style="margin-top:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.08)"><div style="font-size:14px;opacity:.85;margin-bottom:8px">Mở lộ trình trong app bản đồ để hiện trên màn hình xe (CarPlay / Android Auto)</div><div class="row"><button class="bb g" id="carG">Google Maps</button><button class="bb g" id="carA">Apple Maps</button></div><div id="carN" style="font-size:12px;opacity:.65;margin-top:8px"></div></div>
 </div>
 
 <!-- BÁO SỰ CỐ -->
@@ -509,7 +510,7 @@ body.plan #alWrap{display:none}
 
 <script>
 'use strict';
-const PHIEN_BAN='2.0.0',HOTLINE='0911337373';
+const PHIEN_BAN='2.0.1',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -1070,10 +1071,29 @@ $('veh').onclick=e=>{const v=e.target.dataset.v;if(!v)return;veh=v;LS.set('veh',
 [...$('lyr').children].forEach(x=>x.classList.toggle('on',x.dataset.s===styleKey));
 $('bGo').onclick=()=>{startNav(false)};
 $('bSim').onclick=()=>{startNav(true)};
+// Mở lộ trình sang Google Maps / Apple Maps (hiện được trên CarPlay / Android Auto)
+function carLL(x){const p=ptOf(x);return p?p[1].toFixed(6)+','+p[0].toFixed(6):''}
+function carUrl(app){
+  const vs=vias.filter(v=>v.p&&!v.done);
+  if(app==='g'){
+    const q=['api=1','destination='+carLL(dest),'travelmode='+(veh==='foot'?'walking':veh==='moto'?'two-wheeler':'driving'),'dir_action=navigate'];
+    if(!orig.me&&orig.p)q.push('origin='+carLL(orig));
+    if(vs.length)q.push('waypoints='+encodeURIComponent(vs.map(v=>v.p[1].toFixed(6)+','+v.p[0].toFixed(6)).join('|')));
+    return 'https://www.google.com/maps/dir/?'+q.join('&');
+  }
+  const q=['daddr='+carLL(dest),'dirflg='+(veh==='foot'?'w':'d')];
+  if(!orig.me&&orig.p)q.push('saddr='+carLL(orig));
+  return 'https://maps.apple.com/?'+q.join('&');
+}
+$('bCar').onclick=()=>{if(!dest||(!dest.p&&!dest.me))return;const b=$('carBox');b.classList.toggle('hide');
+  const n=[];if(vias.length)n.push('Apple Maps chỉ nhận điểm đến, bỏ qua các điểm dừng.');if(veh==='moto')n.push('Apple Maps không có chế độ xe máy, sẽ dùng chế độ ô tô.');n.push('App bản đồ có thể chọn đường khác một chút so với lộ trình đang xem.');$('carN').textContent=n.join(' ')};
+function carOpen(app){if(!dest)return;$('carBox').classList.add('hide');location.href=carUrl(app)}
+$('carG').onclick=()=>carOpen('g');
+$('carA').onclick=()=>carOpen('a');
 $('bSave').onclick=()=>{if(!dest)return;const n=prompt('Tên để lưu (lần sau gõ tên này là ra):',dest.name);if(!n)return;const L=LS.get('places',[]).filter(x=>x.name!==n);L.unshift({name:n.trim(),sub:dest.sub||'',p:dest.p});LS.set('places',L.slice(0,200));toast('Đã lưu "'+n+'"')};
 $('bEnd').onclick=()=>{if(confirm('Kết thúc dẫn đường?'))endNav()};
 
-$('bClose').onclick=()=>{rtShow(false);rtTok++;clearAlts();ROUTES=[];orig=ME();vias=[];pickMode='';$('placeBox').classList.add('hide');document.body.classList.remove('route','pick');dest=null;route=null;drawRoute();dstM.remove();miniDst.remove();if(callM){callM.remove();callM=null}if(typeof drawEv==='function')drawEv();
+$('bClose').onclick=()=>{$('carBox').classList.add('hide');rtShow(false);rtTok++;clearAlts();ROUTES=[];orig=ME();vias=[];pickMode='';$('placeBox').classList.add('hide');document.body.classList.remove('route','pick');dest=null;route=null;drawRoute();dstM.remove();miniDst.remove();if(callM){callM.remove();callM=null}if(typeof drawEv==='function')drawEv();
   $('planBox').classList.add('hide');document.body.classList.remove('plan');$('q').value='';map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:400})};
 /* nút nhanh: Nhà, Cơ quan, Đã lưu, tìm quanh đây */
 const CATS=[
