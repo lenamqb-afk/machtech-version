@@ -534,8 +534,20 @@ body.plan #alWrap{display:none}
   <div class="cf"><button class="bb g" id="cMap">🚘 Mở lại bản đồ xe</button><button class="bb g" id="cMapV" style="flex:0 0 auto;padding:14px 16px">Bản đồ</button><button class="bb g" id="cEnd" style="flex:0 0 auto;padding:14px 16px">Thoát</button></div>
 </div>
 <script>
+// Khi chạy trong app Android/iOS (Capacitor): thay giọng đọc, giữ màn hình sáng và mở link bản đồ bằng chức năng native
+(function(){const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return;
+  const TTS=C.registerPlugin('TextToSpeech'),KA=C.registerPlugin('KeepAwake');let busy=false;
+  window.SpeechSynthesisUtterance=function(t){this.text=t;this.lang='vi-VN';this.rate=1;this.pitch=1;this.volume=1};
+  window.speechSynthesis={pending:false,onvoiceschanged:null,get speaking(){return busy},getVoices:()=>[],pause(){},resume(){},
+    speak(u){busy=true;TTS.speak({text:u.text,lang:'vi-VN',rate:u.rate||1,pitch:u.pitch||1,volume:u.volume==null?1:u.volume,category:'playback',queueStrategy:1}).then(()=>{busy=false;u.onend&&u.onend()}).catch(e=>{busy=false;u.onerror&&u.onerror(e)})},
+    cancel(){busy=false;TTS.stop().catch(()=>{})}};
+  try{Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{await KA.keepAwake();const s={released:false,release:async()=>{s.released=true;try{await KA.allowSleep()}catch(e){}}};return s}}})}catch(e){}
+  window.open=u=>{location.href=u;return {}};  // link ngoài (Google Maps…) được Capacitor mở bằng app tương ứng
+})();
+</script>
+<script>
 'use strict';
-const PHIEN_BAN='2.0.2',HOTLINE='0911337373';
+const PHIEN_BAN='2.0.3',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
 const srv=()=>(typeof CFG!=='undefined'&&CFG.camSrv)||CAM_SRV;
 document.getElementById('ver').textContent=PHIEN_BAN;
@@ -1304,17 +1316,28 @@ map.on('style.load',()=>addEvLayer(map));mini.on('style.load',()=>addEvLayer(min
 function drawEv(){const f=(route&&route.ev||[]).filter(e=>e.k!=='inc').map(e=>({type:'Feature',properties:{k:e.k},geometry:{type:'Point',coordinates:e.p}})).concat(typeof incAll==='function'?incAll().map(x=>({type:'Feature',properties:{k:'inc_'+x.k},geometry:{type:'Point',coordinates:x.p}})):[]);evGeo={type:'FeatureCollection',features:f};[map,mini].forEach(m=>{m.getSource('ev')&&m.getSource('ev').setData(evGeo)})}
 
 /* ================= DỮ LIỆU OSM DỌC TUYẾN (Overpass, miễn phí) ================= */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 function parseMs(v,fw){if(!v)return null;v=String(v).trim();if(/^VN:urban/i.test(v))return 50;if(/^VN:rural/i.test(v))return 80;if(/^VN:motorway/i.test(v))return 120;const m=v.match(/(\d+)\s*(mph)?/);if(!m)return null;return m[2]?Math.round(+m[1]*1.609):+m[1]}
 function angDiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d}
 let OVP_OK='';
+async function ovpOne(u,q,ms,outer){
+  const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);const ab=()=>c.abort();if(outer)outer.addEventListener('abort',ab);
+  try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('máy chủ trả lỗi')}  // vài máy chủ trả trang lỗi HTML kèm mã 200
+    if(!j||!Array.isArray(j.elements))throw new Error('dữ liệu lạ');
+    if(j.remark&&/runtime error/i.test(j.remark)&&!j.elements.length)throw new Error('máy chủ quá tải');
+    return j;
+  }catch(e){throw e.name==='AbortError'?new Error('máy chủ chậm'):e}finally{clearTimeout(tm);if(outer)outer.removeEventListener('abort',ab)}
+}
+let ovpWarnAt=0;
 async function overpass(q){
-  // mỗi máy chủ chờ tối đa 20 giây rồi thử máy chủ khác, máy chủ nào trả lời được thì dùng tiếp cho lần sau
-  let err;const L=OVERPASS.slice();if(OVP_OK)L.unshift(...L.splice(L.indexOf(OVP_OK),1));
-  for(const u of L){const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
-    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});if(r.ok){const j=await r.json();OVP_OK=u;return j}err=new Error('HTTP '+r.status)}
-    catch(e){err=e.name==='AbortError'?new Error('máy chủ chậm'):e}finally{clearTimeout(tm)}}
-  throw err;
+  // thử máy chủ dùng được lần trước; nếu lỗi thì gọi song song mọi máy chủ, lấy kết quả đến trước
+  if(OVP_OK){try{return await ovpOne(OVP_OK,q,15000)}catch(e){console.warn('overpass',OVP_OK,e.message);OVP_OK=''}}
+  const all=new AbortController();
+  try{return await Promise.any(OVERPASS.map(u=>ovpOne(u,q,25000,all.signal).then(j=>{OVP_OK=u;all.abort();return j})))}
+  catch(e){if(Date.now()-ovpWarnAt>120e3){ovpWarnAt=Date.now();toast('Máy chủ dữ liệu cảnh báo (OpenStreetMap) đang bận, app sẽ tự thử lại',4000)}
+    throw new Error((e.errors||[]).map(x=>x.message).join(', ')||'máy chủ lỗi')}
 }
 function alongOf(p,maxD,from){
   const c=route.coords;let best={d:1e9,at:0};
@@ -1471,10 +1494,10 @@ function alerts(along){
 const FD={at:null,t:0,busy:false,nodes:[],ways:[],said:{},lim:null};
 async function fdLoad(p){
   if(FD.busy)return;FD.busy=true;FD.t=Date.now();
-  const q='[out:json][timeout:25];(node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[highway=speed_camera];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[man_made=surveillance][~"^surveillance"~"traffic"];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[barrier=toll_booth];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[railway=level_crossing];way(around:1200,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[highway][maxspeed];);out tags geom qt;';
+  const q='[out:json][timeout:25];(node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[highway=speed_camera];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[man_made=surveillance][~"^surveillance"~"traffic"];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[barrier=toll_booth];node(around:2500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[railway=level_crossing];node(around:1500,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[highway=traffic_signals];way(around:1200,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')[highway][maxspeed];);out tags geom qt;';
   try{const j=await overpass(q);FD.at=p;FD.nodes=[];FD.ways=[];
     for(const el of j.elements){const t=el.tags||{};
-      if(el.type==='node'){const k=(t.highway==='speed_camera'||t.man_made==='surveillance')?'cam':t.barrier==='toll_booth'?'toll':'rail';FD.nodes.push({id:el.id,k,p:[el.lon,el.lat],dir:t.direction&&!isNaN(+t.direction)?+t.direction:null,lim:parseMs(t.maxspeed),n:t.name||''})}
+      if(el.type==='node'){const k=(t.highway==='speed_camera'||t.man_made==='surveillance')?'cam':t.barrier==='toll_booth'?'toll':t.highway==='traffic_signals'?'light':'rail';FD.nodes.push({id:el.id,k,p:[el.lon,el.lat],dir:t.direction&&!isNaN(+t.direction)?+t.direction:null,lim:parseMs(t.maxspeed),n:t.name||''})}
       else if(el.geometry)FD.ways.push({g:el.geometry.map(x=>[x.lon,x.lat]),t})}
     for(const c of myCams.concat(sharedCams))if(dist(c.p,p)<2500)FD.nodes.push({id:'u'+c.p.join(),k:'cam',p:c.p,dir:c.h,lim:null,n:''});
   }catch(e){console.warn('free drive',e);FD.t=Date.now()-50e3}
@@ -1495,12 +1518,14 @@ function freeDrive(p){
   if(kmh<8){showAlert(null);return}
   let show=null;const fdAll=[];const far=kmh>60?Math.max(800,CFG.camDist):+CFG.camDist;
   const NN=FD.nodes.concat(CFG.inc?incAll().map(x=>({id:'i'+x.t,k:'inc',ik:x.k,p:x.p,dir:x.h,t:x.t})):[]);
-  for(const n of NN){const d=dist(p,n.p);const lim2={cam:far,toll:1000,rail:400,inc:1000}[n.k];if(d>lim2)continue;
-    if(n.k==='cam'&&!CFG.cam||n.k==='toll'&&!CFG.toll||n.k==='rail'&&!CFG.rail)continue;
+  for(const n of NN){const d=dist(p,n.p);const lim2={cam:far,toll:1000,rail:400,inc:1000,light:220}[n.k];if(d>lim2)continue;
+    if(n.k==='cam'&&!CFG.cam||n.k==='toll'&&!CFG.toll||n.k==='rail'&&!CFG.rail||n.k==='light'&&!CFG.light)continue;
     if(angDiff(brg(p,n.p),meHead)>(d<80?50:25))continue;           // phải ở phía trước, cùng hướng chạy
     if(n.dir!=null&&(n.k==='cam'||n.k==='inc')&&angDiff(n.dir,meHead)>100)continue;  // chiều ngược lại
     if(n.k==='inc'){const o={pr:5,k:'inc_'+n.ik,d,id:n.id,t:INC[n.ik][1]+' · '+ago(n.t)};fdAll.push(o);if(!show||show.pr<5||(show.pr===5&&d<show.d))show=o;
       if(!FD.said[n.id]){FD.said[n.id]=Date.now();beep(760,2);speak('Phía trước '+sayDist(d)+' có '+INC[n.ik][1].toLowerCase(),false,1)}continue}
+    if(n.k==='light'){const o={pr:0,k:'light',d,id:n.id,c:'y',t:'Đèn giao thông · chú ý đèn đỏ'};fdAll.push(o);if(!show)show=o;
+      if(d<170&&(!FD.said['l'+n.id]||Date.now()-FD.said['l'+n.id]>5*60e3)){FD.said['l'+n.id]=Date.now();beep(660,1);speak('Chú ý đèn giao thông phía trước',false,1)}continue}
     const pr={cam:6,rail:5,toll:4}[n.k];const l=n.lim||lim;
     const o={pr,k:n.k,d,id:n.id,c:n.k==='toll'?'b':'',t:n.k==='cam'?'Camera phạt nguội'+(l?' · '+l+' km/h':''):n.k==='toll'?'Trạm thu phí'+(n.n?' '+n.n:''):'Giao cắt đường sắt · giảm tốc, quan sát'};
     fdAll.push(o);if(!show||show.pr<pr||(show.pr===pr&&d<show.d))show=o;
