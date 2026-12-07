@@ -1,0 +1,24 @@
+name: Kiem tra nguon canh bao
+on:
+  push:
+    branches: [claude/machtechmap-android]
+    paths: ['.github/workflows/diag-canh-bao.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Overpass
+        run: |
+          Q='[out:json][timeout:25];(node(around:3000,20.9500,107.0800)[highway=speed_camera];node(around:3000,20.9500,107.0800)[highway=traffic_signals];way(around:3000,20.9500,107.0800)[highway][maxspeed];node(around:5000,21.0285,105.8542)[highway=speed_camera];node(around:5000,21.0285,105.8542)[highway=traffic_signals];way(around:5000,21.0285,105.8542)[highway][maxspeed];);out tags;'
+          for u in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter https://overpass.kumi.systems/api/interpreter; do
+            echo "== $u"
+            curl -s -m 40 -o r.json -w 'HTTP %{http_code} %{time_total}s\n' -H 'Origin: https://localhost' -D h.txt --data-urlencode "data=$Q" $u || echo fail
+            grep -i 'access-control-allow-origin' h.txt || echo 'no CORS header'
+            python3 -c "import json;j=json.load(open('r.json'));from collections import Counter;print(Counter((e['type'],e['tags'].get('highway') if e['type']=='node' else 'maxspeed') for e in j['elements']))" 2>&1 | tail -1
+          done
+      - name: May chu camera
+        run: |
+          curl -sL -m 40 'https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec?a=list' -o c.json -w 'HTTP %{http_code}\n'
+          head -c 600 c.json; echo
+          python3 -c "import json;j=json.load(open('c.json'));print('ok',j.get('ok'),'cams',len(j.get('c',[])))" || true
