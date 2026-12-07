@@ -1,0 +1,6 @@
+{
+  "appId": "vn.machtech.machtechmap",
+  "appName": "Machtechmap",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

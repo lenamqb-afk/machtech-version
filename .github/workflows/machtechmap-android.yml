@@ -1,0 +1,51 @@
+name: Machtechmap Android APK
+on:
+  push:
+    branches: [claude/machtechmap-android]
+    paths: ['dan-duong/**', 'machtechmap-app/**', '.github/workflows/machtechmap-android.yml']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: machtechmap-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cài thư viện
+        run: npm ci
+      - name: Chép bản web và tạo project Android
+        run: |
+          npm run www
+          npx cap add android
+          VER=$(node -p "require('./package.json').version")
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <application#' $M
+          sed -i "s/versionName \"1.0\"/versionName \"$VER\"/; s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+          # icon app: dùng icon của Dẫn Đường
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do n=${d%%:*}; s=${d##*:}
+            convert ../dan-duong/icon-512.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/ic_launcher.png
+            cp android/app/src/main/res/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png
+            rm -f android/app/src/main/res/mipmap-$n/ic_launcher_foreground.png
+          done
+          npx cap sync android
+          grep -n "permission\|versionName\|versionCode" $M android/app/build.gradle
+      - name: Build APK
+        working-directory: machtechmap-app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Đổi tên file
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../Machtechmap-$VER-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Machtechmap-apk
+          path: Machtechmap-*-debug.apk

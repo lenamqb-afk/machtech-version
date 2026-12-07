@@ -1,0 +1,18 @@
+{
+  "name": "machtechmap-app",
+  "private": true,
+  "version": "2.0.2",
+  "scripts": {
+    "www": "rm -rf www && mkdir -p www && cp -r ../dan-duong/. www/ && rm -f www/may-chu-camera-Code.gs www/README.md",
+    "sync": "npm run www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0",
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor-community/text-to-speech": "8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}

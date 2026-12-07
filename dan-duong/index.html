@@ -534,6 +534,18 @@ body.plan #alWrap{display:none}
   <div class="cf"><button class="bb g" id="cMap">🚘 Mở lại bản đồ xe</button><button class="bb g" id="cMapV" style="flex:0 0 auto;padding:14px 16px">Bản đồ</button><button class="bb g" id="cEnd" style="flex:0 0 auto;padding:14px 16px">Thoát</button></div>
 </div>
 <script>
+// Khi chạy trong app Android/iOS (Capacitor): thay giọng đọc, giữ màn hình sáng và mở link bản đồ bằng chức năng native
+(function(){const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return;
+  const TTS=C.registerPlugin('TextToSpeech'),KA=C.registerPlugin('KeepAwake');let busy=false;
+  window.SpeechSynthesisUtterance=function(t){this.text=t;this.lang='vi-VN';this.rate=1;this.pitch=1;this.volume=1};
+  window.speechSynthesis={pending:false,onvoiceschanged:null,get speaking(){return busy},getVoices:()=>[],pause(){},resume(){},
+    speak(u){busy=true;TTS.speak({text:u.text,lang:'vi-VN',rate:u.rate||1,pitch:u.pitch||1,volume:u.volume==null?1:u.volume,category:'playback',queueStrategy:1}).then(()=>{busy=false;u.onend&&u.onend()}).catch(e=>{busy=false;u.onerror&&u.onerror(e)})},
+    cancel(){busy=false;TTS.stop().catch(()=>{})}};
+  try{Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{await KA.keepAwake();const s={released:false,release:async()=>{s.released=true;try{await KA.allowSleep()}catch(e){}}};return s}}})}catch(e){}
+  window.open=u=>{location.href=u;return {}};  // link ngoài (Google Maps…) được Capacitor mở bằng app tương ứng
+})();
+</script>
+<script>
 'use strict';
 const PHIEN_BAN='2.0.2',HOTLINE='0911337373';
 const CAM_SRV='https://script.google.com/macros/s/AKfycbzivao1BJ5V1VStd0qn0fMW0zEPGNhgOBUfmgMRhxNubbeF43DrcYXA5pQ_S7VT0yTDQw/exec';
