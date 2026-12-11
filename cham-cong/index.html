@@ -382,7 +382,7 @@ function moAppNH(nv) {
   document.body.appendChild(hop);
 }
 function b64Chu(t) { return btoa(unescape(encodeURIComponent(t))); }
-function moi() { return { v: 1, nhom: [], nv: [], cong: {}, gd: [], cc: [], tc: [], hm: [], dm: [], nt: [], cfg: { an: true, amLich: true, mayChu: '', khoa: '', dongBoLuc: 0 } }; }
+function moi() { return { v: 1, nhom: [], nv: [], cong: {}, gd: [], cc: [], tc: [], hm: [], dm: [], nt: [], dn: [], cfg: { an: true, amLich: true, mayChu: '', khoa: '', dongBoLuc: 0 } }; }
 var db = (function () { try { var d = JSON.parse(lsGet(KEY)); if (d && d.v) return Object.assign(moi(), d, { cfg: Object.assign(moi().cfg, d.cfg) }); } catch (e) {} return moi(); })();
 var hen = null;
 function luu() {
@@ -511,7 +511,7 @@ function ve() {
   else if (r.v === 'nv' && timNV(r.id) && !timNV(r.id).xoa) { veTab(''); veNV(timNV(r.id)); }
   else if (r.v === 'dsnv') { veDSNV(); veTab('dsnv'); }
   else if (r.v === 'tongtc') { veTongTC(); veTab('tongtc'); }
-  else { veHome(); BQ.bang(); veTab('home'); }
+  else { veHome(); BQ.bang(); dnBang(); veTab('home'); }
 }
 /* Thanh tab dưới đáy (chỉ ở các trang chính của máy quản lý) */
 function veTab(on) {
@@ -527,7 +527,7 @@ var DSNV = { loc: 'lam', nhom: '', tim: '', xem: 'ds', th: '' };
 /* Đầu trang tab Nhân viên: Danh sách / Tạm ứng / Bảng công tháng */
 function dsnvDau(dem) {
   return '<div class="hdr"><h1>Nhân viên</h1>' + nutMat() + '</div>' +
-    '<div class="seg" style="margin:0 0 10px;max-width:none">' + [['ds', '👷 Danh sách'], ['ung', '💵 Tạm ứng'], ['cong', '📅 Bảng công']].map(function (x) { return '<button class="' + (DSNV.xem === x[0] ? 'on' : '') + '" onclick="DSNV.xem=\'' + x[0] + '\';ve()">' + x[1] + '</button>'; }).join('') + '</div>';
+    '<div class="seg nho" style="margin:0 0 10px;max-width:none">' + [['ds', 'Danh sách'], ['dn', 'Đề nghị' + (dnCho().length ? ' <span class="bdg" style="background:var(--red);color:#fff;margin:0">' + dnCho().length + '</span>' : '')], ['ung', 'Tạm ứng'], ['cong', 'Bảng công']].map(function (x) { return '<button class="' + (DSNV.xem === x[0] ? 'on' : '') + '" onclick="DSNV.xem=\'' + x[0] + '\';ve()">' + x[1] + '</button>'; }).join('') + '</div>';
 }
 function dsnvThang() {
   var th = DSNV.th || thangNay();
@@ -608,6 +608,7 @@ function veDSCong() {
 function veDSNV() {
   if (DSNV.xem === 'ung') return veDSUng();
   if (DSNV.xem === 'cong') return veDSCong();
+  if (DSNV.xem === 'dn') return veDSDN();
   var hn = homNay(), nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
   var tat = db.nv.filter(function (n) { return !n.xoa && ids[n.nhomId]; });
   var lam = tat.filter(function (n) { return !n.tamNgung; }), daCham = lam.filter(function (n) { return getCong(n.id, hn); }).length, tongCon = 0;
@@ -637,6 +638,72 @@ function veDSNV() {
   var $t = document.getElementById('dsTim'); $t.oninput = function () { DSNV.tim = $t.value; ve(); var e = document.getElementById('dsTim'); e.focus(); e.setSelectionRange(DSNV.tim.length, DSNV.tim.length); };
   var $n = document.getElementById('dsNhom'); if ($n) $n.onchange = function () { DSNV.nhom = $n.value; ve(); };
   $bottom(nds.length ? '<button class="fab" onclick="suaNV(null,\'' + (DSNV.nhom || nds[0].id) + '\')">＋</button>' : '', true);
+}
+
+/* ======================= ĐỀ NGHỊ ỨNG LƯƠNG / XIN NGHỈ (nhân viên gửi qua máy chủ, quản lý duyệt) ======================= */
+var DN_TT = { cho: ['⏳ Chờ duyệt', '#fff3e0', '#e65100'], duyet: ['✓ Đã duyệt', '#e8f5e9', '#2e7d32'], tuchoi: ['✗ Từ chối', '#fdecea', '#c62828'], huy: ['Đã huỷ', '#eef1f5', '#6b7280'] };
+var BUOI = { ca: 'Cả ngày', sang: 'Buổi sáng', chieu: 'Buổi chiều' };
+function dnCho() { return (db.dn || []).filter(function (x) { return !x.xoa && x.tt === 'cho' && timNV(x.nvId) && !timNV(x.nvId).xoa; }); }
+function dnNgay(x) { return x.tu === x.den ? dmy(x.tu) + (x.buoi && x.buoi !== 'ca' ? ' (' + BUOI[x.buoi].toLowerCase() + ')' : '') : dmy(x.tu) + ' → ' + dmy(x.den) + ' (' + (Math.round((new Date(x.den) - new Date(x.tu)) / 864e5) + 1) + ' ngày)'; }
+function dnNoiDung(x) { return x.loai === 'ung' ? '💵 Đề nghị ứng <b>' + tien(x.tien) + '</b>' + (x.tienDuyet && x.tienDuyet !== x.tien ? ' <small>(duyệt ' + tien(x.tienDuyet) + ')</small>' : '') : '🗓️ Xin nghỉ <b>' + dnNgay(x) + '</b>'; }
+function dnTT(x) { var t = DN_TT[x.tt] || DN_TT.cho; return '<span class="bdg" style="margin:0;background:' + t[1] + ';color:' + t[2] + '">' + t[0] + '</span>'; }
+function dnGio(t) { var d = new Date(t); return d.toTimeString().slice(0, 5) + ' ' + dmy(ymd(d)); }
+function dnBang() {
+  var n = dnCho().length; if (!n) return;
+  var a = document.getElementById('app'), d = document.createElement('div');
+  d.style.cssText = 'margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#e3f2fd;color:#0d47a1;font-size:15px;font-weight:600;cursor:pointer';
+  d.textContent = '📨 ' + n + ' đề nghị của nhân viên đang chờ duyệt ›';
+  d.onclick = function () { DSNV.xem = 'dn'; di('dsnv'); };
+  var h = a.querySelector('.hdr'); if (h && h.nextSibling) a.insertBefore(d, h.nextSibling); else a.appendChild(d);
+}
+function veDSDN() {
+  var nds = nhomDS(), ids = {}; nds.forEach(function (g) { ids[g.id] = g; });
+  var ds = (db.dn || []).filter(function (x) { var n = timNV(x.nvId); return !x.xoa && n && !n.xoa && ids[n.nhomId] && (!DSNV.nhom || n.nhomId === DSNV.nhom); });
+  var cho = ds.filter(function (x) { return x.tt === 'cho'; }).sort(function (a, b) { return a.tao - b.tao; });
+  var cu = ds.filter(function (x) { return x.tt !== 'cho'; }).sort(function (a, b) { return (b.upd || 0) - (a.upd || 0); }).slice(0, 40);
+  var the = function (x) {
+    var n = timNV(x.nvId);
+    return '<div class="it" style="align-items:flex-start;flex-wrap:wrap"><div class="t" style="min-width:0"><b>' + esc(n.ten) + '</b> ' + dnTT(x) +
+      '<div style="margin-top:3px">' + dnNoiDung(x) + '</div>' + (x.lyDo ? '<div style="font-size:14px">Lý do: ' + esc(x.lyDo) + '</div>' : '') +
+      (x.gcQL ? '<div style="font-size:14px" class="muted">Quản lý: ' + esc(x.gcQL) + '</div>' : '') +
+      '<small>Gửi lúc ' + dnGio(x.tao) + ' · ' + esc(ids[n.nhomId].ten) + '</small></div>' +
+      (x.tt === 'cho' ? '<div style="display:flex;gap:8px;width:100%;margin-top:8px"><button class="btn gray" style="flex:1;padding:10px 0" onclick="dnTuChoi(\'' + x.id + '\')">✗ Từ chối</button><button class="btn g" style="flex:2;padding:10px 0" onclick="dnDuyet(\'' + x.id + '\')">✓ Duyệt' + (x.loai === 'ung' ? ' & ghi ứng' : ' nghỉ') + '</button></div>' : '') + '</div>';
+  };
+  $app(dsnvDau() + dsnvNhom(nds) +
+    (db.cfg.mayChu ? '' : '<div class="card pad" style="background:#fff3e0">Cần cài máy chủ đồng bộ (⚙️ Cài đặt) để nhân viên gửi đề nghị từ điện thoại.</div>') +
+    '<div class="sec"><h3>CHỜ DUYỆT (' + cho.length + ')</h3>' + (db.cfg.mayChu ? '<button class="pill" style="margin:0;padding:6px 12px" onclick="dongBo()">🔄 Tải mới</button>' : '') + '</div>' +
+    '<div class="card list">' + (cho.length ? cho.map(the).join('<div class="dash"></div>') : '<div class="empty">Không có đề nghị nào đang chờ.</div>') + '</div>' +
+    (cu.length ? '<div class="sec"><h3>ĐÃ XỬ LÝ</h3></div><div class="card list">' + cu.map(the).join('<div class="dash"></div>') + '</div>' : '') +
+    '<p class="muted" style="font-size:13px">Nhân viên gửi đề nghị trên app của họ (mục 💵 Đề nghị ứng lương, 🗓️ Xin nghỉ). Duyệt ứng sẽ ghi khoản ứng lương (có mã QR chuyển khoản); duyệt nghỉ sẽ đánh dấu các ngày nghỉ trên bảng công.</p>');
+  dsnvCuoi(nds); $bottom('', true);
+}
+function dnTim(id) { return (db.dn || []).find(function (x) { return x.id === id; }); }
+function dnDuyet(id) {
+  var x = dnTim(id); if (!x) return; var n = timNV(x.nvId);
+  if (x.loai === 'ung') return moGD(x.nvId, 'ung', null, homNay(), { tien: x.tien, gc: 'Ứng theo đề nghị' + (x.lyDo ? ': ' + x.lyDo : ''), dnId: x.id });
+  var ngays = []; for (var d = new Date(x.tu); ymd(d) <= x.den; d.setDate(d.getDate() + 1)) ngays.push(ymd(d));
+  var daCham = ngays.filter(function (g) { var c = getCong(x.nvId, g); return c && c.tt; });
+  var nua = x.buoi && x.buoi !== 'ca';
+  sheet('<h2>🗓️ Duyệt nghỉ · ' + esc(n.ten) + '</h2><p style="margin-top:0">' + dnNgay(x) + (x.lyDo ? '<br>Lý do: ' + esc(x.lyDo) : '') + '</p>' +
+    '<label>Tính công những ngày này là</label><div class="opts" id="dnLoai">' +
+    (nua ? [['0.5', 'Làm 1/2 ngày (nghỉ ' + BUOI[x.buoi].toLowerCase() + ')']] : [['P', 'Nghỉ có lý do (không lương)'], ['L', 'Nghỉ có lương']]).map(function (o, i) { return '<button class="opt' + (i ? '' : ' on') + '" data-k="' + o[0] + '"><span class="sw" style="background:' + LOAI_CONG[o[0]].mau + '">' + (LOAI_CONG[o[0]].k || '') + '</span>' + o[1] + '</button>'; }).join('') + '</div>' +
+    (daCham.length ? '<label style="color:var(--fg);font-size:15px"><input type="checkbox" id="dnDe" style="width:auto"> Ghi đè ' + daCham.length + ' ngày đã chấm công</label>' : '') +
+    '<label>Ghi chú cho nhân viên (tuỳ chọn)</label><input id="dnGc" placeholder="VD: Đồng ý, nhớ bàn giao việc">' +
+    '<div class="btns"><button class="btn gray" onclick="dongSheet()">Hủy</button><button class="btn g" id="dnOk">✓ Duyệt nghỉ</button></div>');
+  var tt = nua ? '0.5' : 'P';
+  [].forEach.call(document.querySelectorAll('#dnLoai .opt'), function (b) { b.onclick = function () { tt = b.dataset.k; [].forEach.call(document.querySelectorAll('#dnLoai .opt'), function (q) { q.classList.toggle('on', q === b); }); }; });
+  document.getElementById('dnOk').onclick = function () {
+    var de = document.getElementById('dnDe'), dem = 0, gc = 'Xin nghỉ' + (x.lyDo ? ': ' + x.lyDo : '');
+    ngays.forEach(function (g) { if (!de || de.checked || daCham.indexOf(g) < 0) { var k = x.nvId + '|' + g; db.cong[k] = { tt: tt, gc: gc, upd: now() }; dem++; } });
+    x.tt = 'duyet'; x.ttCong = tt; x.gcQL = document.getElementById('dnGc').value.trim(); x.upd = now();
+    luu(); dongSheet(); toast('✓ Đã duyệt nghỉ, đánh dấu ' + dem + ' ngày'); ve();
+  };
+}
+function dnTuChoi(id) {
+  var x = dnTim(id); if (!x) return; var n = timNV(x.nvId);
+  sheet('<h2>✗ Từ chối đề nghị · ' + esc(n.ten) + '</h2><p style="margin-top:0">' + dnNoiDung(x) + '</p><label>Lý do từ chối (nhân viên sẽ thấy)</label><input id="dnGc" placeholder="VD: Tháng này đã ứng quá lương">' +
+    '<div class="btns"><button class="btn gray" onclick="dongSheet()">Hủy</button><button class="btn red" id="dnOk">Từ chối</button></div>');
+  document.getElementById('dnOk').onclick = function () { x.tt = 'tuchoi'; x.gcQL = document.getElementById('dnGc').value.trim(); x.upd = now(); luu(); dongSheet(); toast('Đã từ chối'); ve(); };
 }
 /* ---------- Tab Thu chi: tổng hợp mọi công trình ---------- */
 var TTC = { nguon: '', ct: '' };
@@ -960,7 +1027,8 @@ function moThanhToan(nvId) {
   }
   ve2();
 }
-function moGD(nvId, loai, id, ngayMacDinh) {
+function moGD(nvId, loai, id, ngayMacDinh, mac) {
+  mac = mac || {};
   if (loai === 'thanhtoan' && !id) return moThanhToan(nvId);
   var nv = timNV(nvId), x = id ? db.gd.find(function (q) { return q.id === id; }) : null, L = LOAI_GD[loai];
   var giaTC = +nv.luongTCGio || Math.round((+nv.luongNgay || 0) / 8);
@@ -968,8 +1036,8 @@ function moGD(nvId, loai, id, ngayMacDinh) {
   sheet('<h2>' + L.ic + ' ' + L.ten + ' · ' + esc(nv.ten) + '</h2>' +
     '<label>Ngày</label><input id="gdNgay" type="date" value="' + (x ? x.ngay : ngayMacDinh || homNay()) + '">' +
     (loai === 'tangca' ? '<div class="row"><div><label>Số giờ</label><input id="gdGio" inputmode="decimal" value="' + (x && x.gio ? x.gio : '') + '"></div><div><label>Giá 1 giờ</label><input id="gdGia" inputmode="numeric" value="' + giaTC.toLocaleString('en-US') + '"></div></div>' : '') +
-    '<label>Số tiền (đ)</label><input id="gdTien" inputmode="numeric" value="' + (x ? (+x.tien).toLocaleString('en-US') : (loai === 'thanhtoan' && con > 0 ? Math.round(con).toLocaleString('en-US') : '')) + '" placeholder="0">' +
-    '<label>Ghi chú</label><input id="gdGc" value="' + esc(x ? x.gc : '') + '">' +
+    '<label>Số tiền (đ)</label><input id="gdTien" inputmode="numeric" value="' + (x ? (+x.tien).toLocaleString('en-US') : mac.tien ? (+mac.tien).toLocaleString('en-US') : (loai === 'thanhtoan' && con > 0 ? Math.round(con).toLocaleString('en-US') : '')) + '" placeholder="0">' +
+    '<label>Ghi chú</label><input id="gdGc" value="' + esc(x ? x.gc : mac.gc || '') + '">' +
     (loai === 'ung' || loai === 'thanhtoan' ? chonNguon('gdNguon', x ? ntCua(x) : '', 'Chi từ nguồn tiền') + '<div id="gdCK"></div><div id="gdAnh" style="margin-top:4px"></div>' : '') +
     '<div class="btns">' + (x ? '<button class="btn red" id="gdXoa">Xóa</button>' : '<button class="btn gray" onclick="dongSheet()">Hủy</button>') + '<button class="btn p" id="gdLuu">Lưu</button></div>');
   var $t = document.getElementById('gdTien'), $ck = document.getElementById('gdCK'), anhGD = x && x.anh ? x.anh.slice() : [];
@@ -985,7 +1053,8 @@ function moGD(nvId, loai, id, ngayMacDinh) {
     if (loai === 'tangca') o.gio = String(document.getElementById('gdGio').value).replace(',', '.');
     if (loai === 'ung' || loai === 'thanhtoan') { o.nguon = layNguon('gdNguon'); if (anhGD.length) o.anh = anhGD.slice(); else delete o.anh; }
     if (!x) db.gd.push(o);
-    luu(); dongSheet(); toast('✓ Đã lưu ' + L.ten.toLowerCase()); ve();
+    if (mac.dnId) { var dn = (db.dn || []).find(function (q) { return q.id === mac.dnId; }); if (dn) { dn.tt = 'duyet'; dn.gdId = o.id; dn.tienDuyet = t; dn.upd = now(); } }
+    luu(); dongSheet(); toast(mac.dnId ? '✓ Đã duyệt và ghi ứng lương ' + tien(t) : '✓ Đã lưu ' + L.ten.toLowerCase()); ve();
   };
   if (x) document.getElementById('gdXoa').onclick = function () { if (!confirm('Xóa ' + L.ten.toLowerCase() + ' này?')) return; x.xoa = 1; x.upd = now(); luu(); dongSheet(); ve(); };
 }
@@ -1591,7 +1660,7 @@ function khoiPhuc(f) {
 /* Gộp 2 bộ dữ liệu: bản ghi nào sửa sau cùng (upd lớn hơn) thì thắng */
 function gop(d) {
   ccMap = null;
-  ['nhom', 'nv', 'gd', 'cc', 'tc', 'hm', 'dm', 'nt'].forEach(function (k) {
+  ['nhom', 'nv', 'gd', 'cc', 'tc', 'hm', 'dm', 'nt', 'dn'].forEach(function (k) {
     var m = {}; (db[k] || []).forEach(function (x) { m[x.id] = x; });
     (d[k] || []).forEach(function (x) { if (!m[x.id] || (x.upd || 0) > (m[x.id].upd || 0)) m[x.id] = x; });
     db[k] = Object.keys(m).map(function (i) { return m[i]; });
@@ -1601,12 +1670,13 @@ function gop(d) {
 var dangDB = false;
 function dongBo(im) {
   if (!db.cfg.mayChu || dangDB) return; dangDB = true;
-  goiMay(db.cfg.mayChu, { action: 'dongBo', khoa: db.cfg.khoa, data: { v: 1, nhom: db.nhom, nv: db.nv, cong: db.cong, gd: db.gd, cc: db.cc, tc: db.tc, hm: db.hm } }, 40000).then(function (r) {
+  goiMay(db.cfg.mayChu, { action: 'dongBo', khoa: db.cfg.khoa, data: { v: 1, nhom: db.nhom, nv: db.nv, cong: db.cong, gd: db.gd, cc: db.cc, tc: db.tc, hm: db.hm, dm: db.dm, nt: db.nt, dn: db.dn } }, 40000).then(function (r) {
     dangDB = false;
     if (!r.ok) throw new Error(r.err);
-    var truoc = (db.cc || []).length;
+    var truoc = (db.cc || []).length, dnTruoc = dnCho().length;
     gop(r.data); db.cfg.dongBoLuc = now(); lsSet(KEY, JSON.stringify(db));
-    if (!im) toast('☁️ Đã đồng bộ'); else if (db.cc.length > truoc) toast('📍 Có ' + (db.cc.length - truoc) + ' lần chấm mới của nhân viên');
+    if (!im) toast('☁️ Đã đồng bộ'); else if (dnCho().length > dnTruoc) toast('📨 Có ' + (dnCho().length - dnTruoc) + ' đề nghị mới của nhân viên chờ duyệt');
+    else if (db.cc.length > truoc) toast('📍 Có ' + (db.cc.length - truoc) + ' lần chấm mới của nhân viên');
     var ae = document.activeElement;
     if (!document.querySelector('.ov') && !(ae && ae.tagName === 'INPUT')) ve();
   }).catch(function (e) { dangDB = false; if (!im) toast('Đồng bộ lỗi: ' + (e.name === 'AbortError' ? 'mạng chậm' : e.message || 'mất mạng')); });
@@ -1686,7 +1756,7 @@ function dongSheet() { document.getElementById('sheetHost').innerHTML = ''; }
 
 /* ======================= CHẾ ĐỘ NHÂN VIÊN ======================= */
 var NV = (function () {
-  var K_PHIEN = 'cc_nv_phien', K_CHO = 'cc_nv_cho', K_LS = 'cc_nv_ls';
+  var K_PHIEN = 'cc_nv_phien', K_CHO = 'cc_nv_cho', K_LS = 'cc_nv_ls', K_DN = 'cc_nv_dn';
   function doc(k, md) { try { var v = JSON.parse(lsGet(k)); return v == null ? md : v; } catch (e) { return md; } }
   function ghi(k, v) { lsSet(k, JSON.stringify(v)); }
   var may = function () { return lsGet('cc_nv_may') || ''; };
@@ -1765,10 +1835,59 @@ var NV = (function () {
       '<div id="nvGps" class="muted" style="font-size:14px;margin-top:10px">' + chuGPS() + '</div>' +
       (msg ? '<div style="margin-top:10px;padding:10px;border-radius:12px;font-weight:600;background:' + (msg[0] ? '#e8f5e9;color:#2e7d32' : '#fdecea;color:#c62828') + '">' + esc(msg[1]) + '</div>' : '') +
       (soCho ? '<div style="margin-top:10px;font-size:14px;color:#e65100">⏳ ' + soCho + ' lần chấm đang chờ gửi (sẽ tự gửi khi có mạng)</div>' : '') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn gray" style="flex:1;padding:14px 4px;font-size:15px;line-height:1.4" onclick="NV.deNghi(\'ung\')"><span style="font-size:24px">💵</span><br>Đề nghị ứng lương</button>' +
+      '<button class="btn gray" style="flex:1;padding:14px 4px;font-size:15px;line-height:1.4" onclick="NV.deNghi(\'nghi\')"><span style="font-size:24px">🗓️</span><br>Xin nghỉ</button></div>' + veDN2() +
       (cc.length ? '<div class="card list">' + cc.map(function (x) { return '<div class="it"><span>' + (x.loai === 'VAO' ? '🟢' : '🟠') + '</span><div class="t">' + (x.loai === 'VAO' ? 'Vào ca ' : 'Ra ca ') + x.tg.slice(11, 16) + '<small>' + (x.cho ? 'chờ gửi' : x.ok === false ? 'ngoài công trình' : 'đã gửi quản lý ✓') + (x.kc != null ? ' · cách ' + x.kc + ' m' : '') + '</small></div></div>'; }).join('') + '</div>' : '') +
       '<div class="cal-h"><button onclick="NV.thang(-1)">‹‹</button><h3>Tháng ' + m + '/' + y + '</h3><button onclick="NV.thang(1)">››</button></div><div class="cal">' + cal + '</div>' +
       '<div class="legend"><div><span class="sw" style="background:var(--green)"></span>Đi làm: ' + demL + '</div><div><span class="sw" style="background:var(--half)"></span>1/2 ngày: ' + demN + '</div><div><b>Tổng công: ' + soCong(tong) + '</b></div></div>' +
-      '<p class="muted" style="font-size:13px">Công trên lịch là công quản lý đã xác nhận (nếu có), còn lại tính từ giờ anh/chị tự chấm.</p>');
+      '<p class="muted" style="font-size:13px">Công trên lịch là công quản lý đã xác nhận (nếu có), còn lại tính từ giờ anh/chị tự chấm.</p>' + veUng2(dl));
+  }
+  /* Đề nghị của tôi (5 cái gần nhất) */
+  function veDN2() {
+    var ds = doc(K_DN, []).filter(function (x) { return x.tt !== 'huy'; }).slice(0, 5); if (!ds.length) return '';
+    return '<div class="sec"><h3>ĐỀ NGHỊ CỦA TÔI</h3></div><div class="card list">' + ds.map(function (x) {
+      return '<div class="it" style="align-items:flex-start"><div class="t">' + dnNoiDung(x) + ' ' + dnTT(x) + (x.lyDo ? '<div style="font-size:14px">Lý do: ' + esc(x.lyDo) + '</div>' : '') +
+        (x.gcQL ? '<div style="font-size:14px;color:' + (x.tt === 'tuchoi' ? '#c62828' : '#2e7d32') + '">Quản lý: ' + esc(x.gcQL) + '</div>' : '') + '<small>Gửi lúc ' + dnGio(x.tao) + '</small></div>' +
+        (x.tt === 'cho' ? '<button class="btn gray" style="flex:none;padding:6px 12px;font-size:14px" onclick="NV.huyDN(\'' + x.id + '\')">Huỷ</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  /* Tiền đã ứng trong tháng đang xem */
+  function veUng2(dl) {
+    var u = dl.ung || []; if (!u.length) return '';
+    var t = u.reduce(function (a, x) { return a + (+x.tien || 0); }, 0);
+    return '<div class="sec"><h3>ĐÃ ỨNG THÁNG ' + (+th.slice(5)) + ': ' + tien(t) + '</h3></div><div class="card list">' + u.map(function (x) { return '<div class="it"><span>💵</span><div class="t">' + dmy(x.ngay) + (x.gc ? '<small>' + esc(x.gc) + '</small>' : '') + '</div><b class="red">' + tien(x.tien) + '</b></div>'; }).join('') + '</div>';
+  }
+  function guiDN(body, xong, loi) {
+    if (navigator.onLine === false) return loi('Đang mất mạng. Bật mạng rồi gửi lại.');
+    goiMay(may(), Object.assign({ ma: phien.ma, pin: phien.pin }, body), 30000).then(function (r) {
+      if (!r.ok) return loi(/không hợp lệ/i.test(r.err || '') ? 'Máy chủ chưa có chức năng này. Nhờ quản lý cập nhật máy chủ Google (bản mới).' : r.err);
+      ghi(K_DN, r.dn || []); xong();
+    }).catch(function () { loi('Không gửi được. Kiểm tra mạng rồi thử lại.'); });
+  }
+  function deNghi(loai) {
+    var mai = ymd(new Date(Date.now() + 864e5));
+    sheet('<h2>' + (loai === 'ung' ? '💵 Đề nghị ứng lương' : '🗓️ Xin nghỉ') + '</h2>' +
+      (loai === 'ung' ? '<label>Số tiền muốn ứng (đ)</label><input id="dnTien" inputmode="numeric" placeholder="VD: 1,000,000">'
+        : '<div class="row"><div><label>Từ ngày</label><input id="dnTu" type="date" value="' + mai + '"></div><div><label>Đến ngày</label><input id="dnDen" type="date" value="' + mai + '"></div></div>' +
+          '<div id="dnBuoiO"><label>Nghỉ</label><select id="dnBuoi"><option value="ca">Cả ngày</option><option value="sang">Buổi sáng</option><option value="chieu">Buổi chiều</option></select></div>') +
+      '<label>Lý do</label><input id="dnLy" placeholder="' + (loai === 'ung' ? 'VD: Đóng học phí cho con' : 'VD: Về quê có việc gia đình') + '">' +
+      '<p id="dnMsg" style="font-size:14px"></p>' +
+      '<div class="btns"><button class="btn gray" onclick="dongSheet()">Hủy</button><button class="btn p" id="dnGui">Gửi quản lý</button></div>');
+    var g = function (i) { return document.getElementById(i); };
+    if (loai === 'ung') g('dnTien').oninput = function () { var v = soTien(this.value); this.value = v ? v.toLocaleString('en-US') : ''; };
+    else { var mot = function () { if (g('dnDen').value < g('dnTu').value) g('dnDen').value = g('dnTu').value; g('dnBuoiO').style.display = g('dnDen').value === g('dnTu').value ? '' : 'none'; }; g('dnTu').onchange = mot; g('dnDen').onchange = mot; }
+    g('dnGui').onclick = function () {
+      var x = { id: uid(), loai: loai, lyDo: g('dnLy').value.trim() }, b = this;
+      if (loai === 'ung') { x.tien = soTien(g('dnTien').value); if (!x.tien) return toast('Nhập số tiền'); }
+      else { x.tu = g('dnTu').value; x.den = g('dnDen').value || x.tu; if (!x.tu) return toast('Chọn ngày nghỉ'); x.buoi = x.tu === x.den ? g('dnBuoi').value : 'ca'; }
+      b.disabled = true; g('dnMsg').innerHTML = '<span class="muted">Đang gửi…</span>';
+      guiDN({ action: 'nvDeNghi', x: x }, function () { dongSheet(); toast('✓ Đã gửi đề nghị, chờ quản lý duyệt'); veChinh(); },
+        function (e) { b.disabled = false; g('dnMsg').innerHTML = '<span class="red">' + esc(e) + '</span>'; });
+    };
+  }
+  function huyDN(id) {
+    if (!confirm('Huỷ đề nghị này?')) return;
+    guiDN({ action: 'nvDeNghi', huy: id }, function () { toast('Đã huỷ đề nghị'); veChinh(); }, function (e) { toast(e); });
   }
 
   function chuGPS() {
@@ -1831,7 +1950,9 @@ var NV = (function () {
     if (!phien || navigator.onLine === false) return veChinh();
     goiMay(may(), { action: 'nvLichSu', ma: phien.ma, pin: phien.pin, thang: th }, 30000).then(function (r) {
       if (!r.ok) { if (/PIN|tạm ngừng/.test(r.err)) dangXuat(r.err); return; }
-      var l = ls(); l[th] = { cc: r.cc, cong: r.cong }; ghi(K_LS, l); phien.nv = r.nv; ghi(K_PHIEN, phien); veChinh();
+      var l = ls(); l[th] = { cc: r.cc, cong: r.cong, ung: r.ung }; ghi(K_LS, l); phien.nv = r.nv; ghi(K_PHIEN, phien);
+      if (r.dn) ghi(K_DN, r.dn);
+      veChinh();
     }).catch(function () { veChinh(); });
   }
   function lamMoi() { if (!phien) return; th = thangNay(); veChinh(); guiCho(taiLS); }
@@ -1852,7 +1973,7 @@ var NV = (function () {
     var cc = homNayCC().filter(function (x) { return x.ok !== false; });
     return { vao: cc.some(function (x) { return x.loai === 'VAO'; }), ra: cc.some(function (x) { return x.loai === 'RA'; }) };
   }
-  return { daCham: daCham, batDau: batDau, cham: cham, lamMoi: lamMoi, menu: menu, thang: function (d) { th = themThang(th, d); msg = null; veChinh(); taiLS(); } };
+  return { daCham: daCham, batDau: batDau, cham: cham, lamMoi: lamMoi, menu: menu, deNghi: deNghi, huyDN: huyDN, thang: function (d) { th = themThang(th, d); msg = null; veChinh(); taiLS(); } };
 })();
 
 /* ======================= MẬT KHẨU MỞ APP (máy quản lý) ======================= */
@@ -1938,7 +2059,7 @@ var KHOA = (function () {
 })();
 
 /* ======================= THÔNG TIN PHẦN MỀM ======================= */
-var PHIEN_BAN = '1.0.17', NGAY_PB = '30/11/2026', HOTLINE = '0911337373';
+var PHIEN_BAN = '1.0.18', NGAY_PB = '11/12/2026', HOTLINE = '0911337373';
 function moThongTin() {
   var la = VAI === 'nv', kb = 0;
   try { kb = ((lsGet(KEY) || '').length / 1024).toFixed(1).replace('.', ','); } catch (e) {}

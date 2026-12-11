@@ -40,6 +40,8 @@ Khác biệt khi chạy trong app gốc (biến `NATIVE` trong index.html):
 > • Tính lương tự động: lương ngày × số công + tăng ca + phụ cấp − tạm ứng − trừ tiền. Thanh toán tự tính số còn phải trả, gửi bảng lương qua Zalo.
 > • Nhân viên tự chấm Vào ca / Ra ca bằng GPS tại công trình, quản lý đối chiếu trên máy mình.
 > • Quản lý công trình: thu tiền chủ nhà, chi vật tư, tạm ứng mua vật tư và quyết toán, tiến độ từng hạng mục, lãi tạm tính.
+> • Nhân viên gửi đề nghị ứng lương, xin nghỉ ngay trên app; quản lý duyệt, app tự ghi khoản ứng và ngày nghỉ.
+> • Trả lương, ứng lương bằng mã QR chuyển khoản theo tài khoản ngân hàng của nhân viên; lưu ảnh hoá đơn, biên lai.
 > • Nhắc chấm công hằng ngày bằng thông báo, tự bỏ qua ngày đã chấm.
 > • Xuất Excel bảng công, bảng lương có cột ký nhận.
 > • Khoá app bằng mật khẩu. Sao lưu ra file, đồng bộ nhiều máy qua Google Drive của chính anh/chị.

@@ -75,9 +75,45 @@ var API = {
     Object.keys(d.cong || {}).forEach(function (k) {
       if (k.indexOf(nv.id + '|' + th) === 0) cong[k] = d.cong[k];
     });
-    return { ok: true, cc: cc, cong: cong, nv: congKhaiNV_(d, nv) };
+    var ung = (d.gd || []).filter(function (g) { return !g.xoa && g.nvId === nv.id && g.loai === 'ung' && String(g.ky || g.ngay || '').indexOf(th) === 0; })
+      .map(function (g) { return { id: g.id, ngay: g.ngay, tien: g.tien, gc: g.gc || '' }; });
+    return { ok: true, cc: cc, cong: cong, nv: congKhaiNV_(d, nv), dn: deNghiCua_(d, nv), ung: ung };
+  },
+
+  /* Nhân viên gửi đề nghị ứng lương / xin nghỉ (hoặc huỷ đề nghị chưa duyệt).
+     x = {id, loai:'ung'|'nghi', tien, tu, den, buoi, lyDo} */
+  nvDeNghi: function (r) {
+    var d = doc_(), nv = timNV_(d, r.ma, r.pin);
+    d.dn = d.dn || [];
+    if (r.huy) {
+      var h = d.dn.filter(function (x) { return x.id === r.huy && x.nvId === nv.id; })[0];
+      if (!h) throw new Error('Không tìm thấy đề nghị');
+      if (h.tt !== 'cho') throw new Error('Đề nghị đã được quản lý xử lý, không huỷ được');
+      h.tt = 'huy'; h.upd = Date.now();
+    } else {
+      var x = r.x || {};
+      if (x.id && d.dn.some(function (q) { return q.id === x.id; })) return { ok: true, dn: deNghiCua_(d, nv) };
+      var loai = x.loai === 'nghi' ? 'nghi' : 'ung', ngay = /^\d{4}-\d\d-\d\d$/;
+      var rec = { id: String(x.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))), nvId: nv.id, loai: loai,
+        lyDo: String(x.lyDo || '').slice(0, 300), tt: 'cho', tao: Date.now(), upd: Date.now() };
+      if (loai === 'ung') {
+        rec.tien = Math.round(Number(x.tien) || 0);
+        if (rec.tien <= 0 || rec.tien > 1e10) throw new Error('Số tiền không hợp lệ');
+      } else {
+        if (!ngay.test(x.tu || '') || !ngay.test(x.den || x.tu)) throw new Error('Ngày nghỉ không hợp lệ');
+        rec.tu = x.tu; rec.den = x.den && x.den >= x.tu ? x.den : x.tu; rec.buoi = x.buoi === 'sang' || x.buoi === 'chieu' ? x.buoi : 'ca';
+      }
+      d.dn.push(rec);
+    }
+    ghi_(d);
+    return { ok: true, dn: deNghiCua_(d, nv) };
   }
 };
+
+function deNghiCua_(d, nv) {
+  return (d.dn || []).filter(function (x) { return x.nvId === nv.id && !x.xoa; })
+    .sort(function (a, b) { return b.tao - a.tao; }).slice(0, 30);
+}
 
 /* Ghi 1 lần chấm của nhân viên. x = {id, loai, lat, lng, acc, tgMay, offline} */
 function ghiCham_(d, nv, x) {
@@ -122,7 +158,7 @@ function file_() {
 function doc_() {
   var f = file_();
   var d = f ? JSON.parse(f.getBlob().getDataAsString('UTF-8') || 'null') : null;
-  return d && d.v ? d : { v: 1, nhom: [], nv: [], cong: {}, gd: [], cc: [] };
+  return d && d.v ? d : { v: 1, nhom: [], nv: [], cong: {}, gd: [], cc: [], dn: [] };
 }
 function ghi_(d) {
   var f = file_(), s = JSON.stringify(d);
