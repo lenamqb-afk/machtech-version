@@ -11,4 +11,10 @@ fs.writeFileSync(path.join(out, 'index.html'), html);
 for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(src, f), path.join(out, f));
 fs.copyFileSync(require.resolve('@capacitor/core/dist/capacitor.js'), path.join(out, 'capacitor.js'));
 fs.copyFileSync(require.resolve('xlsx/dist/xlsx.full.min.js'), path.join(out, 'xlsx.full.min.js'));
+// Nhận diện khuôn mặt chạy offline: thư viện + 3 mô hình (index.html dùng thư mục face/ khi chạy trong app)
+const fa = path.dirname(require.resolve('@vladmandic/face-api/package.json'));
+fs.mkdirSync(path.join(out, 'face', 'model'), { recursive: true });
+fs.copyFileSync(path.join(fa, 'dist', 'face-api.js'), path.join(out, 'face', 'face-api.js'));
+for (const m of ['tiny_face_detector_model', 'face_landmark_68_tiny_model', 'face_recognition_model'])
+  for (const ext of ['-weights_manifest.json', '.bin']) fs.copyFileSync(path.join(fa, 'model', m + ext), path.join(out, 'face', 'model', m + ext));
 console.log('www ready:', fs.readdirSync(out).join(', '));

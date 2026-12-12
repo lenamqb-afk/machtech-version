@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>vi</string>
 	<key>NSCameraUsageDescription</key>
-	<string>App dùng camera khi anh/chị chụp ảnh hoá đơn, phiếu mua hàng hoặc biên lai chuyển khoản để lưu vào khoản thu chi, ứng lương.</string>
+	<string>App dùng camera để nhận diện khuôn mặt khi chấm công (xử lý ngay trên máy), chụp ảnh đại diện nhân viên, và chụp hoá đơn, biên lai chuyển khoản, giấy tờ hồ sơ.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>App mở thư viện ảnh khi anh/chị chọn ảnh hoá đơn, biên lai chuyển khoản để lưu vào khoản thu chi, ứng lương.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
