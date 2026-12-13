@@ -1,4 +1,4 @@
 {
-  "machtech": { "version": "1.0.7", "note": "Báo có bản mới bằng hộp thông báo; sửa chờ máy dừng hẳn khi đo dao.", "url": "" },
-  "robot":    { "version": "1.0.13", "note": "Công tắc chống va chạm mỏ hàn: dừng khẩn + thông báo.", "url": "" }
+  "machtech": {"version": "1.0.16", "note": "Nút Điện thoại (điều khiển qua Wi-Fi), nút IN / OUT kiểm tra tín hiệu, nút Đóng G-code, báo vượt hành trình trước khi chạy, sửa hình mô phỏng bị lật.", "url": ""},
+  "robot":    {"version": "1.0.13", "note": "Công tắc chống va chạm mỏ hàn: dừng khẩn + thông báo.", "url": ""}
 }
