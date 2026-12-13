@@ -2416,7 +2416,7 @@ var KHOA = (function () {
 })();
 
 /* ======================= THÔNG TIN PHẦN MỀM ======================= */
-var PHIEN_BAN = '1.0.19', NGAY_PB = '12/12/2026', HOTLINE = '0911337373';
+var PHIEN_BAN = '1.0.20', NGAY_PB = '14/12/2026', HOTLINE = '0911337373';
 function moThongTin() {
   var la = VAI !== 'ql', kb = 0;
   try { kb = ((lsGet(KEY) || '').length / 1024).toFixed(1).replace('.', ','); } catch (e) {}
@@ -2552,6 +2552,7 @@ var BQ = (function () {
       }).join('') +
       '<p class="muted" style="font-size:12px;margin:10px 0 0">Gói tự động gia hạn và trừ tiền vào tài khoản Apple ID khi hết mỗi kỳ, trừ khi anh/chị tắt tự gia hạn ít nhất 24 giờ trước khi hết kỳ. Quản lý hoặc huỷ trong Cài đặt › Apple ID › Đăng ký. ' +
       '<a href="' + WEB_URL.replace('index.html', 'chinh-sach.html') + '" target="_blank" rel="noopener">Chính sách quyền riêng tư</a> · <a href="' + EULA + '" target="_blank" rel="noopener">Điều khoản sử dụng (EULA)</a></p>' +
+      '<button type="button" class="btn gray" id="bqMa" style="width:100%;margin-top:10px;font-size:15px">🎁 Nhập mã ưu đãi / mã quà tặng</button>' +
       '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn gray" id="bqKP" style="flex:1;font-size:15px">Khôi phục giao dịch</button>' + (da ? '<button type="button" class="btn gray" id="bqQL" style="flex:1;font-size:15px">Quản lý gói</button>' : '') + '</div>';
   }
   function ganNut(host, xong) {
@@ -2589,6 +2590,19 @@ var BQ = (function () {
       NP().restorePurchases().catch(function () {}).then(kiemTra).then(function (ok) { kp.disabled = false; if (ok) xong('✓ Đã khôi phục, hạn ' + ngayHan()); else bao('Apple ID này chưa có gói nào còn hạn.'); });
     };
     var ql = host.querySelector('#bqQL'); if (ql) ql.onclick = function () { NP() && NP().manageSubscriptions && NP().manageSubscriptions(); };
+    var ma = host.querySelector('#bqMa');
+    if (ma) ma.onclick = function () {
+      if (!NATIVE || !NP()) return;
+      var ios = window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'ios';
+      var mo = ios && NP().presentOfferCodeRedeemSheet ? NP().presentOfferCodeRedeemSheet() : Promise.resolve(window.open('https://play.google.com/redeem', '_system'));
+      bao('Nhập mã trong bảng của ' + (ios ? 'App Store' : 'Google Play') + '. Đổi mã xong, quay lại đây, app tự mở khóa.');
+      // Mã ưu đãi đổi xong thì gói xuất hiện trong tài khoản: kiểm tra lại vài lần trong 2 phút
+      mo.catch(function (e) { bao('<span class="red">Không mở được bảng nhập mã: ' + esc(String(e && (e.message || e))) + '</span>'); });
+      var lan = 0, t = setInterval(function () {
+        if (++lan > 40 || !document.body.contains(host)) return clearInterval(t);
+        kiemTra().then(function (ok) { if (ok) { clearInterval(t); xong('✓ Đã nhận mã ưu đãi, hạn ' + ngayHan()); } });
+      }, 3000);
+    };
   }
   function noiDung(da) {
     return (NATIVE ? khoiApp(da) : khoiWeb()) + '<p id="bqMsg" class="muted" style="font-size:14px;text-align:center"></p>';

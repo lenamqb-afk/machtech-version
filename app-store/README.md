@@ -39,6 +39,7 @@ Khác biệt khi chạy trong app gốc (biến `NATIVE` trong index.html):
 > • Lịch tháng có ngày âm lịch.
 > • Tính lương tự động: lương ngày × số công + tăng ca + phụ cấp − tạm ứng − trừ tiền. Thanh toán tự tính số còn phải trả, gửi bảng lương qua Zalo.
 > • Nhân viên tự chấm Vào ca / Ra ca bằng GPS tại công trình, quản lý đối chiếu trên máy mình.
+> • Chấm công bằng nhận diện khuôn mặt (xử lý ngay trên máy): trên điện thoại nhân viên hoặc máy tính bảng đặt tại công trình, có ảnh lúc chấm để đối chiếu.
 > • Quản lý công trình: thu tiền chủ nhà, chi vật tư, tạm ứng mua vật tư và quyết toán, tiến độ từng hạng mục, lãi tạm tính.
 > • Nhân viên gửi đề nghị ứng lương, xin nghỉ ngay trên app; quản lý duyệt, app tự ghi khoản ứng và ngày nghỉ.
 > • Trả lương, ứng lương bằng mã QR chuyển khoản theo tài khoản ngân hàng của nhân viên; lưu ảnh hoá đơn, biên lai.
@@ -67,5 +68,9 @@ Khác biệt khi chạy trong app gốc (biến `NATIVE` trong index.html):
    - Mỗi gói: Localization tiếng Việt (tên hiển thị "Gói 1 tháng" / "Gói 1 năm", mô tả "Dùng đầy đủ chế độ quản lý"), ảnh chụp màn hình bảng mua (cho người duyệt), Review Notes.
 4. Ở trang phiên bản app, mục **In-App Purchases and Subscriptions** chọn 2 gói để gửi duyệt cùng app (lần đầu bắt buộc gửi kèm).
 5. Mô tả app (Description) phải có link Điều khoản sử dụng: thêm dòng `Điều khoản sử dụng: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
+
+## Tặng dùng miễn phí bằng mã ưu đãi (Offer Code)
+
+Sau khi app và 2 gói được duyệt: App Store Connect › app › Subscriptions › chọn gói › **Offer Codes** › tạo mã (mã chung tự đặt tên, ví dụ `TANGBANBE`, giới hạn số lượt + ngày hết hạn; hoặc mã dùng 1 lần). Loại ưu đãi **Free** 1–12 tháng. Người nhận: trong app ⚙️ › ⭐ › **🎁 Nhập mã ưu đãi** (hoặc App Store › ảnh đại diện › Đổi mã). Hết thời gian miễn phí gói tự gia hạn trả phí nếu không huỷ. Tặng vĩnh viễn: dùng bản web + key "Vĩnh viễn".
 
 **Bản web** (link raw.githack) không qua Apple: dùng thử 7 ngày rồi nhập key. Key tạo bằng file riêng `TaoKey-ChamCong-RIENG.html` (chỉ nằm trong thư mục dự án, KHÔNG đưa lên GitHub). Apple không cho mở khoá app iOS bằng key bán ngoài, nên app iOS không có ô nhập key.
