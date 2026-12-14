@@ -1,0 +1,14 @@
+{
+  "name": "Bán Hàng MachTech",
+  "short_name": "Bán Hàng",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f4f9",
+  "theme_color": "#0f5fd6",
+  "lang": "vi",
+  "icons": [
+    {"src": "icon-192.png","sizes": "192x192","type": "image/png"},
+    {"src": "icon-512.png","sizes": "512x512","type": "image/png","purpose": "any maskable"}
+  ]
+}
