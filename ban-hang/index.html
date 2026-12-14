@@ -191,6 +191,25 @@ body.notab .fab{bottom:calc(20px + env(safe-area-inset-bottom))}
 .lock{position:fixed;inset:0;background:var(--bg);z-index:70;overflow:auto}
 #inAnh{display:none}
 @media print{@page{margin:0}body *{visibility:hidden}#inAnh{display:block;position:fixed;left:0;top:0}#inAnh,#inAnh *{visibility:visible}}
+.ai-wrap{padding-top:12px;padding-bottom:96px}
+.ai-chao{text-align:center;padding:18px 4px}.ai-chao h2{margin:10px 0 4px}.ai-chao .btn{margin:14px 0 6px}
+.ai-logo{width:64px;height:64px;border-radius:20px;margin:0 auto;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--pri),var(--vio))}.ai-logo svg{width:34px;height:34px}
+.ai-gy{display:flex;flex-direction:column;gap:8px;margin-top:16px;text-align:left}
+.ai-gy button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:11px 14px;font-size:15px;text-align:left}
+.ai-u{display:flex;justify-content:flex-end;margin:10px 0}.ai-u div{background:var(--pri);color:#fff;border-radius:18px 18px 4px 18px;padding:9px 13px;max-width:85%;white-space:pre-wrap;word-wrap:break-word}
+.ai-a{display:flex;gap:8px;margin:10px 0;align-items:flex-start}
+.ai-av{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--pri),var(--vio))}.ai-av svg{width:18px;height:18px}
+.ai-b{background:var(--card);border:1px solid var(--line);border-radius:4px 18px 18px 18px;padding:9px 13px;max-width:calc(100% - 38px);word-wrap:break-word;font-size:15.5px}
+.ai-b p{margin:0 0 6px}.ai-b ul{margin:2px 0 6px;padding-left:20px}.ai-b li{margin:2px 0}.ai-b .h{display:block;margin:6px 0 4px}
+.ai-a.loi .ai-b{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.ai-nut{display:flex;gap:6px;margin-top:4px}.ai-nut button{border:0;background:var(--field);border-radius:99px;padding:4px 11px;font-size:13px;color:var(--muted)}
+.ai-dot{display:inline-flex;gap:4px;padding:6px 0}.ai-dot i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:aid 1s infinite}.ai-dot i:nth-child(2){animation-delay:.15s}.ai-dot i:nth-child(3){animation-delay:.3s}
+@keyframes aid{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.ai-bar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.ai-bar .in{max-width:640px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+.ai-bar textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--field);border-radius:20px;padding:10px 14px;font:inherit;max-height:120px;outline:0}
+.ai-send{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--pri);color:#fff;display:grid;place-items:center}.ai-send svg{width:21px;height:21px}.ai-send:disabled{opacity:.45}
+#aiMic.on{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -204,7 +223,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 'use strict';
-var PHIEN_BAN = '1.4.0', NATIVE = !!window.MT_NATIVE, HOTLINE = '0911337373', KEY = 'banhang_v1';
+var PHIEN_BAN = '1.5.0', NATIVE = !!window.MT_NATIVE, HOTLINE = '0911337373', KEY = 'banhang_v1';
 /* ================= Tiện ích ================= */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -257,6 +276,9 @@ var IC = {
   truck: '<path d="M2.5 6h11v10h-11zM13.5 9.5h4l3.5 3.5v3h-7.5"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   in: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4.5 15.5V20h15v-4.5"/>',
   wallet: '<path d="M4 7.5h15a1.5 1.5 0 011.5 1.5v9.5A1.5 1.5 0 0119 20H5a1.5 1.5 0 01-1.5-1.5V6A2 2 0 015.5 4H17v3.5"/><circle cx="16.5" cy="13.8" r="1.2"/>',
+  ai: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/>',
+  send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 015 .9c0 1.8-2.5 2.2-2.5 3.8M12 17.2v.3"/>',
   // loại cửa hàng
   shop: '<path d="M3.5 9l1.5-5h14l1.5 5"/><path d="M3.5 9a2.8 2.8 0 005.7 0 2.8 2.8 0 005.6 0 2.8 2.8 0 005.7 0"/><path d="M5 11.5V20h14v-8.5M9.5 20v-5h5v5"/>',
@@ -407,7 +429,7 @@ function veHome() {
   var hn = d0(Date.now()), r = soLieu(hn, hn + 864e5), l = LOAI.filter(function (x) { return x[0] === db.cfg.loai; })[0] || LOAI[8];
   var gan = donSong().slice(-5).reverse(), no = tongNo();
   var h = '<div class="hero"><div class="in"><div class="hrow"><div class="logo ' + l[3] + '">' + ic(l[2]) + '</div><div class="hname"><b>' + esc(db.cfg.ten) + '</b><span>' + l[1] + '</span></div>' +
-    '<button class="hbtn" onclick="go(veCaiDat)" aria-label="Cài đặt">' + ic('gear') + '</button></div>' +
+    '<button class="hbtn" onclick="go(veTroLy)" aria-label="Trợ lý AI">' + ic('ai') + '</button><button class="hbtn" onclick="go(veCaiDat)" aria-label="Cài đặt">' + ic('gear') + '</button></div>' +
     '<div class="hsearch" onclick="go(veTimKiem)">' + ic('search') + 'Tìm sản phẩm, khách hàng, đơn…</div></div></div>' +
     '<div class="wrap"><div class="today">' + BQ.thanh() + '<div class="card"><div class="ttl"><h3>Hôm nay</h3><span class="muted small">' + ngay(Date.now()) + '</span></div>' +
     '<div class="stats"><div><span>Doanh thu</span><b class="pri">' + gon(r.dt) + '</b></div><div><span>Đơn hàng</span><b>' + r.n + '</b></div><div><span>Lãi gộp ' + tip('Doanh thu trừ giá vốn của hàng đã bán hôm nay.') + '</span><b class="ok">' + gon(r.lai) + '</b></div></div></div></div>' +
@@ -1318,9 +1340,214 @@ function xuatExcel() {
   XLSX.writeFile(wb, 'ban-hang-' + isoNgay(Date.now()) + '.xlsx');
 }
 
+
+/* ================= Trợ lý AI ================= */
+/* Gửi câu hỏi + bản tóm tắt số liệu cửa hàng tới AI (Gemini miễn phí hoặc Claude). Khóa API lưu trên máy này. */
+var AI = (function () {
+  var KK = 'bh_ai_key', KC = 'bh_ai_chat', KS = 'bh_ai_solieu';
+  var GEM = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+  var CLAUDE = 'claude-opus-5-5';
+  var chat = [], dangHoi = false, gi = 0;
+  try { chat = JSON.parse(lsGet(KC)) || []; } catch (e) { chat = []; }
+  function key() { return (lsGet(KK) || '').trim(); }
+  function nha(k) { k = k || key(); return /^sk-ant-/.test(k) ? 'claude' : k ? 'gemini' : ''; }
+  function luuChat() { lsSet(KC, JSON.stringify(chat.slice(-40))); }
+  function guiSoLieu() { return lsGet(KS) !== '0'; }
+
+  /* ---- Tóm tắt số liệu cửa hàng (không gửi số điện thoại, địa chỉ khách) ---- */
+  function nguCanh() {
+    var now = Date.now(), hn = d0(now), dt = new Date(now);
+    function sl(a, b) { var r = soLieu(a, b); return { doanhThu: r.dt, soDon: r.n, laiGop: r.lai, thuKhac: r.thu, chiPhi: r.chi, nhapHang: r.nhap, loiNhuan: r.ln }; }
+    var dauThang = new Date(dt.getFullYear(), dt.getMonth(), 1).getTime(), dauThangTruoc = new Date(dt.getFullYear(), dt.getMonth() - 1, 1).getTime();
+    var theoNgay = [];
+    for (var i = 13; i >= 0; i--) { var a = hn - i * 864e5, r = soLieu(a, a + 864e5); theoNgay.push([ngay(a), r.dt, r.n]); }
+    var ban = {}, banGan = {};
+    donSong().forEach(function (d) {
+      d.ds.forEach(function (x) {
+        if (d.t >= hn - 29 * 864e5) { var t = ban[x.ten] = ban[x.ten] || { sl: 0, dt: 0, lai: 0 }; t.sl += x.sl; t.dt += x.sl * x.gia; t.lai += x.sl * (x.gia - (x.von || 0)); }
+        if (x.sp) banGan[x.sp] = Math.max(banGan[x.sp] || 0, d.t);
+      });
+    });
+    var top = Object.keys(ban).map(function (n) { return { ten: n, daBan: ban[n].sl, doanhThu: ban[n].dt, laiGop: ban[n].lai }; }).sort(function (a, b) { return b.doanhThu - a.doanhThu; });
+    var spDs = db.sp.slice(0, 200).map(function (p) {
+      var o = { ten: p.ten, gia: p.gia, von: p.von || 0 };
+      if (db.cfg.theoDoiTon) o.ton = p.ton; if (p.nhom) o.nhom = p.nhom; if (p.dv) o.dv = p.dv;
+      o.banLanCuoi = banGan[p.id] ? ngay(banGan[p.id]) : 'chưa bán'; return o;
+    });
+    var khMua = {};
+    donSong().forEach(function (d) { if (d.kh) { var t = khMua[d.kh] = khMua[d.kh] || { tien: 0, don: 0, cuoi: 0 }; t.tien += d.tong; t.don++; t.cuoi = Math.max(t.cuoi, d.t); } });
+    var khDs = db.kh.map(function (k) { var m = khMua[k.id] || { tien: 0, don: 0, cuoi: 0 }; return { ten: k.ten, dangNo: Math.max(0, noKH(k.id)), tongMua: m.tien, soDon: m.don, muaLanCuoi: m.cuoi ? ngay(m.cuoi) : '' }; })
+      .sort(function (a, b) { return b.dangNo - a.dangNo || b.tongMua - a.tongMua; }).slice(0, 80);
+    var giao = donSong().filter(function (d) { return d.giao; }).slice(-60).map(function (d) {
+      var g = d.giao, s = shipper(g.ship);
+      return { don: '#' + d.so, ngay: ngay(d.t), nguoiNhan: g.ten, trangThai: ttTen(g.tt), shipper: s ? s.ten : '', cod: d.cod ? conThu(d) : 0, daDoiSoat: !!d.codNhan, phiShip: g.phi || 0, shopTraShip: g.aiTra === 'shop' };
+    });
+    var donGan = donSong().slice(-25).reverse().map(function (d) {
+      var k = kh(d.kh);
+      return { don: '#' + d.so, luc: ngayGio(d.t), khach: k ? k.ten : 'khách lẻ', tong: d.tong, daTra: d.tra, hinhThuc: d.cod ? 'COD' : d.no ? 'ghi nợ' : d.pt === 'ck' ? 'chuyển khoản' : 'tiền mặt', hang: d.ds.map(function (x) { return x.ten + ' x' + x.sl; }).join('; ') };
+    });
+    var chiThang = {};
+    db.tc.forEach(function (x) { if (x.loai === 'chi' && x.t >= dauThang) chiThang[x.hm || 'Khác'] = (chiThang[x.hm || 'Khác'] || 0) + x.tien; });
+    return {
+      cuaHang: { ten: db.cfg.ten, loai: (LOAI.filter(function (l) { return l[0] === db.cfg.loai; })[0] || [0, ''])[1], theoDoiTonKho: !!db.cfg.theoDoiTon },
+      bayGio: ngayGio(now) + ' (' + ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][dt.getDay()] + ')',
+      homNay: sl(hn, hn + 864e5), homQua: sl(hn - 864e5, hn), bayNgayQua: sl(hn - 6 * 864e5, hn + 864e5),
+      thangNay: sl(dauThang, hn + 864e5), thangTruoc: sl(dauThangTruoc, dauThang),
+      doanhThuTungNgay14Ngay: { cot: ['ngày', 'doanh thu', 'số đơn'], dong: theoNgay },
+      banChay30Ngay: top.slice(0, 15), sanPham: spDs, tongSoSanPham: db.sp.length,
+      quyTien: { tienMat: quy('tm'), nganHang: quy('nh') }, tongCongNo: tongNo(),
+      khachHang: khDs, tongSoKhach: db.kh.length,
+      giaoHang: giao, chiPhiThangNay: chiThang, donGanDay: donGan
+    };
+  }
+  function heThong() {
+    var s = 'Bạn là trợ lý bán hàng trong app "Bán Hàng MachTech", giúp chủ cửa hàng nhỏ ở Việt Nam.\n' +
+      'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đi thẳng vào ý chính. Tiền viết dạng 1.250.000đ. Dùng gạch đầu dòng khi liệt kê.\n' +
+      'Chỉ dùng số liệu được cung cấp; nếu thiếu số liệu thì nói rõ là không có, không bịa. Khi tính toán, kiểm tra lại phép tính.\n' +
+      'Bạn chỉ đọc được số liệu, không tự sửa dữ liệu trong app; nếu cần thao tác thì chỉ cho người dùng bấm ở đâu (Bán hàng, Sổ nợ, Giao hàng, Thu chi, Sản phẩm, Báo cáo).\n' +
+      'Có thể viết tin nhắn nhắc nợ, bài quảng cáo Facebook/Zalo, gợi ý nhập hàng, gợi ý giá bán, cách tăng doanh thu.\n' +
+      'Thuế chỉ là ước tính tham khảo, khuyên hỏi cơ quan thuế khi cần chắc chắn.';
+    if (guiSoLieu()) s += '\n\nSỐ LIỆU CỬA HÀNG (JSON, tiền tính bằng đồng):\n' + JSON.stringify(nguCanh());
+    else s += '\n\nNgười dùng đã tắt gửi số liệu cửa hàng: chỉ trả lời câu hỏi chung. Bây giờ là ' + ngayGio(Date.now()) + '.';
+    return s;
+  }
+
+  /* ---- Gọi máy chủ AI ---- */
+  function loiHttp(st, j) {
+    var m = (j && j.error && (j.error.message || j.error.type)) || '';
+    if (st === 400 && /api key|API_KEY/i.test(m) || st === 401 || st === 403) return 'Khóa AI không đúng hoặc đã bị khóa. Vào ⚙ để nhập lại.';
+    if (st === 429) return 'AI đang quá tải hoặc hết lượt miễn phí trong ngày. Thử lại sau ít phút.';
+    if (st === 529 || st >= 500) return 'Máy chủ AI đang bận, thử lại sau.';
+    return 'Lỗi AI (' + st + ') ' + m;
+  }
+  function hoiGemini(k, sys, msgs, i) {
+    i = i == null ? gi : i;
+    var m = (lsGet('bh_ai_model') || '') || GEM[i];
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(function (x) { return { role: x.r === 'ai' ? 'model' : 'user', parts: [{ text: x.t }] }; }), generationConfig: { maxOutputTokens: 4096 } })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok) {
+          if ((res.status === 404 || res.status === 400 && /model/i.test(j.error && j.error.message || '')) && !lsGet('bh_ai_model') && i + 1 < GEM.length) return hoiGemini(k, sys, msgs, i + 1);
+          throw new Error(loiHttp(res.status, j));
+        }
+        gi = i; var c = j.candidates && j.candidates[0];
+        var t = c && c.content && (c.content.parts || []).map(function (p) { return p.text || ''; }).join('');
+        if (!t) throw new Error(c && c.finishReason === 'SAFETY' ? 'AI từ chối trả lời câu này.' : 'AI không trả lời, thử hỏi lại.');
+        return t;
+      });
+    });
+  }
+  function hoiClaude(k, sys, msgs) {
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      body: JSON.stringify({ model: lsGet('bh_ai_model') || CLAUDE, max_tokens: 8000, output_config: { effort: 'low' }, fallbacks: 'default', system: sys,
+        messages: msgs.map(function (x) { return { role: x.r === 'ai' ? 'assistant' : 'user', content: x.t }; }) })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok) throw new Error(loiHttp(res.status, j));
+        if (j.stop_reason === 'refusal') throw new Error('AI từ chối trả lời câu này.');
+        var t = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+        if (!t) throw new Error('AI không trả lời, thử hỏi lại.');
+        return t;
+      });
+    });
+  }
+  function hoi(cau) {
+    cau = String(cau || '').trim(); if (!cau || dangHoi) return;
+    var k = key(); if (!k) { caiKhoa(); return; }
+    if (!navigator.onLine) { toast('Cần có mạng để hỏi AI'); return; }
+    chat.push({ r: 'u', t: cau, at: Date.now() }); luuChat(); dangHoi = true; veLai();
+    // gửi tối đa 12 lượt gần nhất, bắt đầu bằng câu của người dùng
+    var msgs = chat.filter(function (x) { return !x.loi; }).slice(-12); while (msgs.length && msgs[0].r !== 'u') msgs.shift();
+    var p = nha(k) === 'claude' ? hoiClaude(k, heThong(), msgs) : hoiGemini(k, heThong(), msgs);
+    p.then(function (t) { chat.push({ r: 'ai', t: t, at: Date.now() }); })
+      .catch(function (e) { chat.push({ r: 'ai', loi: 1, t: e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Không kết nối được máy chủ AI. Kiểm tra mạng rồi thử lại.', at: Date.now() }); })
+      .then(function () { dangHoi = false; luuChat(); veLai(); });
+  }
+
+  /* ---- Giao diện ---- */
+  function md(s) {
+    var h = esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, '$1<i>$2</i>');
+    var out = [], ul = 0;
+    h.split('\n').forEach(function (l) {
+      var m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/), hd = l.match(/^\s*#{1,4}\s+(.*)$/);
+      if (m) { if (!ul) { out.push('<ul>'); ul = 1; } out.push('<li>' + m[1] + '</li>'); return; }
+      if (ul) { out.push('</ul>'); ul = 0; }
+      if (hd) out.push('<b class="h">' + hd[1] + '</b>'); else if (l.trim()) out.push('<p>' + l + '</p>');
+    });
+    if (ul) out.push('</ul>');
+    return out.join('');
+  }
+  var GOI_Y = ['Hôm nay bán thế nào?', 'So sánh doanh thu tháng này với tháng trước', 'Hàng nào sắp hết, cần nhập thêm?', 'Hàng nào bán chậm?', 'Ai đang nợ nhiều nhất? Viết tin nhắc nợ', 'Đơn nào đang giao, COD chờ đối soát?', 'Gợi ý cách tăng doanh thu tuần này', 'Viết bài quảng cáo Facebook cho món bán chạy nhất'];
+  function bong(x, i) {
+    if (x.r === 'u') return '<div class="ai-u"><div>' + esc(x.t) + '</div></div>';
+    return '<div class="ai-a' + (x.loi ? ' loi' : '') + '"><div class="ai-av">' + ic('ai', 1.9) + '</div><div class="ai-b">' + md(x.t) +
+      (x.loi ? '' : '<div class="ai-nut"><button onclick="AI.chep(' + i + ')">Chép</button><button onclick="AI.chiaSe(' + i + ')">Chia sẻ</button></div>') + '</div></div>';
+  }
+  function noiDung() {
+    var k = key();
+    if (!chat.length) return '<div class="ai-chao"><div class="ai-logo">' + ic('ai', 1.7) + '</div><h2>Trợ lý AI</h2><p class="muted">Hỏi về doanh thu, hàng tồn, công nợ, giao hàng… hoặc nhờ viết tin nhắn, bài quảng cáo.</p>' +
+      (k ? '' : '<button class="btn full" onclick="AI.caiKhoa()">' + ic('key') + 'Nhập khóa AI để bắt đầu</button><p class="muted small">Khóa Gemini của Google: miễn phí, tạo trong 1 phút.</p>') +
+      '<div class="ai-gy">' + GOI_Y.map(function (g) { return '<button onclick="AI.hoi(this.textContent)">' + esc(g) + '</button>'; }).join('') + '</div></div>';
+    return chat.map(bong).join('') + (dangHoi ? '<div class="ai-a"><div class="ai-av">' + ic('ai', 1.9) + '</div><div class="ai-b"><span class="ai-dot"><i></i><i></i><i></i></span></div></div>' : '');
+  }
+  function veLai() {
+    var el = $('#aiDs'); if (!el) return;
+    el.innerHTML = noiDung(); var gui = $('#aiGui'); if (gui) gui.disabled = dangHoi;
+    setTimeout(function () { scrollTo(0, document.body.scrollHeight); }, 30);
+  }
+  function man() {
+    var mic = window.SpeechRecognition || window.webkitSpeechRecognition;
+    return { notab: 1, html: tieuDe('Trợ lý AI', '<button class="ib" onclick="AI.xoa()" aria-label="Cuộc trò chuyện mới">' + ic('reset') + '</button><button class="ib" onclick="AI.caiKhoa()" aria-label="Cài đặt AI">' + ic('gear') + '</button>') +
+      '<div class="wrap ai-wrap"><div id="aiDs">' + noiDung() + '</div></div>' +
+      '<div class="ai-bar"><div class="in">' + (mic ? '<button class="ib" id="aiMic" aria-label="Nói">' + ic('mic') + '</button>' : '') +
+      '<textarea id="aiO" rows="1" placeholder="Hỏi trợ lý…" enterkeyhint="send"></textarea><button class="ai-send" id="aiGui" aria-label="Gửi"' + (dangHoi ? ' disabled' : '') + '>' + ic('send', 2) + '</button></div></div>',
+      sau: function () {
+        var o = $('#aiO'), g = $('#aiGui');
+        function gui() { var v = o.value; if (!v.trim()) return; o.value = ''; o.style.height = ''; hoi(v); }
+        g.onclick = gui;
+        o.oninput = function () { o.style.height = ''; o.style.height = Math.min(120, o.scrollHeight) + 'px'; };
+        o.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); gui(); } };
+        var mb = $('#aiMic');
+        if (mb) mb.onclick = function () {
+          try {
+            var r = new mic(); r.lang = 'vi-VN'; r.interimResults = false; mb.classList.add('on');
+            r.onresult = function (e) { o.value = (o.value ? o.value + ' ' : '') + e.results[0][0].transcript; o.oninput(); };
+            r.onend = function () { mb.classList.remove('on'); }; r.onerror = function () { mb.classList.remove('on'); toast('Không nghe được, thử lại'); };
+            r.start();
+          } catch (e) { mb.classList.remove('on'); }
+        };
+        setTimeout(function () { scrollTo(0, document.body.scrollHeight); }, 30);
+      } };
+  }
+  function caiKhoa() {
+    var k = key();
+    sheet('<h2><span>Cài đặt trợ lý AI</span><button class="ib" onclick="dongSheet()">✕</button></h2>' +
+      '<label class="f"><span>Khóa AI ' + tip('Dán khóa Gemini (bắt đầu AIza…, miễn phí) hoặc khóa Claude (sk-ant-…, trả phí). Khóa chỉ lưu trên máy này.') + '</span><input id="akK" type="password" autocomplete="off" placeholder="AIza… hoặc sk-ant-…" value="' + esc(k) + '"></label>' +
+      '<p class="small muted" style="margin:-4px 0 12px">Lấy khóa miễn phí: mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập Gmail, bấm <b>Create API key</b>, chép rồi dán vào đây.</p>' +
+      '<label class="sw"><span>Gửi kèm số liệu cửa hàng ' + tip('Bật để AI trả lời được về doanh thu, hàng, nợ, giao hàng. App gửi bản tóm tắt (không gửi số điện thoại, địa chỉ khách) tới máy chủ AI của Google hoặc Anthropic.') + '</span><input type="checkbox" id="akS"' + (guiSoLieu() ? ' checked' : '') + '></label>' +
+      '<div class="row"><button class="btn gray" id="akX">Xóa khóa</button><button class="btn" id="akOk">Lưu</button></div>', function (m) {
+      $('#akOk', m).onclick = function () {
+        var v = $('#akK', m).value.trim();
+        if (v && !/^(AIza|sk-ant-)/.test(v)) { toast('Khóa phải bắt đầu bằng AIza hoặc sk-ant-'); return; }
+        lsSet(KK, v); lsSet(KS, $('#akS', m).checked ? '1' : '0'); m.remove(); toast(v ? 'Đã lưu: ' + (nha(v) === 'claude' ? 'Claude' : 'Gemini') : 'Đã lưu'); ve();
+      };
+      $('#akX', m).onclick = function () { lsSet(KK, ''); m.remove(); toast('Đã xóa khóa'); ve(); };
+    });
+  }
+  function chep(i) { var t = chat[i] && chat[i].t; if (!t) return; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Đã chép'); }, function () { toast('Không chép được'); }); }
+  function chiaSe(i) { var t = chat[i] && chat[i].t; if (!t) return; if (NATIVE) NativeShare({ text: t }).catch(function () { }); else if (navigator.share) navigator.share({ text: t }).catch(function () { }); else chep(i); }
+  function xoa() { if (!chat.length) return; xacNhan('Xóa cuộc trò chuyện?', function () { chat = []; luuChat(); ve(); }, 'Xóa'); }
+  return { man: man, hoi: hoi, caiKhoa: caiKhoa, chep: chep, chiaSe: chiaSe, xoa: xoa, nguCanh: nguCanh, nha: nha, _chat: function () { return chat; } };
+})();
+function veTroLy() { return AI.man(); }
+
 /* ================= Thêm / Cài đặt ================= */
 function veThem() {
-  var ql = [['Sản phẩm', 'box', 'c5', 'go(veSPList)'], ['Nhập hàng', 'in', 'c2', 'nhapKho()'], ['Khách hàng', 'user', 'c3', 'go(veKHList)'], ['Sổ nợ', 'debt', 'c1', 'go(veSoNo)'], ['Giao hàng', 'truck', 'c6', 'go(veGiaoHang)'], ['Shipper', 'staff', 'c2', 'go(veShipList)'],
+  var ql = [['Trợ lý AI', 'ai', 'c4', 'go(veTroLy)'], ['Sản phẩm', 'box', 'c5', 'go(veSPList)'], ['Nhập hàng', 'in', 'c2', 'nhapKho()'], ['Khách hàng', 'user', 'c3', 'go(veKHList)'], ['Sổ nợ', 'debt', 'c1', 'go(veSoNo)'], ['Giao hàng', 'truck', 'c6', 'go(veGiaoHang)'], ['Shipper', 'staff', 'c2', 'go(veShipList)'],
     ['Thu chi', 'swap', 'c4', 'go(veThuChi)'], ['Quỹ tiền', 'wallet', 'c3', 'go(veThuChi)'], ['Ước tính thuế', 'tax', 'c5', 'go(veThue)'], ['Xuất Excel', 'chart', 'c3', 'xuatExcel()']];
   var sap = [['Khuyến mãi', 'tag', 'c4', "toast('Sắp có')", 1], ['Nhân viên', 'staff', 'c1', "toast('Sắp có')", 1], ['Nhà cung cấp', 'truck', 'c2', "toast('Sắp có')", 1], ['Quét mã vạch', 'qr', 'c6', "toast('Sắp có')", 1]];
   return { html: '<div class="top"><div class="in"><h1 style="padding-left:6px">Thêm</h1></div></div><div class="wrap">' +
