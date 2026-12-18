@@ -892,7 +892,9 @@ async function docAnhKichThuoc(img) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
   const px = g.getImageData(0, 0, W, H).data, xanh = new Uint8Array(W * H), vang = new Uint8Array(W * H), nhan = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) { const r = px[i * 4], gg = px[i * 4 + 1], b = px[i * 4 + 2];
-    xanh[i] = b > 170 && gg > 130 && r < 140 && b - r > 70 ? 1 : 0; vang[i] = r > 200 && gg > 150 && b < 140 && r - b > 80 ? 1 : 0; nhan[i] = r < 75 && b < 125 && gg - r > 14 && b - r > 20 ? 1 : 0; }
+    // đường kích thước: xanh lơ hoặc cam; nhãn số: nền xanh đậm hoặc nâu đậm, chữ trắng
+    xanh[i] = (b > 170 && gg > 130 && r < 140 && b - r > 70) || (r > 200 && gg > 90 && gg < 185 && b < 90 && r - gg > 50) ? 1 : 0; vang[i] = r > 200 && gg > 150 && b < 140 && r - b > 80 && r - gg < 70 ? 1 : 0;
+    nhan[i] = (r < 75 && b < 125 && gg - r > 14 && b - r > 20) || (r < 135 && gg < 95 && b < 65 && r - b > 40 && r >= gg) ? 1 : 0; }
   // 1. đường kích thước
   let seg = thanhPhan(xanh, W, H, 12).map(c => ({ ...doanThang(c, W), c })).map(o => ({ ...o, L: Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) })).filter(o => o.L > D_ * .04);
   for (let gop = true; gop;) { gop = false; // nối các đoạn bị nhãn che
@@ -908,11 +910,16 @@ async function docAnhKichThuoc(img) {
     const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, R = Math.max(o.L * .3, D_ * .05), x0 = Math.max(0, Math.floor(mx - R)), y0 = Math.max(0, Math.floor(my - R)), x1 = Math.min(W - 1, Math.ceil(mx + R)), y1 = Math.min(H - 1, Math.ceil(my + R)), ww = x1 - x0 + 1, hh = y1 - y0 + 1;
     const m = new Uint8Array(ww * hh); for (let y = 1; y < hh - 1; y++) for (let x = 1; x < ww - 1; x++) { const j = (y + y0) * W + x + x0; let ok = 1; // co lại 1 điểm ảnh để tách nhãn khỏi viền tối của đường kẻ
       for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (!nhan[j + dy * W + dx]) { ok = 0; break; } m[y * ww + x] = ok; }
-    const ds = thanhPhan(m, ww, hh, 30).filter(c => c.a > c.w * c.h * .45 && Math.min(c.w, c.h) > 6 && Math.max(c.w, c.h) < Math.min(c.w, c.h) * 6).map(c => ({ ...c, d: Math.hypot(c.cx + x0 - mx, c.cy + y0 - my) })).sort((a, b) => a.d - b.d);
+    const ds = thanhPhan(m, ww, hh, 30).filter(c => c.a > c.w * c.h * .22 && c.a > 120 && Math.min(c.w, c.h) > 6 && Math.max(c.w, c.h) < Math.min(c.w, c.h) * 6).map(c => ({ ...c, d: Math.hypot(c.cx + x0 - mx, c.cy + y0 - my) })).sort((a, b) => a.d - b.d);
     const ng = Math.abs(o.uy) < Math.abs(o.ux) * .6, dg = Math.abs(o.ux) < Math.abs(o.uy) * .6, hu = ng ? 'ngang' : dg ? 'dung' : 'xien';
     let val = null;
-    if (ds.length && ds[0].d < D_ * .12) { const b = ds[0], X = (b.x0 + x0) / s, Y = (b.y0 + y0) / s, BW = b.w / s, BH = b.h / s, doc = BH > BW * 1.3;
-      const cao = doc ? BW : BH, k = 56 / cao, c1 = document.createElement('canvas'); c1.width = Math.round(BW * k); c1.height = Math.round(BH * k); const g1 = c1.getContext('2d', { willReadFrequently: true }); g1.drawImage(img, X, Y, BW, BH, 0, 0, c1.width, c1.height);
+    if (ds.length && ds[0].d < D_ * .12) { const b = ds[0];
+      // nắn thẳng nhãn theo góc đường kẻ (ảnh chụp nghiêng làm nhãn bị xoay)
+      let th = Math.atan2(o.uy, o.ux); if (th > Math.PI / 2) th -= Math.PI; if (th <= -Math.PI / 2) th += Math.PI;
+      const ux = Math.cos(th), uy = Math.sin(th); let u0 = 1e9, u1 = -1e9, n0 = 1e9, n1 = -1e9; for (const j of b.px) { const x = j % ww, y = (j / ww) | 0, tu = x * ux + y * uy, tn = -x * uy + y * ux; if (tu < u0) u0 = tu; if (tu > u1) u1 = tu; if (tn < n0) n0 = tn; if (tn > n1) n1 = tn; }
+      const Lu = (u1 - u0 + 3) / s, Ln = (n1 - n0 + 3) / s, Cx = (b.cx + x0 + .5) / s, Cy = (b.cy + y0 + .5) / s, k = 56 / Ln;
+      const c1 = document.createElement('canvas'); c1.width = Math.max(8, Math.round(Lu * k)); c1.height = Math.max(8, Math.round(Ln * k)); const g1 = c1.getContext('2d', { willReadFrequently: true });
+      g1.fillStyle = '#fff'; g1.fillRect(0, 0, c1.width, c1.height); g1.translate(c1.width / 2, c1.height / 2); g1.scale(k, k); g1.rotate(-th); g1.drawImage(img, -Cx, -Cy); g1.setTransform(1, 0, 0, 1, 0, 0);
       const id = g1.getImageData(0, 0, c1.width, c1.height); for (let i = 0; i < id.data.length; i += 4) { const v = (id.data[i] + id.data[i + 1] + id.data[i + 2]) / 3 > 150 ? 0 : 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; }
       { const cw = c1.width, ch = c1.height, q = [], seen = new Uint8Array(cw * ch), den = j => id.data[j * 4] === 0; // xoá nét đen chạm mép (viền hộp, đường kẻ)
         for (let x = 0; x < cw; x++) { q.push(x, (ch - 1) * cw + x); } for (let y = 0; y < ch; y++) { q.push(y * cw, y * cw + cw - 1); }
@@ -920,7 +927,7 @@ async function docAnhKichThuoc(img) {
       g1.putImageData(id, 0, 0);
       const bien = cvs => { const c = document.createElement('canvas'), p = 14; c.width = cvs.width + 2 * p; c.height = cvs.height + 2 * p; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cvs, p, p); return c; };
       const xoay = (cvs, d) => { const c = document.createElement('canvas'); c.width = cvs.height; c.height = cvs.width; const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(d * Math.PI / 2); x.drawImage(cvs, -cvs.width / 2, -cvs.height / 2); return c; };
-      const thu = doc ? [xoay(c1, 1), xoay(c1, -1)] : [c1, xoay(xoay(c1, 1), 1)];
+      const thu = [c1, xoay(xoay(c1, 1), 1)];
       let best = null; for (const c of thu) { const r = await docChu(bien(c), 1), t = r.t.replace(/\s/g, ''); if (!/^\d[\d.,]{1,6}$/.test(t)) continue; const v = +(/^\d{1,2}[.,]\d{3}$/.test(t) ? t.replace(/[.,]/, '') : t.replace(/[.,]/g, '')); if (v >= 100 && v <= 30000 && (!best || r.c > best.c)) best = { v, c: r.c }; }
       if (best) val = best.v; }
     so.push({ hu, val, a: [o.a[0] / s, o.a[1] / s], b: [o.b[0] / s, o.b[1] / s], L: o.L / s });
@@ -932,6 +939,8 @@ async function docAnhKichThuoc(img) {
     try { ghiChu = (await docChu(c1, 0)).t; } catch (e) { } }
   const gan = (x, y) => seg.some(o => { const t = Math.max(0, Math.min(o.L, (x - o.a[0]) * o.ux + (y - o.a[1]) * o.uy)), qx = o.a[0] + o.ux * t, qy = o.a[1] + o.uy * t; return Math.hypot(x - qx, y - qy) < D_ * .05; });
   const cham = vg.filter(c => c !== hop && c.w >= 4 && c.w <= D_ * .03 && c.h <= D_ * .03 && c.w / c.h > .6 && c.w / c.h < 1.6 && c.a > c.w * c.h * .55 && !(hop && c.cx > hop.x0 - 5 && c.cx < hop.x1 + 5 && c.cy > hop.y0 - 5 && c.cy < hop.y1 + 5) && gan(c.cx, c.cy)).map(c => [c.cx / s, c.cy / s]);
+  // chấm thừa (ví dụ chấm giữa đường kẻ để kéo): chỉ giữ chấm gần đầu mút đường kích thước
+  if (cham.length > 4) { const dm = (x, y) => Math.min(...seg.flatMap(o => [Math.hypot(x - o.a[0] / 1, y - o.a[1] / 1), Math.hypot(x - o.b[0], y - o.b[1])])); const loc = cham.filter(p => dm(p[0] * s, p[1] * s) < D_ * .045); if (loc.length >= 3) cham.splice(0, cham.length, ...loc); }
   // 4. bốn góc
   let goc = null;
   const tuGoc = (P) => { // 3 hoặc 4 điểm → [tl,tr,bl,br]
@@ -1017,6 +1026,7 @@ window.TK = {
   coTB(i, v) { const it = calc(D).items[i], o = it && D.p.items.find(x => x.x === it.x && x.y === it.y && x.t === it.t) || D.p.items[i]; if (o) o.s = v; veDN(); },
   coTuyen(i, v) { const r = calc(D).routes[i], o = r && D.p.routes.find(x => x.pts === r.pts) || D.p.routes[i]; if (o) o.d = timCo(MEPR[o.t], v); veDN(); },
   get D() { return D; },
+  _docAnh: img => docAnhKichThuoc(img),
   chonFit,
   datFit(key, f) { D.p.fits = D.p.fits || {}; const j = (calc(D).joints || []).find(x => x.key === key); if (j && f === j.auto) delete D.p.fits[key]; else D.p.fits[key] = f; dongModal(); veDN(); },
   xoaTB(i) { D.p.items.splice(i, 1); veDN(); }, xoaTuyen(i) { if (D.p.routes[i] === mRoute) mRoute = null; D.p.routes.splice(i, 1); veDN(); },
