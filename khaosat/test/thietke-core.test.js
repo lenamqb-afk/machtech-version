@@ -45,7 +45,7 @@ t('điện nước: cút, lơi, tê, cút ren tự nhận theo điểm nối; đ
     routes: [{ t: 'pl', pts: [[500, 600], [500, 2400], [2500, 2400], [2500, 300]] }, { t: 'pl', pts: [[2000, 600], [2000, 2400]] }, { t: 't60', pts: [[100, 50], [1000, 50], [1500, 550]] }] } };
   const c = T.calc(d), f = k => c.joints.find(j => j.key === k).fit;
   assert.strictEqual(f('pl@500,600'), 'ren'); assert.strictEqual(f('pl@500,2400'), 'van'); assert.strictEqual(f('pl@2500,2400'), 'co90');
-  assert.strictEqual(f('pl@2000,2400'), 'te'); assert.strictEqual(f('t60@1000,50'), 'co45');
+  assert.strictEqual(f('pl@2000,2400'), 'te'); assert.strictEqual(f('thoat@1000,50'), 'co45');
   const q = n => (c.acc.find(a => a.name === n) || {}).qty;
   assert.strictEqual(q('Cút ren trong PPR D20'), 2); assert.strictEqual(q('Tê PPR D20'), 1); assert.strictEqual(q('Van chặn PPR D20'), 1); assert.strictEqual(q('Lơi 45° PVC D60'), 1);
 });

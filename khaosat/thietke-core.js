@@ -228,30 +228,42 @@ function calcFurn(d,t,p,W,H){
 const MEPI={oc:{n:'Ổ cắm đôi',s:'Ổ',col:'#e8890c',h:300,box:1},ct:{n:'Công tắc',s:'CT',col:'#e8890c',h:1250,box:1},den:{n:'Đèn',s:'Đ',col:'#d4a20a',h:-100},
  mang:{n:'Ổ mạng / TV',s:'M',col:'#7c4dcc',h:300,box:1},dh:{n:'Ổ điều hòa',s:'ĐH',col:'#0e8fc9',h:2300,box:1},
  nl:{n:'Điểm cấp nước lạnh',s:'L',col:'#2563eb',h:600},nn:{n:'Điểm cấp nước nóng',s:'N',col:'#dc2626',h:600},th:{n:'Điểm thoát nước',s:'T',col:'#5b6470',h:50}};
-const MEPR={d25:{n:'Dây điện đôi 2×2,5 mm²',col:'#e8890c',ong:'Ống luồn dây D20'},d15:{n:'Dây điện đôi 2×1,5 mm²',col:'#d4a20a',ong:'Ống luồn dây D16'},
- lan:{n:'Cáp mạng Cat6',col:'#7c4dcc',ong:'Ống luồn dây D16'},pl:{n:'Ống PPR D20 nước lạnh',col:'#2563eb'},pn:{n:'Ống PPR D20 nước nóng',col:'#dc2626'},
- t60:{n:'Ống PVC D60 thoát',col:'#5b6470'},t90:{n:'Ống PVC D90 thoát',col:'#2f353d'}};
+const MEPR={d25:{n:'Dây điện đôi 2×2,5 mm²',col:'#e8890c',ong:'Ống luồn dây D20',k:'day',d:2.5,sizes:[1.5,2.5,4,6,10]},d15:{n:'Dây điện đôi 2×1,5 mm²',col:'#d4a20a',ong:'Ống luồn dây D16',k:'day',d:1.5,sizes:[1.5,2.5,4,6,10]},
+ lan:{n:'Cáp mạng Cat6',col:'#7c4dcc',ong:'Ống luồn dây D16',k:'lan',d:0,sizes:[]},pl:{n:'Ống PPR D20 nước lạnh',col:'#2563eb',k:'ppr',d:20,sizes:[20,25,32,40,50,63]},pn:{n:'Ống PPR D20 nước nóng',col:'#dc2626',k:'ppr',d:20,sizes:[20,25,32,40,50,63]},
+ t60:{n:'Ống PVC D60 thoát',col:'#5b6470',k:'pvc',d:60,sizes:[21,27,34,42,48,60,75,90,110,140,160]},t90:{n:'Ống PVC D90 thoát',col:'#2f353d',k:'pvc',d:90,sizes:[21,27,34,42,48,60,75,90,110,140,160]}};
+// cỡ ống luồn theo tiết diện dây
+const ONGDAY={1.5:16,2.5:20,4:20,6:25,10:32};
+const coTuyen=r=>{const m=MEPR[r.t];return m.k==='lan'?0:(m.sizes.includes(+r.d)?+r.d:m.d)};
+const phay1=x=>String(x).replace('.',',');
+function tenTuyen(t,d){const m=MEPR[t];if(m.k==='day')return`Dây điện đôi 2×${phay1(d)} mm²`;if(m.k==='ppr')return`Ống PPR D${d} nước ${t==='pn'?'nóng':'lạnh'}`;if(m.k==='pvc')return`Ống PVC D${d} thoát`;return m.n}
+const ongLuon=r=>{const m=MEPR[r.t];return m.k==='day'?ONGDAY[coTuyen(r)]||20:m.k==='lan'?16:0};
+// cỡ dùng để gọi tên phụ kiện: nước, thoát theo đường kính ống; điện theo ống luồn
+const coNoi=r=>{const m=MEPR[r.t];return m.k==='ppr'||m.k==='pvc'?coTuyen(r):ongLuon(r)};
+const NHOM=t=>t==='pl'||t==='pn'?t:t==='t60'||t==='t90'?'thoat':t==='lan'?'lan':'dien';
 // ===== Phụ kiện nối tại điểm nối tuyến: cút 90°, lơi 45°, tê, chếch Y, thập, van, cút ren, măng sông, nút bịt
-const FIT={co90:{n:'Cút 90°',s:'C'},co45:{n:'Lơi 45°',s:'L'},te:{n:'Tê',s:'T'},y:{n:'Chếch Y',s:'Y'},thap:{n:'Thập',s:'+'},van:{n:'Van chặn',s:'V'},ren:{n:'Cút ren trong',s:'R'},mang:{n:'Măng sông',s:'M'},bit:{n:'Nút bịt',s:'B'},none:{n:'Không lắp',s:''}};
+const FIT={co90:{n:'Cút 90°',s:'C'},co45:{n:'Lơi 45°',s:'L'},te:{n:'Tê',s:'T'},y:{n:'Chếch Y',s:'Y'},thap:{n:'Thập',s:'+'},van:{n:'Van chặn',s:'V'},ren:{n:'Cút ren trong',s:'R'},mang:{n:'Măng sông',s:'M'},giam:{n:'Côn thu',s:'G'},bit:{n:'Nút bịt',s:'B'},none:{n:'Không lắp',s:''}};
 const HE=t=>t==='pl'||t==='pn'?'nuoc':t==='t60'||t==='t90'?'thoat':'dien';
-const FITHE={nuoc:['co90','co45','te','thap','van','ren','mang','bit','none'],thoat:['co90','co45','te','y','thap','mang','bit','none'],dien:['co90','te','thap','mang','none']};
-const CO={pl:'PPR D20',pn:'PPR D20',t60:'PVC D60',t90:'PVC D90',d25:'ống luồn D20',d15:'ống luồn D16',lan:'ống luồn D16'};
+const FITHE={nuoc:['co90','co45','te','thap','giam','van','ren','mang','bit','none'],thoat:['co90','co45','te','y','thap','giam','mang','bit','none'],dien:['co90','te','thap','giam','mang','none']};
+const CO={pl:'PPR',pn:'PPR',t60:'PVC',t90:'PVC',d25:'ống luồn',d15:'ống luồn',lan:'ống luồn'};
 const CAY={pl:4000,pn:4000,t60:4000,t90:4000,d25:2920,d15:2920,lan:2920};
-function tenFit(f,t){const he=HE(t);if(he==='dien'){const m={co90:'Cút ống luồn',te:'Hộp nối 3 ngả',thap:'Hộp nối 4 ngả',mang:'Khớp nối ống luồn'};return(m[f]||FIT[f].n)+' '+CO[t].replace('ống luồn ','')}
- return FIT[f].n+' '+CO[t]}
+function tenFit(f,t,sz){sz=[...new Set((Array.isArray(sz)?sz:[sz]).filter(x=>x>0))].sort((a,b)=>b-a);if(!sz.length)sz=[t==='pl'||t==='pn'?20:t==='t90'?90:t==='t60'?60:t==='d15'||t==='lan'?16:20];
+ const D='D'+sz.join('/'),thu=sz.length>1&&f!=='giam'?' thu':'',he=HE(t);
+ if(he==='dien'){const m={co90:'Cút ống luồn',te:'Hộp nối 3 ngả',thap:'Hộp nối 4 ngả',mang:'Khớp nối ống luồn',giam:'Khớp nối thu ống luồn'};return(m[f]||FIT[f].n)+' '+D}
+ return FIT[f].n+thu+' '+CO[t]+' '+D}
 function noiTuyen(routes,items,fits,tol=20){
- const nodes=[];const near=(x,y,t)=>nodes.find(n=>n.t===t&&Math.abs(n.x-x)<=tol&&Math.abs(n.y-y)<=tol);
- const add=(x,y,t,dx,dy)=>{let n=near(x,y,t);if(!n){n={x,y,t,dirs:[]};nodes.push(n)}const L=Math.hypot(dx,dy);if(L<1e-6)return n;const u=[dx/L,dy/L];if(!n.dirs.some(d=>d[0]*u[0]+d[1]*u[1]>.999))n.dirs.push(u);return n};
- routes.forEach(r=>{const P=r.pts;for(let j=0;j<P.length;j++){const [x,y]=P[j];if(j>0)add(x,y,r.t,P[j-1][0]-x,P[j-1][1]-y);if(j<P.length-1)add(x,y,r.t,P[j+1][0]-x,P[j+1][1]-y)}});
+ const nodes=[];const near=(x,y,g)=>nodes.find(n=>n.g===g&&Math.abs(n.x-x)<=tol&&Math.abs(n.y-y)<=tol);
+ const add=(x,y,r,dx,dy)=>{const g=NHOM(r.t);let n=near(x,y,g);if(!n){n={x,y,t:r.t,g,dirs:[]};nodes.push(n)}const L=Math.hypot(dx,dy);if(L<1e-6)return n;const u=[dx/L,dy/L,coNoi(r)];if(coNoi(r)>coNoi({t:n.t,d:n.d}))n.t=r.t,n.d=r.d;if(!n.dirs.some(d=>d[0]*u[0]+d[1]*u[1]>.999))n.dirs.push(u);return n};
+ routes.forEach(r=>{const P=r.pts;for(let j=0;j<P.length;j++){const [x,y]=P[j];if(j>0)add(x,y,r,P[j-1][0]-x,P[j-1][1]-y);if(j<P.length-1)add(x,y,r,P[j+1][0]-x,P[j+1][1]-y)}});
  // đầu tuyến chạm giữa một đoạn tuyến khác cùng loại → tê
- routes.forEach(r=>[r.pts[0],r.pts[r.pts.length-1]].forEach(([x,y])=>routes.forEach(s=>{if(s.t!==r.t)return;for(let j=1;j<s.pts.length;j++){const a=s.pts[j-1],b=s.pts[j],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;const k=((x-a[0])*dx+(y-a[1])*dy)/L2;if(k<=0||k>=1)continue;
-   const px=a[0]+k*dx,py=a[1]+k*dy;if(Math.hypot(px-x,py-y)>tol||Math.hypot(a[0]-x,a[1]-y)<=tol||Math.hypot(b[0]-x,b[1]-y)<=tol)continue;add(x,y,r.t,dx,dy);add(x,y,r.t,-dx,-dy)}})));
+ routes.forEach(r=>[r.pts[0],r.pts[r.pts.length-1]].forEach(([x,y])=>routes.forEach(s=>{if(NHOM(s.t)!==NHOM(r.t))return;for(let j=1;j<s.pts.length;j++){const a=s.pts[j-1],b=s.pts[j],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;const k=((x-a[0])*dx+(y-a[1])*dy)/L2;if(k<=0||k>=1)continue;
+   const px=a[0]+k*dx,py=a[1]+k*dy;if(Math.hypot(px-x,py-y)>tol||Math.hypot(a[0]-x,a[1]-y)<=tol||Math.hypot(b[0]-x,b[1]-y)<=tol)continue;add(x,y,s,dx,dy);add(x,y,s,-dx,-dy)}})));
  return nodes.map(n=>{const k=n.dirs.length;let auto='none',deg=0;
   if(k===1){const it=items.find(i=>Math.abs(i.x-n.x)<=tol&&Math.abs(i.y-n.y)<=tol);if(it&&HE(n.t)==='nuoc'&&(it.t==='nl'||it.t==='nn'))auto='ren'}
-  else if(k===2){const d=n.dirs[0][0]*n.dirs[1][0]+n.dirs[0][1]*n.dirs[1][1];deg=Math.round(180-Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI);if(deg>3)auto=deg<=60?'co45':'co90'}
+  else if(k===2){const d=n.dirs[0][0]*n.dirs[1][0]+n.dirs[0][1]*n.dirs[1][1];deg=Math.round(180-Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI);if(deg>3)auto=deg<=60?'co45':'co90';else if(n.dirs[0][2]!==n.dirs[1][2])auto='giam'}
   else if(k===3)auto=HE(n.t)==='thoat'&&!n.dirs.some((a,i)=>n.dirs.some((b,j)=>j>i&&a[0]*b[0]+a[1]*b[1]<-.97))?'y':'te';else auto='thap';
-  const key=n.t+'@'+Math.round(n.x)+','+Math.round(n.y),f=fits&&FIT[fits[key]]?fits[key]:auto;
-  return{x:n.x,y:n.y,t:n.t,n:k,deg,auto,key,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
+  const key=n.g+'@'+Math.round(n.x)+','+Math.round(n.y),f=fits&&FIT[fits[key]]?fits[key]:fits&&FIT[fits[n.t+'@'+Math.round(n.x)+','+Math.round(n.y)]]?fits[n.t+'@'+Math.round(n.x)+','+Math.round(n.y)]:auto;
+  const sz=[...new Set(n.dirs.map(d=>d[2]))];
+  return{x:n.x,y:n.y,t:n.t,n:k,deg,auto,key,sz,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
 }
 function calcMep(d,t,p,W,H){
  const out={ok:W>0&&H>0,t,p,W,H,mep:true,sides:4,parts:[],pieces:[],glass:[],acc:[],bars:[],fills:[],leaves:[],warn:[],dims:[],count:0,items:[],routes:[]};
@@ -264,16 +276,15 @@ function calcMep(d,t,p,W,H){
  for(const k in MEPI) if(cnt[k]) out.acc.push({name:MEPI[k].n,qty:cnt[k],unit:'cái',grp:'mep'});
  const boxes=out.items.filter(i=>MEPI[i.t].box).length; if(boxes) out.acc.push({name:'Đế âm',qty:boxes,unit:'cái',grp:'mep'});
  const len={},ong={};
- out.routes.forEach(r=>{len[r.t]=(len[r.t]||0)+r.len;const o=MEPR[r.t].ong;if(o)ong[o]=(ong[o]||0)+r.len});
+ out.routes.forEach(r=>{r.d=coTuyen(r);r.ten=tenTuyen(r.t,r.d);const e=len[r.ten]||(len[r.ten]={L:0,t:r.t});e.L+=r.len;const o=ongLuon(r);if(o)ong[o]=(ong[o]||0)+r.len});
  const m=x=>Math.ceil(x*waste/100)/10;
- for(const k in MEPR) if(len[k]) out.acc.push({name:MEPR[k].n,qty:m(len[k]),unit:'m',grp:'mep',note:'đã cộng hao hụt '+Math.round((waste-1)*100)+'%'});
- for(const o in ong) out.acc.push({name:o,qty:m(ong[o]),unit:'m',grp:'mep',note:'theo tuyến dây'});
- out.acc.forEach(a=>{const k=Object.keys(MEPR).find(z=>MEPR[z].n===a.name&&!MEPR[z].ong);if(k)a.note+=' · '+Math.ceil(a.qty*1000/CAY[k])+' cây 4 m'});
+ for(const n in len){const q=m(len[n].L),k=MEPR[len[n].t].k;out.acc.push({name:n,qty:q,unit:'m',grp:'mep',note:'đã cộng hao hụt '+Math.round((waste-1)*100)+'%'+(k==='ppr'||k==='pvc'?' · '+Math.ceil(q*1000/4000)+' cây 4 m':'')})}
+ for(const o in ong){const q=m(ong[o]);out.acc.push({name:'Ống luồn dây D'+o,qty:q,unit:'m',grp:'mep',note:'theo tuyến dây · '+Math.ceil(q*1000/2920)+' cây 2,92 m'})}
  // phụ kiện nối
  out.joints=noiTuyen(out.routes,out.items,p.fits||{});
  const fc={};const them=(n,q)=>{if(q>0)fc[n]=(fc[n]||0)+q};
- out.joints.forEach(j=>{if(j.fit!=='none')them(tenFit(j.fit,j.t),1)});
- out.routes.forEach(r=>{let mg=0;for(let j=1;j<r.pts.length;j++)mg+=Math.max(0,Math.ceil(Math.hypot(r.pts[j][0]-r.pts[j-1][0],r.pts[j][1]-r.pts[j-1][1])/CAY[r.t])-1);them(tenFit('mang',r.t),mg)});
+ out.joints.forEach(j=>{if(j.fit!=='none')them(tenFit(j.fit,j.t,j.sz),1)});
+ out.routes.forEach(r=>{let mg=0;for(let j=1;j<r.pts.length;j++)mg+=Math.max(0,Math.ceil(Math.hypot(r.pts[j][0]-r.pts[j-1][0],r.pts[j][1]-r.pts[j-1][1])/CAY[r.t])-1);them(tenFit('mang',r.t,coNoi(r)),mg)});
  for(const n in fc) out.acc.push({name:n,qty:fc[n],unit:'cái',grp:'mep',note:'phụ kiện nối'});
  out.items.forEach(i=>{if(i.x<0||i.x>W||i.y<0||i.y>H) out.warn.push(`Thiết bị ${i.no} nằm ngoài ô tham chiếu`)});
  out.count=out.items.length; out.dims.push({label:'Điện nước',n:out.items.length,r:out.routes.length});
@@ -426,6 +437,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,FIT,FITHE,HE,tenFit,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

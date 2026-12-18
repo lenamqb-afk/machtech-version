@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, FACES, makeCam, homMat, tpl } = TKC;
+const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
 const KTEN = { cua: 'cửa', nt: 'nội thất', dn: 'điện nước' };
@@ -147,7 +147,7 @@ function mepSvg(d, c, o = {}) {
   const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', r = o.mini ? M / 22 : M / 38;
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#e9e5dd" stroke="${ink}" stroke-width="${sw}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
   if (o.grid && !o.mini) { const g = o.grid; let gl = ''; for (let x = g; x < W; x += g) gl += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${x % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (x % 500 ? .35 : .6)}"/>`; for (let y = g; y < H; y += g) gl += `<line x1="0" y1="${H - y}" x2="${W}" y2="${H - y}" stroke="${y % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (y % 500 ? .35 : .6)}"/>`; s += gl; }
-  for (const rt of c.routes) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * 2.2}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
+  for (const rt of c.routes) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * (MEPR[rt.t].k === 'pvc' ? 1.6 + (rt.d || 60) / 40 : MEPR[rt.t].k === 'ppr' ? 1.6 + (rt.d || 20) / 20 : 2.2)}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
   if (mRoute && d === D && mRoute.pts.length === 1) s += `<circle cx="${mRoute.pts[0][0]}" cy="${H - mRoute.pts[0][1]}" r="${r * .5}" fill="${MEPR[mRoute.t].col}"/>`;
   if (!o.mini) for (const j of (c.joints || [])) { if (j.fit === 'none') continue; const q = r * .62; s += `<rect x="${j.x - q}" y="${H - j.y - q}" width="${q * 2}" height="${q * 2}" rx="${q * .3}" fill="#fff" stroke="${MEPR[j.t].col}" stroke-width="${sw * 1.4}"/><text x="${j.x}" y="${H - j.y + q * .45}" font-size="${q * 1.25}" font-family="Arial" font-weight="700" text-anchor="middle" fill="${MEPR[j.t].col}">${FIT[j.fit].s}</text>`; }
   for (const i of c.items) { const it = MEPI[i.t]; s += `<circle cx="${i.x}" cy="${H - i.y}" r="${r}" fill="${it.col}" stroke="#fff" stroke-width="${sw}"/><text x="${i.x}" y="${H - i.y + r * .35}" font-size="${r * .9}" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">${it.s}</text>`; if (!o.mini) s += `<text x="${i.x + r * 1.3}" y="${H - i.y - r * .9}" font-size="${r * .75}" font-family="Arial" fill="${ink}">${i.no}</text>`; }
@@ -242,7 +242,7 @@ function veBang() {
   else if (pg) so += '<div class="muted" style="margin-top:8px">Trang này chưa có nét kích thước nào có số đo. Nhập tay, hoặc quay lại trang khảo sát để đo.</div>';
   h += the('📏 Số đo', so);
   if (k === 'dn') h += bangDN(); else h += bangMau() + `<div class="card"><h2>📐 Kết quả</h2><div class="tkBig" id="tkQuick"></div><div class="tkWarn" id="tkWarn"></div><div class="tkElev" id="tkElev"></div></div>` + (k === 'nt' ? '<div class="card"><h2>🪵 Ván · nẹp chỉ · phụ kiện</h2><div id="tkVan"></div></div>' : '');
-  h += `<div class="row"><button class="btn pri" onclick="TK.luu()">💾 Lưu</button><button class="btn" onclick="TK.pdf()">📄 Bản vẽ PDF</button>${k === 'dn' ? '' : '<button class="btn" onclick="TK.mo3D()">🧊 3D</button>'}${k === 'cua' ? '<button class="btn" onclick="TK.tem(0)">🏷 Tem</button>' : ''}</div>`;
+  h += `<div class="row"><button class="btn pri" onclick="TK.luu()">💾 Lưu</button><button class="btn" onclick="TK.pdf()">📄 Bản vẽ PDF</button><button class="btn" onclick="TK.mo3D()">🧊 3D</button>${k === 'cua' ? '<button class="btn" onclick="TK.tem(0)">🏷 Tem</button>' : ''}</div>`;
   $('tkPanel').innerHTML = h; ganNhap(); veKQ();
 }
 function bangMau() {
@@ -315,22 +315,26 @@ function veKQ() {
 // ---- điện nước
 function bangDN() {
   const p = D.p, g = p.grid ?? 100;
-  let h = the('🛠 Công cụ', `<div class="muted" id="dnMsg" style="margin-bottom:8px"></div>
+  let h = the('🛠 Công cụ', `<div class="muted" id="dnMsg" style="margin-bottom:8px"></div><div id="dnSize"></div>
     <div class="tkChips">${[[0, 'Tắt lưới'], [50, 'Lưới 50'], [100, 'Lưới 100'], [250, 'Lưới 250']].map(([v, l]) => `<button class="${g === v ? 'act' : ''}" onclick="TK.dnCfg('grid',${v})">${l}</button>`).join('')}</div>
     <label class="chk"><input type="checkbox" ${p.ortho !== false ? 'checked' : ''} onchange="TK.dnCfg('ortho',this.checked)"> Vẽ vuông góc · 45°</label>
     <label class="chk"><input type="checkbox" id="dnSnap" ${p.caoChuan !== false ? 'checked' : ''} onchange="TK.dnCfg('caoChuan',this.checked)"> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>
-    <div class="muted" style="margin-top:6px">Chọn công cụ ở thanh bên phải mặt đứng. Tuyến tự bắt dính vào thiết bị, điểm nối và giữa đoạn ống (thành tê). Phụ kiện tại điểm nối tự chọn theo góc; dùng 🔧 để đổi.</div>`);
+    <div class="muted" style="margin-top:6px">Chọn công cụ ở thanh bên phải mặt đứng. Tuyến tự bắt dính vào thiết bị, điểm nối và giữa đoạn ống cùng hệ (thành tê, khác cỡ thành tê thu). Muốn rẽ nhánh từ ống có sẵn: bấm ┳ rồi chạm vào ống. Phụ kiện tại điểm nối tự chọn theo góc; dùng 🔧 để đổi.</div>`);
   h += `<div class="card"><h2>📐 Mặt đứng</h2><div class="dnWrap"><div class="tkElev" id="tkElev"></div><div class="dnBar" id="dnBar"></div></div></div>`;
   h += the('📋 Danh sách', '<div style="overflow-x:auto"><table class="tkTbl" id="dnTbl"></table></div>');
   h += the('📦 Vật tư', '<table class="tkTbl" id="dnAcc"></table><div class="tkWarn" id="tkWarn"></div>');
   return h;
 }
-const DNTEN = { d25: '2.5', d15: '1.5', lan: 'LAN', pl: 'L', pn: 'N', t60: '60', t90: '90' };
+const DNTEN = { d25: 'Đ', d15: 'Đ', lan: 'LAN', pl: 'L', pn: 'N', t60: 'T', t90: 'T' };
+const coHT = t => { const m = MEPR[t], v = D.p.co && D.p.co[t]; return m.sizes.includes(+v) ? +v : m.d; };
+const nhanCo = (t, d) => MEPR[t].k === 'lan' ? '' : MEPR[t].k === 'day' ? String(d).replace('.', ',') : String(d);
+let VPX = 0;
 function thanhDN() {
   const b = (k, ic, tt, act, fn) => `<button class="${act ? 'act' : ''}" title="${esc(tt)}" onclick="${fn || `TK.cong('${k}')`}">${ic}</button>`;
   let h = b('sel', '✋', 'Chọn, kéo điểm', mTool === 'sel') + b('fit', '🔧', 'Phụ kiện tại điểm nối', mTool === 'fit') + b('del', '🗑', 'Xóa', mTool === 'del') + '<hr>';
   h += Object.entries(MEPI).map(([k, it]) => b(k, `<i class="dot" style="background:${it.col}">${it.s}</i>`, it.n, mTool === k)).join('') + '<hr>';
-  h += Object.entries(MEPR).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col}"></i><small>${DNTEN[k]}</small>`, r.n, mTool === 'r:' + k)).join('') + '<hr>';
+  h += b('nhanh', '<b style="font-size:19px">┳</b><small>nhánh</small>', 'Rẽ nhánh từ ống có sẵn', mTool === 'nhanh');
+  h += Object.entries(MEPR).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col};height:${r.k === 'pvc' ? 6 : 4}px"></i><small>${DNTEN[k]}${r.k === 'lan' ? '' : ' ' + nhanCo(k, coHT(k))}</small>`, tenTuyen(k, coHT(k)), mTool === 'r:' + k)).join('') + '<hr>';
   h += b('', '✓', 'Kết thúc tuyến', 0, 'TK.hetTuyen()') + b('', '↶', 'Hoàn tác', 0, 'TK.hoanTac()');
   return h;
 }
@@ -338,11 +342,13 @@ function veDN() {
   const c = calc(D);
   $('dnBar').innerHTML = thanhDN();
   const it = MEPI[mTool], rt = mTool.startsWith('r:') ? MEPR[mTool.slice(2)] : null;
-  $('dnMsg').innerHTML = mRoute ? `Đang vẽ <b>${MEPR[mRoute.t].n}</b>: ${mRoute.pts.length} điểm. Bấm ✓ để kết thúc.` : rt ? `Vẽ <b>${rt.n}</b>: chạm điểm đầu.` : it ? `Đặt <b>${it.n}</b>: chạm lên mặt đứng hoặc ảnh.` : mTool === 'fit' ? '🔧 Chạm vào một điểm nối để chọn phụ kiện (cút, lơi, tê, van…).' : mTool === 'del' ? '🗑 Chạm thiết bị hoặc tuyến để xóa.' : '✋ Kéo thiết bị hoặc điểm của tuyến. Các tuyến nối cùng điểm đi theo.';
+  const tt = mRoute ? mRoute.t : rt ? mTool.slice(2) : null;
+  $('dnSize').innerHTML = tt && MEPR[tt].sizes.length ? `<label class="f">${MEPR[tt].k === 'day' ? 'Tiết diện dây (mm²)' : 'Cỡ ống (mm)'}</label><div class="tkChips">${MEPR[tt].sizes.map(v => `<button class="${(mRoute ? coTuyen(mRoute) : coHT(tt)) === v ? 'act' : ''}" onclick="TK.dnCo('${tt}',${v})">${MEPR[tt].k === 'day' ? nhanCo(tt, v) : 'D' + v}</button>`).join('')}</div>` : '';
+  $('dnMsg').innerHTML = mRoute ? `Đang vẽ <b>${tenTuyen(mRoute.t, coTuyen(mRoute))}</b>: ${mRoute.pts.length} điểm. Bấm ✓ để kết thúc.` : rt ? `Vẽ <b>${tenTuyen(mTool.slice(2), coHT(mTool.slice(2)))}</b>: chạm điểm đầu, hoặc chạm vào ống có sẵn để rẽ nhánh.` : mTool === 'nhanh' ? '┳ Chạm vào ống hoặc dây có sẵn để chọn điểm rẽ nhánh.' : it ? `Đặt <b>${it.n}</b>: chạm lên mặt đứng hoặc ảnh.` : mTool === 'fit' ? '🔧 Chạm vào một điểm nối để chọn phụ kiện (cút, lơi, tê, van…).' : mTool === 'del' ? '🗑 Chạm thiết bị hoặc tuyến để xóa.' : '✋ Kéo thiết bị hoặc điểm của tuyến. Các tuyến nối cùng điểm đi theo.';
   $('tkElev').innerHTML = c.ok ? mepSvg(D, c, { grid: D.p.grid ?? 100 }) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
   const nf = (c.joints || []).filter(j => j.fit !== 'none');
-  $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('')
-    + nf.map(j => `<tr><td><span style="display:inline-block;min-width:18px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:4px;font-size:11px;font-weight:700">${FIT[j.fit].s}</span></td><td>${esc(tenFit(j.fit, j.t))}${j.fit !== j.auto ? ' <span class="muted">(đổi tay)</span>' : ''}</td><td class="n">${fmt(j.x)}</td><td class="n">${fmt(j.y)}</td><td><button class="btn sm" onclick="TK.chonFit('${j.key}')">🔧</button></td></tr>`).join('') : '';
+  $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => `<tr><td>T${r.no}</td><td>${esc(r.ten)}${MEPR[r.t].sizes.length ? `<br><select onchange="TK.coTuyen(${k},this.value)" style="margin-top:4px;padding:4px 6px">${MEPR[r.t].sizes.map(v => `<option value="${v}" ${v === r.d ? 'selected' : ''}>${MEPR[r.t].k === 'day' ? nhanCo(r.t, v) + ' mm²' : 'D' + v}</option>`).join('')}</select>` : ''}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('')
+    + nf.map(j => `<tr><td><span style="display:inline-block;min-width:18px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:4px;font-size:11px;font-weight:700">${FIT[j.fit].s}</span></td><td>${esc(tenFit(j.fit, j.t, j.sz))}${j.fit !== j.auto ? ' <span class="muted">(đổi tay)</span>' : ''}</td><td class="n">${fmt(j.x)}</td><td class="n">${fmt(j.y)}</td><td><button class="btn sm" onclick="TK.chonFit('${j.key}')">🔧</button></td></tr>`).join('') : '';
   $('dnTbl').querySelectorAll('input').forEach(el => el.onchange = () => { const v = toNum(el.value); if (v === '') return; D.p.items[+el.dataset.ix][el.dataset.f] = v; veDN(); });
   $('dnAcc').innerHTML = c.acc.length ? '<tr><th>Vật tư</th><th class="n">Số lượng</th><th>Ghi chú</th></tr>' + c.acc.map(a => `<tr><td>${esc(a.name)}</td><td class="n">${fmt(a.qty, 1)} ${a.unit}</td><td class="muted">${esc(a.note || '')}</td></tr>`).join('') : '';
   $('tkWarn').textContent = [...new Set(c.warn)].join('. ') + (!(D.W > 0 && D.H > 0) ? 'Còn thiếu rộng hoặc cao ô tường.' : '');
@@ -351,11 +357,11 @@ function veDN() {
 }
 // toạ độ mm từ sự kiện chạm trên mặt đứng
 function mmSvg(sv, e) { const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()); return [q.x, D.H - q.y]; }
-const tolDN = () => Math.max(D.W, D.H) * .03;
+const tolDN = () => VPX > 0 ? Math.max(Math.max(D.W, D.H) * .012, 30 / VPX) : Math.max(D.W, D.H) * .03;
 const luoi = v => { const g = D.p.grid ?? 100; return g ? Math.round(v / g) * g : Math.round(v); };
 let keoDN = null;
 function ganSvgDN(sv) {
-  sv.style.touchAction = mTool === 'sel' ? 'none' : '';
+  sv.style.touchAction = mTool === 'sel' ? 'none' : ''; try { VPX = sv.getScreenCTM().a || 0; } catch (e) { VPX = 0; }
   sv.onclick = e => { if (mTool === 'sel') return; const [x, y] = mmSvg(sv, e); datDN(x, y); };
   sv.onpointerdown = e => { if (mTool !== 'sel') return; const [x, y] = mmSvg(sv, e), T = tolDN(); let best = null, bd = T;
     (D.p.items || []).forEach(i => { const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; best = { x: i.x, y: i.y }; } });
@@ -379,7 +385,7 @@ function batDiem(x, y, t) {
   let ax = null, a = 0; if (lp && D.p.ortho !== false) { const dx = x - lp[0], dy = y - lp[1]; a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
     if (Math.abs(Math.cos(a)) < 1e-6) { x = lp[0]; ax = 'y'; } else if (Math.abs(Math.sin(a)) < 1e-6) { y = lp[1]; ax = 'x'; } else ax = 'd'; }
   // chạm gần giữa đoạn tuyến cùng loại → nối vào thành tê
-  (D.p.routes || []).forEach(r => { if (r.t !== t || r === mRoute) return; for (let j = 1; j < r.pts.length; j++) { const p0 = r.pts[j - 1], p1 = r.pts[j], dx = p1[0] - p0[0], dy = p1[1] - p0[1], L2 = dx * dx + dy * dy; if (!L2) continue; const k = ((x - p0[0]) * dx + (y - p0[1]) * dy) / L2; if (k <= 0 || k >= 1) continue; const px = p0[0] + k * dx, py = p0[1] + k * dy, d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [Math.abs(dy) < 1 ? luoi(px) : Math.round(px), Math.abs(dx) < 1 ? luoi(py) : Math.round(py)]; } } });
+  (D.p.routes || []).forEach(r => { if (NHOM(r.t) !== NHOM(t) || r === mRoute) return; for (let j = 1; j < r.pts.length; j++) { const p0 = r.pts[j - 1], p1 = r.pts[j], dx = p1[0] - p0[0], dy = p1[1] - p0[1], L2 = dx * dx + dy * dy; if (!L2) continue; const k = ((x - p0[0]) * dx + (y - p0[1]) * dy) / L2; if (k <= 0 || k >= 1) continue; const px = p0[0] + k * dx, py = p0[1] + k * dy, d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [Math.abs(dy) < 1 ? luoi(px) : Math.round(px), Math.abs(dx) < 1 ? luoi(py) : Math.round(py)]; } } });
   if (best) { if (lp && ax === 'y') best[0] = lp[0]; if (lp && ax === 'x') best[1] = lp[1]; return { pt: best, dinh: 1 }; }
   // bắt lưới
   if (ax === 'y') y = luoi(y); else if (ax === 'x') x = luoi(x);
@@ -392,13 +398,19 @@ function datDN(x, y) {
   D.p.items = D.p.items || []; D.p.routes = D.p.routes || [];
   x = Math.min(D.W, Math.max(0, x)); y = Math.min(D.H, Math.max(0, y));
   if (mTool === 'sel') return;
+  if (mTool === 'nhanh') { const T = tolDN(); let best = null, bd = T, rr = null;
+    D.p.routes.forEach(r => { r.pts.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = [p[0], p[1]]; rr = r; } });
+      for (let j = 1; j < r.pts.length; j++) { const a = r.pts[j - 1], b = r.pts[j], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; const k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), px = a[0] + k * dx, py = a[1] + k * dy, d = Math.hypot(px - x, py - y);
+        if (d < bd * .999) { bd = d; best = [Math.abs(dy) < 1 ? Math.min(Math.max(a[0], b[0]), Math.max(Math.min(a[0], b[0]), luoi(px))) : Math.round(px), Math.abs(dx) < 1 ? Math.min(Math.max(a[1], b[1]), Math.max(Math.min(a[1], b[1]), luoi(py))) : Math.round(py)]; rr = r; } } });
+    if (!rr) { toast('Chạm gần ống hoặc dây có sẵn'); return; }
+    hetTuyen(); mRoute = { t: rr.t, d: coHT(rr.t), pts: [best] }; D.p.routes.push(mRoute); mTool = 'r:' + rr.t; toast('Đã chọn điểm rẽ nhánh. Chạm điểm tiếp theo.'); veDN(); return; }
   if (mTool === 'fit') { const c = calc(D), T = tolDN(); let b = null, bd = T; (c.joints || []).forEach(j => { const d = Math.hypot(j.x - x, j.y - y); if (d < bd) { bd = d; b = j; } }); if (b) chonFit(b.key); else toast('Chạm gần một điểm nối'); return; }
   if (mTool === 'del') { const T = tolDN(); let ii = -1, bd = T; D.p.items.forEach((i, k) => { const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; ii = k; } });
     if (ii >= 0) { D.p.items.splice(ii, 1); veDN(); return; }
     let ri = -1; D.p.routes.forEach((r, k) => { for (let j = 1; j < r.pts.length; j++) { const a = r.pts[j - 1], b = r.pts[j], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, q = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), d = Math.hypot(a[0] + q * dx - x, a[1] + q * dy - y); if (d < bd) { bd = d; ri = k; } } });
     if (ri >= 0) { if (D.p.routes[ri] === mRoute) mRoute = null; D.p.routes.splice(ri, 1); veDN(); } else toast('Chạm gần thiết bị hoặc tuyến'); return; }
   if (mTool.startsWith('r:')) { const t = mTool.slice(2), s = batDiem(x, y, t); let [px, py] = s.pt; px = Math.min(D.W, Math.max(0, px)); py = Math.min(D.H, Math.max(0, py));
-    if (!mRoute) { mRoute = { t, pts: [] }; D.p.routes.push(mRoute); }
+    if (!mRoute) { mRoute = { t, d: coHT(t), pts: [] }; D.p.routes.push(mRoute); }
     const lp = mRoute.pts[mRoute.pts.length - 1]; if (lp && lp[0] === px && lp[1] === py) return;
     mRoute.pts.push([px, py]);
     // chạm vào điểm đã có của tuyến khác (không phải điểm đầu) thì kết thúc tuyến luôn
@@ -409,8 +421,8 @@ function datDN(x, y) {
 function chonFit(key) {
   const c = calc(D), j = (c.joints || []).find(x => x.key === key); if (!j) return;
   const ds = FITHE[HE(j.t)];
-  moModal(`<h2>Phụ kiện tại điểm nối <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted" style="margin-bottom:8px">${esc(MEPR[j.t].n)} · cách trái ${fmt(j.x)}, cách sàn ${fmt(j.y)} · ${j.n} ngả${j.deg ? ' · lệch ' + j.deg + '°' : ''}</div>
-    <div class="menu">${ds.map(f => `<button onclick="TK.datFit('${key}','${f}')" style="${j.fit === f ? 'outline:2px solid var(--acc)' : ''}"><span style="display:inline-block;min-width:22px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:5px;font-weight:700;margin-right:8px">${FIT[f].s || '–'}</span>${esc(f === 'none' ? FIT.none.n : tenFit(f, j.t))}${f === j.auto ? ' <span class="muted">· tự chọn</span>' : ''}</button>`).join('')}</div>`);
+  moModal(`<h2>Phụ kiện tại điểm nối <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted" style="margin-bottom:8px">${esc(tenTuyen(j.t, Math.max(...j.sz)))} · cách trái ${fmt(j.x)}, cách sàn ${fmt(j.y)} · ${j.n} ngả${j.deg ? ' · lệch ' + j.deg + '°' : ''}</div>
+    <div class="menu">${ds.map(f => `<button onclick="TK.datFit('${key}','${f}')" style="${j.fit === f ? 'outline:2px solid var(--acc)' : ''}"><span style="display:inline-block;min-width:22px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:5px;font-weight:700;margin-right:8px">${FIT[f].s || '–'}</span>${esc(f === 'none' ? FIT.none.n : tenFit(f, j.t, j.sz))}${f === j.auto ? ' <span class="muted">· tự chọn</span>' : ''}</button>`).join('')}</div>`);
 }
 function hetTuyen() { if (mRoute && mRoute.pts.length < 2) D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; }
 
@@ -429,7 +441,7 @@ async function luuTK() {
 function menuTK() {
   const k = kindOf(D);
   moModal('<h2>' + esc(D.code || 'Thiết kế') + ' <button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
-    '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + (k === 'dn' ? '' : '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>') +
+    '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>' +
     (k === 'cua' ? '<button onclick="dongModal();TK.tem(0)">🏷 Tem nhiệt 40 × 60</button><button onclick="dongModal();TK.tem(1)">🏷 Tem A4 · 27 tem 64 × 30</button>' : '') +
     (IMGT ? '<button onclick="dongModal();TK.docLai()">🔍 Đọc lại số ghi trên ảnh</button><button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
     '<button onclick="dongModal();TK.doiTrang()">🔁 Đổi trang khảo sát</button>' +
@@ -458,14 +470,14 @@ async function pdfTK() {
   if (!(await luuTK())) return; const d = D, c = calc(d), p = c.p, sets = +d.sets || 1, ten = `ban-ve-${slug(d.code)}-${slug(CT.ten)}.pdf`;
   toast('Đang dựng bản vẽ…', 8000);
   const el = await svgPng(elevSvg(d, c, { ink: '#111' })), comp = await anhGhep(d, 1600).catch(() => null), compU = comp ? comp.toDataURL('image/jpeg', .88) : null;
-  const a3 = c.mep ? null : await chup3D(d, 0), x3 = c.mep ? null : await chup3D(d, 1);
+  const a3 = await chup3D(d, 0).catch(() => null), x3 = c.mep ? null : await chup3D(d, 1);
   const tong = c.mep ? 3 : 4;
   const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Mã: <b>${esc(d.code)}</b>${d.loc ? ' · Vị trí: <b>' + esc(d.loc) + '</b>' : ''} · ${sets} bộ · Đơn vị mm · ${new Date().toLocaleDateString('vi-VN')}</p>`;
   const ft = n => `<div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
   const tb = rows => `<table style="margin-top:10px">${rows.map(([a, b]) => `<tr><td style="width:180px;color:#555">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
   let pages;
   if (c.mep) pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG ĐIỆN NƯỚC')}<img src="${el}" style="max-height:600px"><table style="margin-top:10px"><tr><th>#</th><th>Hạng mục</th><th>Cách trái</th><th>Cách sàn</th></tr>${c.items.map(i => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td>${fmt(i.x)}</td><td>${fmt(i.y)}</td></tr>`).join('')}${c.routes.map(r => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td colspan="2">${fmt(r.len / 1000, 2)} m</td></tr>`).join('')}</table>${ft(1)}</div>`,
-    `<div class="pg">${hd('2 · ẢNH GHÉP')}${compU ? `<img src="${compU}" style="max-height:860px">` : '<p>Chưa có ảnh.</p>'}${ft(2)}</div>`,
+    `<div class="pg">${hd('2 · ẢNH GHÉP · 3D')}${compU ? `<img src="${compU}" style="max-height:${a3 ? 450 : 860}px">` : ''}${a3 ? `<h2>Mô hình 3D</h2><img src="${a3}" style="max-height:${compU ? 400 : 760}px">` : ''}${!compU && !a3 ? '<p>Chưa có ảnh.</p>' : ''}${ft(2)}</div>`,
     `<div class="pg">${hd('3 · VẬT TƯ ĐIỆN NƯỚC')}<table><tr><th>Vật tư</th><th>Số lượng</th><th>Ghi chú</th></tr>${c.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${a.unit}</td><td>${esc(a.note || '')}</td></tr>`).join('')}</table><p style="margin-top:10px"><b>Lưu ý:</b> dây, ống tính theo tuyến vẽ trên mặt tường này, chưa gồm đoạn đi trần, đi sàn và về tủ điện.</p>${ft(3)}</div>`];
   else if (c.furn) { const cnt = {}; c.boxes.forEach(b => b.fronts.forEach(f => cnt[f.type] = (cnt[f.type] || 0) + 1));
     pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG')}<img src="${el}" style="max-height:640px">${tb([['Mẫu', c.t.name], ['Ô tham chiếu', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [x.label, `${fmt(x.w)} × ${fmt(x.h)} × sâu ${fmt(x.d)} · ${x.note}`]), ['Vị trí', `cách trái ${fmt(c.F?.X)}, cách sàn ${fmt(c.F?.Y)}, nhô/lùi ${fmt(c.F?.Z)}`], ['Màu ván', p.fin]])}${ft(1)}</div>`,
@@ -505,6 +517,7 @@ function dung3D(d) {
   const mk = (x, y, z, w, h, dep, color, kind, off, opa, edge) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: kind === 'glass' ? 0 : .2, transparent: !!opa, opacity: opa || 1 }); const geo = new THREE.BoxGeometry(Math.max(1, w), Math.max(1, h), Math.max(1, dep)), mesh = new THREE.Mesh(geo, m);
     if (edge) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: .55 })));
     const base = new THREE.Vector3(x + w / 2 - W / 2, y + h / 2 - H / 2, z + dep / 2); mesh.position.copy(base); V3.items.push({ mesh, base, off: off || new THREE.Vector3(), kind, mat: m, col: color }); V3.grp.add(mesh); };
+  if (c.mep) { dung3DMep(c, mk); V3.scene.add(V3.grp); ap3(); return; }
   if (c.furn) { const col = FIN[c.p.fin] || FIN['Gỗ sồi']; mk(0, 0, -30, W, H, 10, 0xd8d4cc, 'wall', null, .35);
     for (const b of c.boxes) { mk(b.x, b.y, b.z, b.w, b.h, b.d, boxCol(b, col), b.role, null, 0, 1);
       for (const f of b.fronts) { const o = new THREE.Vector3(0, 0, M * .15); if (f.type === 'open') { mk(f.x + 18, f.y + 18, b.z + b.d - 1, f.w - 36, f.h - 36, 2, 0x2a221c, 'open'); continue; } if (f.type === 'cnc') continue;
@@ -522,12 +535,36 @@ function dung3D(d) {
   const g = {}; if (!c.furn) { c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; }); }
   $('tk3Leg').innerHTML = c.furn ? c.dims.map(x => `<span><i style="background:${FIN[c.p.fin]}"></i>${esc(x.label)} ${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}</span>`).join('') : Object.entries(g).map(([k, v]) => `<span><i style="background:${GCOL[k]}"></i>${GTEN[k] || k}: ${v}</span>`).join('');
 }
+
+// 3D điện nước: tường mờ, ống theo đúng đường kính, phụ kiện tại điểm nối, thiết bị trên mặt tường
+function dung3DMep(c, mk) {
+  const W = c.W, H = c.H; mk(0, 0, -80, W, H, 80, 0xf1ede6, 'wall', null, .6); mk(-150, -40, -80, W + 300, 40, 600, 0xcfc8bc, 'wall', null, .7);
+  const mat = col => new THREE.MeshStandardMaterial({ color: col, roughness: .45, metalness: .1 });
+  const rad = r => { const k = MEPR[r.t].k; return Math.max(6, (k === 'ppr' || k === 'pvc' ? r.d : ongLuon(r)) / 2); };
+  const zOf = r => MEPR[r.t].k === 'pvc' ? 55 : MEPR[r.t].k === 'ppr' ? 30 : 14;
+  const v = (x, y, z) => new THREE.Vector3(x - W / 2, y - H / 2, z);
+  const tube = (A, B, R, m) => { const L = A.distanceTo(B); if (L < 1) return; const g = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, 18), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); V3.grp.add(g); };
+  const ball = (P, R, m) => { const g = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 12), m); g.position.copy(P); V3.grp.add(g); };
+  c.routes.forEach(r => { const R = rad(r), m = mat(MEPR[r.t].col), z = zOf(r); for (let j = 1; j < r.pts.length; j++) tube(v(...r.pts[j - 1], z), v(...r.pts[j], z), R, m); r.pts.forEach(p => ball(v(p[0], p[1], z), R, m)); });
+  (c.joints || []).forEach(j => { if (j.fit === 'none') return; const r = c.routes.find(x => NHOM(x.t) === NHOM(j.t)) || { t: j.t, d: Math.max(...j.sz) }, R = Math.max(...j.sz.map(s => MEPR[j.t].k === 'ppr' || MEPR[j.t].k === 'pvc' ? s / 2 : s / 2), 6), z = zOf(r), P = v(j.x, j.y, z);
+    const col = new THREE.Color(MEPR[j.t].col).lerp(new THREE.Color(0xffffff), .35);
+    if (j.fit === 'van') { ball(P, R * 1.5, mat(0x9a9a9a)); const h = new THREE.Mesh(new THREE.BoxGeometry(R * 5, R * .7, R * .9), mat(0xd62828)); h.position.copy(P).add(new THREE.Vector3(0, 0, R * 2.2)); V3.grp.add(h); }
+    else if (j.fit === 'te' || j.fit === 'thap' || j.fit === 'y') { const g = new THREE.Mesh(new THREE.BoxGeometry(R * 3, R * 3, R * 2.6), mat(col)); g.position.copy(P); V3.grp.add(g); }
+    else ball(P, R * 1.45, mat(col)); });
+  c.items.forEach(i => { const it = MEPI[i.t], col = new THREE.Color(it.col);
+    if (i.t === 'den') { const g = new THREE.Mesh(new THREE.CylinderGeometry(120, 120, 40, 24), mat(0xfff3c4)); g.position.copy(v(i.x, i.y, 60)); g.rotation.x = Math.PI / 2; V3.grp.add(g); return; }
+    if (i.t === 'nl' || i.t === 'nn') { const g = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 90, 14), mat(0xc0c4c8)); g.position.copy(v(i.x, i.y, 75)); g.rotation.x = Math.PI / 2; V3.grp.add(g); ball(v(i.x, i.y, 120), 18, mat(col)); return; }
+    if (i.t === 'th') { const g = new THREE.Mesh(new THREE.CylinderGeometry(55, 55, 20, 20), mat(0x8a9096)); g.position.copy(v(i.x, i.y, 60)); V3.grp.add(g); return; }
+    mk(i.x - 43, i.y - 43, 0, 86, 86, 14, col, 'dev', null, 0, 1); });
+  const g = {}; c.routes.forEach(r => { g[r.ten] = g[r.ten] || { col: MEPR[r.t].col, L: 0 }; g[r.ten].L += r.len; });
+  $('tk3Leg').innerHTML = Object.entries(g).map(([n, x]) => `<span><i style="background:${x.col}"></i>${esc(n)}: ${fmt(x.L / 1000, 2)} m</span>`).join('') + ((c.joints || []).filter(j => j.fit !== 'none').length ? `<span>Phụ kiện nối: ${(c.joints || []).filter(j => j.fit !== 'none').length}</span>` : '');
+}
 function ap3() { const t = V3.t || 0; for (const it of V3.items || []) { it.mesh.position.copy(it.base).addScaledVector(it.off, t); if (!V3.c.furn && it.kind !== 'glass' && it.kind !== 'pano') it.mat.color.set(t > .5 ? GCOL[it.kind] || it.col : it.col); } ve3(); }
 function goc3() { if (!V3.grp || !V3.c?.ok) return; const M = Math.max(V3.c.W, V3.c.H), bx = new THREE.Box3().setFromObject(V3.grp), ctr = bx.getCenter(new THREE.Vector3()), r = bx.getBoundingSphere(new THREE.Sphere()).radius, dir = (V3.t > .5 ? new THREE.Vector3(.85, .3, 1) : new THREE.Vector3(.45, .2, 1)).normalize(), fov = V3.cam.fov * Math.PI / 180, asp = Math.max(.5, Math.min(1, V3.cam.aspect));
   V3.cam.position.copy(ctr).addScaledVector(dir, r / Math.sin(fov / 2) / asp * .92); V3.ctl.target.copy(ctr); V3.cam.near = M / 100; V3.cam.far = M * 30; V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
 async function chup3D(d, x) { if (!(await init3D())) return null; dung3D(d); V3.t = x; ap3(); co3(1400 / V3.r.getPixelRatio(), 1000 / V3.r.getPixelRatio()); goc3(); const u = V3.r.domElement.toDataURL('image/png'); return u; }
 async function mo3D() {
-  if (!(await init3D())) return; $('tk3').classList.add('on'); const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; nut3(); ap3(); goc3();
+  if (!(await init3D())) return; $('tk3').classList.add('on'); $('tk3X').style.display = kindOf(D) === 'dn' ? 'none' : ''; const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; nut3(); ap3(); goc3();
 }
 function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
 function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); }
@@ -841,6 +878,8 @@ window.TK = {
   cong(t) { hetTuyen(); mTool = t; veDN(); }, hetTuyen() { hetTuyen(); veDN(); },
   hoanTac() { if (mRoute) { mRoute.pts.pop(); if (!mRoute.pts.length) { D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; } } else if (mTool.startsWith('r:') && D.p.routes?.length) D.p.routes.pop(); else D.p.items?.pop(); veDN(); },
   dnCfg(k, v) { D.p[k] = v; veBang(); },
+  dnCo(t, v) { D.p.co = { ...(D.p.co || {}), [t]: +v }; if (mRoute && mRoute.t === t) mRoute.d = +v; veDN(); },
+  coTuyen(i, v) { const r = calc(D).routes[i], o = r && D.p.routes.find(x => x.pts === r.pts) || D.p.routes[i]; if (o) o.d = +v; veDN(); },
   get D() { return D; },
   chonFit,
   datFit(key, f) { D.p.fits = D.p.fits || {}; const j = (calc(D).joints || []).find(x => x.key === key); if (j && f === j.auto) delete D.p.fits[key]; else D.p.fits[key] = f; dongModal(); veDN(); },
