@@ -45,7 +45,7 @@ document.body.insertAdjacentHTML('beforeend', `
 <div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
  <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
 <div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div class="leg" id="tk3Leg"></div></div>
-<div id="tkSheet" aria-hidden="true"></div>`);
+<div id="tkSheet" aria-hidden="true"></div><input type="file" id="tkFile" accept="image/*" hidden>`);
 
 // ---------------------------------------------------------------- gắn vào màn công trình
 const _moCT = window.moCT;
@@ -90,6 +90,7 @@ function layTuTrang(d, pg) {
     if (!c.bl && c.tl && c.br && c.tr) c.bl = add(c.tl, c.br, c.tr); if (!c.br && c.tr && c.bl && c.tl) c.br = add(c.tr, c.bl, c.tl);
     if (c.tl && c.tr && c.bl && c.br) d.pts = [c.tl, c.tr, c.bl, c.br].map(p => [Math.min(1, Math.max(0, p[0] / pg.w)), Math.min(1, Math.max(0, p[1] / pg.h))]);
   }
+  if (pg.tkGoc) d.pts = pg.tkGoc.map(p => [p[0], p[1]]);
   return { ng, dc };
 }
 async function taiAnhTK(d) {
@@ -357,7 +358,7 @@ function menuTK() {
   moModal('<h2>' + esc(D.code || 'Thiết kế') + ' <button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
     '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + (k === 'dn' ? '' : '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>') +
     (k === 'cua' ? '<button onclick="dongModal();TK.tem(0)">🏷 Tem nhiệt 40 × 60</button><button onclick="dongModal();TK.tem(1)">🏷 Tem A4 · 27 tem 64 × 30</button>' : '') +
-    (IMGT ? '<button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
+    (IMGT ? '<button onclick="dongModal();TK.docLai()">🔍 Đọc lại số ghi trên ảnh</button><button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
     '<button onclick="dongModal();TK.doiTrang()">🔁 Đổi trang khảo sát</button>' +
     (D.id ? '<button onclick="dongModal();TK.nhanBan()">⎘ Nhân bản</button><button onclick="TK.xoa()" style="color:var(--bad)">🗑 Xóa thiết kế</button>' : '') + '</div>');
 }
@@ -515,18 +516,145 @@ async function xuatVT(laPdf) {
 }
 function xuatKinh() { const P = project(CT.tk || [], cauHinh()), r = [['Công trình', CT.ten], [], ['Loại kính', 'Màu', 'Dày (mm)', 'Rộng (mm)', 'Cao (mm)', 'Số tấm', 'Diện tích (m2)', 'Theo mã']]; P.glass.forEach(g => r.push([g.type, g.color, g.thk, g.w, g.h, g.qty, phay(g.area), Object.entries(g.by).map(([k, v]) => k + ': ' + v).join('; ')])); guiFile(new Blob([csv(r)], { type: 'text/csv' }), 'phieu-kinh-' + slug(CT.ten) + '.csv'); }
 
+// ---------------------------------------------------------------- đọc kích thước đã ghi trên ảnh (đường kích thước xanh, nhãn số, chấm vàng, ghi chú vàng)
+let ocrW = null;
+async function ocr() {
+  if (ocrW) return ocrW;
+  if (typeof Tesseract === 'undefined') { const s = document.createElement('script'); s.src = (window.TK_OCR && TK_OCR.lib) || 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; await new Promise((ok, no) => { s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  ocrW = await Tesseract.createWorker('eng', 1, (window.TK_OCR && TK_OCR.opt) || {});
+  return ocrW;
+}
+async function docChu(cv, soThoi) {
+  const w = await ocr();
+  await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: soThoi ? '0123456789.,' : '' });
+  const r = await w.recognize(cv); return { t: (r.data.text || '').trim(), c: r.data.confidence || 0 };
+}
+function thanhPhan(mask, W, H, minA) { // các vùng liền nhau trên mặt nạ
+  const lab = new Int32Array(W * H), out = [], st = new Int32Array(W * H); let n = 0;
+  for (let i = 0; i < W * H; i++) { if (!mask[i] || lab[i]) continue; n++; let sp = 0; st[sp++] = i; lab[i] = n; const px = [];
+    while (sp) { const j = st[--sp]; px.push(j); const x = j % W, y = (j / W) | 0;
+      if (x > 0 && mask[j - 1] && !lab[j - 1]) { lab[j - 1] = n; st[sp++] = j - 1; } if (x < W - 1 && mask[j + 1] && !lab[j + 1]) { lab[j + 1] = n; st[sp++] = j + 1; }
+      if (y > 0 && mask[j - W] && !lab[j - W]) { lab[j - W] = n; st[sp++] = j - W; } if (y < H - 1 && mask[j + W] && !lab[j + W]) { lab[j + W] = n; st[sp++] = j + W; } }
+    if (px.length >= minA) { let x0 = W, y0 = H, x1 = 0, y1 = 0, sx = 0, sy = 0; for (const j of px) { const x = j % W, y = (j / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; sx += x; sy += y; }
+      out.push({ px, x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, a: px.length, cx: sx / px.length, cy: sy / px.length }); } }
+  return out;
+}
+function doanThang(c, W) { // trục chính của một vùng đường kẻ
+  let sxx = 0, syy = 0, sxy = 0; for (const j of c.px) { const dx = j % W - c.cx, dy = ((j / W) | 0) - c.cy; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const th = .5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th); let t0 = 1e9, t1 = -1e9;
+  for (const j of c.px) { const t = (j % W - c.cx) * ux + (((j / W) | 0) - c.cy) * uy; if (t < t0) t0 = t; if (t > t1) t1 = t; }
+  return { a: [c.cx + ux * t0, c.cy + uy * t0], b: [c.cx + ux * t1, c.cy + uy * t1], ux, uy };
+}
+async function docAnhKichThuoc(img) {
+  const N = img.naturalWidth, M_ = img.naturalHeight, s = Math.min(1, 1400 / Math.max(N, M_)), W = Math.round(N * s), H = Math.round(M_ * s), D_ = Math.max(W, H);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data, xanh = new Uint8Array(W * H), vang = new Uint8Array(W * H), nhan = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) { const r = px[i * 4], gg = px[i * 4 + 1], b = px[i * 4 + 2];
+    xanh[i] = b > 170 && gg > 130 && r < 140 && b - r > 70 ? 1 : 0; vang[i] = r > 200 && gg > 150 && b < 140 && r - b > 80 ? 1 : 0; nhan[i] = r < 75 && b < 125 && gg - r > 14 && b - r > 20 ? 1 : 0; }
+  // 1. đường kích thước
+  let seg = thanhPhan(xanh, W, H, 12).map(c => ({ ...doanThang(c, W), c })).map(o => ({ ...o, L: Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) })).filter(o => o.L > D_ * .04);
+  for (let gop = true; gop;) { gop = false; // nối các đoạn bị nhãn che
+    outer: for (let i = 0; i < seg.length; i++) for (let j = i + 1; j < seg.length; j++) { const A = seg[i], B = seg[j], cos = Math.abs(A.ux * B.ux + A.uy * B.uy); if (cos < .997) continue;
+      const mx = (B.a[0] + B.b[0]) / 2 - A.a[0], my = (B.a[1] + B.b[1]) / 2 - A.a[1]; if (Math.abs(-A.uy * mx + A.ux * my) > Math.max(5, D_ * .006)) continue;
+      const P = [A.a, A.b, B.a, B.b], t = P.map(p => (p[0] - A.a[0]) * A.ux + (p[1] - A.a[1]) * A.uy), gap = Math.max(0, Math.max(Math.min(t[0], t[1]), Math.min(t[2], t[3])) - Math.min(Math.max(t[0], t[1]), Math.max(t[2], t[3])));
+      if (gap > D_ * .3) continue; const i0 = t.indexOf(Math.min(...t)), i1 = t.indexOf(Math.max(...t));
+      seg[i] = { a: P[i0], b: P[i1], ux: A.ux, uy: A.uy, L: t[i1] - t[i0], c: A.c }; seg.splice(j, 1); gop = true; break outer; } }
+  seg = seg.filter(o => o.L > D_ * .1);
+  // 2. nhãn số trên từng đường
+  const so = [];
+  for (const o of seg) {
+    const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, R = Math.max(o.L * .3, D_ * .05), x0 = Math.max(0, Math.floor(mx - R)), y0 = Math.max(0, Math.floor(my - R)), x1 = Math.min(W - 1, Math.ceil(mx + R)), y1 = Math.min(H - 1, Math.ceil(my + R)), ww = x1 - x0 + 1, hh = y1 - y0 + 1;
+    const m = new Uint8Array(ww * hh); for (let y = 1; y < hh - 1; y++) for (let x = 1; x < ww - 1; x++) { const j = (y + y0) * W + x + x0; let ok = 1; // co lại 1 điểm ảnh để tách nhãn khỏi viền tối của đường kẻ
+      for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (!nhan[j + dy * W + dx]) { ok = 0; break; } m[y * ww + x] = ok; }
+    const ds = thanhPhan(m, ww, hh, 30).filter(c => c.a > c.w * c.h * .45 && Math.min(c.w, c.h) > 6 && Math.max(c.w, c.h) < Math.min(c.w, c.h) * 6).map(c => ({ ...c, d: Math.hypot(c.cx + x0 - mx, c.cy + y0 - my) })).sort((a, b) => a.d - b.d);
+    const ng = Math.abs(o.uy) < Math.abs(o.ux) * .6, dg = Math.abs(o.ux) < Math.abs(o.uy) * .6, hu = ng ? 'ngang' : dg ? 'dung' : 'xien';
+    let val = null;
+    if (ds.length && ds[0].d < D_ * .12) { const b = ds[0], X = (b.x0 + x0) / s, Y = (b.y0 + y0) / s, BW = b.w / s, BH = b.h / s, doc = BH > BW * 1.3;
+      const cao = doc ? BW : BH, k = 56 / cao, c1 = document.createElement('canvas'); c1.width = Math.round(BW * k); c1.height = Math.round(BH * k); const g1 = c1.getContext('2d', { willReadFrequently: true }); g1.drawImage(img, X, Y, BW, BH, 0, 0, c1.width, c1.height);
+      const id = g1.getImageData(0, 0, c1.width, c1.height); for (let i = 0; i < id.data.length; i += 4) { const v = (id.data[i] + id.data[i + 1] + id.data[i + 2]) / 3 > 150 ? 0 : 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; }
+      { const cw = c1.width, ch = c1.height, q = [], seen = new Uint8Array(cw * ch), den = j => id.data[j * 4] === 0; // xoá nét đen chạm mép (viền hộp, đường kẻ)
+        for (let x = 0; x < cw; x++) { q.push(x, (ch - 1) * cw + x); } for (let y = 0; y < ch; y++) { q.push(y * cw, y * cw + cw - 1); }
+        while (q.length) { const j = q.pop(); if (seen[j] || !den(j)) continue; seen[j] = 1; id.data[j * 4] = id.data[j * 4 + 1] = id.data[j * 4 + 2] = 255; const x = j % cw, y = (j / cw) | 0; if (x > 0) q.push(j - 1); if (x < cw - 1) q.push(j + 1); if (y > 0) q.push(j - cw); if (y < ch - 1) q.push(j + cw); } }
+      g1.putImageData(id, 0, 0);
+      const bien = cvs => { const c = document.createElement('canvas'), p = 14; c.width = cvs.width + 2 * p; c.height = cvs.height + 2 * p; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cvs, p, p); return c; };
+      const xoay = (cvs, d) => { const c = document.createElement('canvas'); c.width = cvs.height; c.height = cvs.width; const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(d * Math.PI / 2); x.drawImage(cvs, -cvs.width / 2, -cvs.height / 2); return c; };
+      const thu = doc ? [xoay(c1, 1), xoay(c1, -1)] : [c1, xoay(xoay(c1, 1), 1)];
+      let best = null; for (const c of thu) { const r = await docChu(bien(c), 1), t = r.t.replace(/\s/g, ''); if (!/^\d[\d.,]{1,6}$/.test(t)) continue; const v = +(/^\d{1,2}[.,]\d{3}$/.test(t) ? t.replace(/[.,]/, '') : t.replace(/[.,]/g, '')); if (v >= 100 && v <= 30000 && (!best || r.c > best.c)) best = { v, c: r.c }; }
+      if (best) val = best.v; }
+    so.push({ hu, val, a: [o.a[0] / s, o.a[1] / s], b: [o.b[0] / s, o.b[1] / s], L: o.L / s });
+  }
+  // 3. ghi chú vàng và chấm vàng
+  const vg = thanhPhan(vang, W, H, 6); let ghiChu = '', hop = null;
+  const hops = vg.filter(c => c.w > D_ * .04 && c.w > c.h * 2 && c.a > c.w * c.h * .5).sort((a, b) => b.a - a.a);
+  if (hops.length) { hop = hops[0]; const X = hop.x0 / s, Y = hop.y0 / s, BW = hop.w / s, BH = hop.h / s, k = 60 / BH, c1 = document.createElement('canvas'); c1.width = Math.round(BW * k) + 28; c1.height = Math.round(BH * k) + 28; const g1 = c1.getContext('2d'); g1.fillStyle = '#fff'; g1.fillRect(0, 0, c1.width, c1.height); g1.filter = 'grayscale(1) contrast(1.8)'; g1.drawImage(img, X, Y, BW, BH, 14, 14, c1.width - 28, c1.height - 28);
+    try { ghiChu = (await docChu(c1, 0)).t; } catch (e) { } }
+  const gan = (x, y) => seg.some(o => { const t = Math.max(0, Math.min(o.L, (x - o.a[0]) * o.ux + (y - o.a[1]) * o.uy)), qx = o.a[0] + o.ux * t, qy = o.a[1] + o.uy * t; return Math.hypot(x - qx, y - qy) < D_ * .05; });
+  const cham = vg.filter(c => c !== hop && c.w >= 4 && c.w <= D_ * .03 && c.h <= D_ * .03 && c.w / c.h > .6 && c.w / c.h < 1.6 && c.a > c.w * c.h * .55 && !(hop && c.cx > hop.x0 - 5 && c.cx < hop.x1 + 5 && c.cy > hop.y0 - 5 && c.cy < hop.y1 + 5) && gan(c.cx, c.cy)).map(c => [c.cx / s, c.cy / s]);
+  // 4. bốn góc
+  let goc = null;
+  const tuGoc = (P) => { // 3 hoặc 4 điểm → [tl,tr,bl,br]
+    if (P.length >= 4) { const S = P.slice(0, 4).sort((a, b) => a[1] - b[1]), tren = S.slice(0, 2).sort((a, b) => a[0] - b[0]), duoi = S.slice(2).sort((a, b) => a[0] - b[0]); return [tren[0], tren[1], duoi[0], duoi[1]]; }
+    if (P.length !== 3) return null; let iN = -1, bN = 9, iD = -1, bD = 9; const cap = [[0, 1], [0, 2], [1, 2]];
+    cap.forEach(([i, j], k) => { const dx = Math.abs(P[i][0] - P[j][0]), dy = Math.abs(P[i][1] - P[j][1]), rN = dy / (dx || 1e-6), rD = dx / (dy || 1e-6); if (rN < bN) { bN = rN; iN = k; } if (rD < bD) { bD = rD; iD = k; } });
+    if (iN === iD || bN > .35 || bD > .35) return null; const n = cap[iN], d = cap[iD], chung = n.find(x => d.includes(x)); if (chung == null) return null;
+    const nk = n.find(x => x !== chung), dk = d.find(x => x !== chung), C = P[chung], A = P[nk], B = P[dk], c = {};
+    const tren = C[1] < B[1], trai = C[0] < A[0]; c[(tren ? 't' : 'b') + (trai ? 'l' : 'r')] = C; c[(tren ? 't' : 'b') + (trai ? 'r' : 'l')] = A; c[(tren ? 'b' : 't') + (trai ? 'l' : 'r')] = B;
+    const k4 = ['tl', 'tr', 'bl', 'br'].find(k => !c[k]); c[k4] = [A[0] + B[0] - C[0], A[1] + B[1] - C[1]]; return [c.tl, c.tr, c.bl, c.br]; };
+  goc = tuGoc(cham);
+  const ng = so.filter(x => x.hu === 'ngang' && x.val).sort((a, b) => b.L - a.L)[0], dg = so.filter(x => x.hu === 'dung' && x.val).sort((a, b) => b.L - a.L)[0];
+  if (!goc && ng && dg) { const [Lp, Rp] = [ng.a, ng.b].sort((a, b) => a[0] - b[0]), [Tp, Bp] = [dg.a, dg.b].sort((a, b) => a[1] - b[1]); goc = tuGoc([...new Map([Lp, Rp, Tp, Bp].map(p => [Math.round(p[0] / 20) + ',' + Math.round(p[1] / 20), p])).values()].slice(0, 4)); }
+  return { W: ng ? ng.val : null, H: dg ? dg.val : null, so, cham: cham.length, goc: goc ? goc.map(p => [Math.min(1, Math.max(0, p[0] / N)), Math.min(1, Math.max(0, p[1] / M_))]) : null, ghiChu, w: N, h: M_ };
+}
+function apGhiChu(d, gc) { // "Cửa mở 30*60": loại cửa và tiết diện khung
+  const t = String(gc || '').toLowerCase(), m = t.match(/(\d{2,3})\s*[*x×]\s*(\d{2,3})/), out = [];
+  if (kindOf(d) !== 'cua') return out;
+  if (m) { d.p = { ...d.p, frameFace: +m[1], frameDepth: +m[2], leafFace: +m[2], leafDepth: +m[1] }; out.push(`khung ${m[1]} × ${m[2]}`); }
+  const lua = /l[uùủ]a|lua|trượt|truot/.test(t), mo = /m[oởơờ]|quay/.test(t);
+  if (lua) { d.tpl = +d.W > 2400 ? 'lua4' : 'lua2'; out.push(tpl(d.tpl).name); }
+  else if (mo || +d.W > 0 && +d.W < 1300) { d.tpl = +d.W >= 1300 ? 'quay2' : 'quay1'; d.p = { ...d.p, frameSides: d.p.frameSides ?? 4 }; out.push(tpl(d.tpl).name); }
+  return out;
+}
+async function docVaoTrang(pg, img) { // ghi số đo đọc được thành nét kích thước của trang khảo sát
+  const r = await docAnhKichThuoc(img); let n = 0;
+  pg.pts = pg.pts || []; pg.segs = pg.segs || [];
+  if (!pg.segs.some(s => s.val)) for (const x of r.so) { if (!x.val) continue; const a = { id: uid(), x: x.a[0], y: x.a[1] }, b = { id: uid(), x: x.b[0], y: x.b[1] }; pg.pts.push(a, b); n++;
+    let k = 1; while (pg.segs.some(s => s.name === 'K' + k)) k++; pg.segs.push({ id: uid(), a: a.id, b: b.id, type: 'dim', val: x.val, name: 'K' + k, src: 'anh' }); }
+  if (r.goc) pg.tkGoc = r.goc; if (r.ghiChu) pg.tkGhiChu = r.ghiChu;
+  CT.sua = Date.now(); luu(); return { ...r, n };
+}
+const tomTat = r => [r.W ? 'rộng ' + fmt(r.W) : 'chưa thấy số rộng', r.H ? 'cao ' + fmt(r.H) : 'chưa thấy số cao', r.goc ? (r.cham >= 3 ? r.cham + ' chấm góc' : 'góc theo đường đo') : 'chưa thấy góc', r.ghiChu ? 'có ghi chú' : ''].filter(Boolean).join(' · ');
+
+// ảnh mới có ghi kích thước: lưu thành trang khảo sát rồi tạo thiết kế từ trang đó
+$('tkFile').onchange = async e => {
+  const f = e.target.files[0], k = e.target.dataset.k || 'cua'; e.target.value = ''; if (!f || !CT) return; dongModal(); toast('Đang xử lý ảnh…', 20000);
+  try { const im0 = await taiAnh(URL.createObjectURL(f)), kk = Math.min(1, 2560 / Math.max(im0.naturalWidth, im0.naturalHeight)), w = Math.round(im0.naturalWidth * kk), h = Math.round(im0.naturalHeight * kk);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im0, 0, 0, w, h); URL.revokeObjectURL(im0.src);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85)), id = uid(); await anhLuu(id, blob);
+    const pg = trangMoi('Ảnh ' + (CT.trang.length + 1), id, w, h); pg.thumb = taoThumb(cv); CT.trang.push(pg); CT.sua = Date.now(); luu();
+    await TK.tao(k, CT.trang.length - 1);
+  } catch (er) { toast('Lỗi ảnh: ' + (er && er.message || er)); }
+};
+
 // ---------------------------------------------------------------- lệnh gọi từ giao diện
 window.TK = {
   tab(k) { TAB = k; moCT(CT.id); },
   moi(k) {
     const ds = (CT.trang || []).map((p, i) => p.kind === 'mb' ? '' : `<div class="pg" onclick="TK.tao('${k}',${i})"><div class="im" style="${p.thumb ? 'background-image:url(' + p.thumb + ')' : ''}"></div><div class="nm">${esc(p.ten)}<small>${p.segs.filter(s => s.val).length} số đo</small></div></div>`).join('');
-    moModal(`<h2>Chọn trang khảo sát <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted">Ảnh, rộng × cao và 4 góc được lấy từ trang. Rộng × cao lấy theo nét kích thước ngang và đứng dài nhất đã có số đo.</div><div class="pages" style="margin:10px 0">${ds || '<div class="empty">Công trình chưa có trang ảnh.</div>'}</div><button class="btn full" onclick="TK.tao('${k}',-1)">Không dùng ảnh, nhập tay</button>`);
+    moModal(`<h2>Chọn trang khảo sát <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted">Ảnh, rộng × cao và 4 góc được lấy từ trang. Rộng × cao lấy theo nét kích thước ngang và đứng dài nhất đã có số đo.</div><div class="pages" style="margin:10px 0">${ds || '<div class="empty">Công trình chưa có trang ảnh.</div>'}</div><button class="btn pri full" style="margin-bottom:8px" onclick="TK.anhMoi('${k}')">📷 Ảnh có ghi kích thước (tự đọc số)</button><button class="btn full" onclick="TK.tao('${k}',-1)">Không dùng ảnh, nhập tay</button>`);
   },
-  tao(k, i) {
+  async tao(k, i) {
     dongModal(); const d = { id: null, code: '', loc: '', sets: 1, W: '', H: '', tpl: k === 'cua' ? 'lua4' : k === 'nt' ? 'tuao' : 'mep', p: k === 'dn' ? { items: [], routes: [], waste: 10 } : k === 'nt' ? { fin: 'Gỗ sồi' } : {}, pts: defPts() };
-    const pg = CT.trang[i]; if (pg) { const r = layTuTrang(d, pg); if (!r.ng || !r.dc) toast('Trang chưa đủ nét đo ngang và đứng: nhập rộng, cao bằng tay', 4000); }
-    moTK(d);
+    const pg = CT.trang[i]; let msg = '';
+    if (pg && pg.anh && !(pg.segs || []).some(s => s.val > 0) && !pg.tkDaDoc) { toast('Đang đọc kích thước trên ảnh…', 20000);
+      try { const b = await anhDoc(pg.anh), u = URL.createObjectURL(b), im = await taiAnh(u); const r = await docVaoTrang(pg, im); pg.tkDaDoc = 1; luu(); URL.revokeObjectURL(u); msg = 'Đọc ảnh: ' + tomTat(r); } catch (e) { msg = 'Không đọc được số trên ảnh (cần mạng lần đầu). Nhập tay.'; } }
+    if (pg) { const r = layTuTrang(d, pg); const gc = apGhiChu(d, pg.tkGhiChu); if (gc.length) msg += (msg ? ' · ' : '') + 'theo ghi chú: ' + gc.join(', '); if ((!r.ng || !r.dc) && !msg) msg = 'Trang chưa đủ nét đo ngang và đứng: nhập rộng, cao bằng tay'; }
+    await moTK(d); if (msg) toast(msg, 6000);
   },
+  anhMoi(k) { const f = $('tkFile'); f.dataset.k = k; f.click(); },
+  async docLai() { const pg = trangCua(D); if (!pg || !IMGT) { toast('Thiết kế này chưa có ảnh'); return; } toast('Đang đọc kích thước trên ảnh…', 20000);
+    try { const daCo = (pg.segs || []).some(s => s.val > 0), r = await docVaoTrang(pg, IMGT); pg.tkDaDoc = 1; luu();
+      if (r.W) D.W = r.W; if (r.H) D.H = r.H; if (r.goc) D.pts = r.goc.map(p => [p[0], p[1]]); const gc = apGhiChu(D, r.ghiChu); veBang();
+      toast('Đọc ảnh: ' + tomTat(r) + (gc.length ? ' · ' + gc.join(', ') : '') + (daCo ? ' · nét đo cũ của trang giữ nguyên' : ''), 7000); } catch (e) { toast('Không đọc được số trên ảnh (cần mạng lần đầu)'); } },
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
