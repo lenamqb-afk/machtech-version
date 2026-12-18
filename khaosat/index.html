@@ -189,6 +189,7 @@ let CT = null; // công trình đang mở
 const BQ = (() => {
   const K_HAN = 'ks_bq_han', K_KEY = 'ks_bq_key', K_BD = 'ks_dungthu_bd', K_MA = 'ks_ma_may', NGAY_THU = 7, APP_ID = 0x4B;
   const PUB = { kty: 'EC', crv: 'P-256', x: '7n4i4JDGyCDd6pE4nhm00jUpikrhGGE9ox4Nh6E2vwY', y: 'apyswSXq66yEVOYF937KnV8UAg5aXEODKgW2ViqW7Qc' };
+  const PUB2 = { kty: 'EC', crv: 'P-256', x: 'ZePr7H5AdKnf1r9rY1LmAFyESs7Yhoht18Afd3zKP_I', y: 'vscPsVChVJgw2pV1iOYBWyXqEsu_BUSsx0KX9eHTtG8' }; // khóa của trang Tạo key (1.7.0)
   const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', NGAY0 = Date.UTC(2026, 0, 1); let pubP = null;
   const lg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, ls = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
   const han = () => +lg(K_HAN) || 0, daMua = () => han() > Date.now();
@@ -220,8 +221,8 @@ const BQ = (() => {
     if (!b || b.length < 72 || b[0] !== APP_ID || !window.crypto || !crypto.subtle) return Promise.resolve(0);
     const ma = b32Giai(maMay()), du = b.slice(0, 8), ky = b.slice(8, 72);
     for (let i = 0; i < 5; i++) if (ma[i] !== du[1 + i]) return Promise.resolve(-1);
-    pubP = pubP || crypto.subtle.importKey('jwk', PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return pubP.then(k => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, ky, du)).then(ok => {
+    pubP = pubP || Promise.all([PUB, PUB2].map(j => crypto.subtle.importKey('jwk', j, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])));
+    return pubP.then(ks => Promise.all(ks.map(k => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, ky, du))).then(r => r.some(Boolean))).then(ok => {
       if (!ok) return 0;
       const n = (du[6] << 8) | du[7], h = n === 65535 ? Date.parse('2099-12-31') : NGAY0 + (n + 1) * 864e5 - 7 * 36e5;
       ls(K_HAN, String(h)); return h;

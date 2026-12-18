@@ -9,4 +9,6 @@
 - `thietke-core.js`, `thietke.js` (1.7.0): tab TK Cửa, TK Nội thất, TK Điện nước, Vật tư trong màn công trình. Lấy ảnh, rộng × cao và 4 góc từ nét đo của trang khảo sát; bảng cắt, xếp cây 6 m, phiếu kính, tem QR, PDF bản vẽ, 3D. Dữ liệu lưu trong công trình (`CT.tk`), đi kèm file sao lưu. PDF, 3D, tem cần mạng lần đầu để tải thư viện.
 - Kiểm thử: `node khaosat/test/khaosat-core.test.js` và `node khaosat/test/thietke-core.test.js`
 
+- `tao-key.html`: trang tạo key kích hoạt cho người bán. Nạp file khóa bí mật một lần trên máy (khóa chỉ lưu trên trình duyệt, không có trong repo), nhập mã máy khách, chọn hạn. App 1.7.0 nhận key của cả khóa cũ và khóa mới.
+
 Hỗ trợ: 0911 337 373
