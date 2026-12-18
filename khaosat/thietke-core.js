@@ -6,10 +6,22 @@ const LIB=[
  {id:'quay1',name:'Mở quay 1 cánh',kind:'swing',n:1},
  {id:'quay2',name:'Mở quay 2 cánh',kind:'swing',n:2},
  {id:'quay4',name:'Mở quay 4 cánh',kind:'swing',n:4},
+ {id:'quay2l',name:'Mở quay 2 cánh lệch (mẹ con)',kind:'swing',n:2,lech:1},
+ {id:'quaylat1',name:'Cửa sổ quay lật 1 cánh',kind:'tilt',n:1},
+ {id:'quaylat2',name:'Cửa sổ quay lật 2 cánh',kind:'tilt',n:2},
+ {id:'xoay1',name:'Cửa xoay trục (pivot)',kind:'pivot',n:1},
  {id:'hat1',name:'Cửa sổ mở hất 1 cánh',kind:'awning',n:1},
  {id:'hat2',name:'Cửa sổ mở hất 2 cánh',kind:'awning',n:2},
+ {id:'lat1',name:'Cửa sổ mở lật vào trong',kind:'hopper',n:1},
  {id:'hat_fix',name:'Mở hất trên + fix dưới',kind:'awning',n:1,fix:1},
  {id:'hat2_fix',name:'Hất 2 cánh trên + fix dưới',kind:'awning',n:2,fix:1},
+ {id:'xep3',name:'Lùa xếp 3 cánh',kind:'fold',n:3},
+ {id:'xep4',name:'Lùa xếp 4 cánh',kind:'fold',n:4},
+ {id:'xep5',name:'Lùa xếp 5 cánh',kind:'fold',n:5},
+ {id:'xep6',name:'Lùa xếp 6 cánh',kind:'fold',n:6},
+ {id:'xep22',name:'Lùa xếp 4 cánh (2 + 2 về hai bên)',kind:'fold',n:4,meet:true},
+ {id:'xep33',name:'Lùa xếp 6 cánh (3 + 3 về hai bên)',kind:'fold',n:6,meet:true},
+ {id:'luanang2',name:'Lùa nâng trượt 2 cánh',kind:'slide',n:2,tracks:2,meet:false,lift:1},
  {id:'lua2',name:'Lùa 2 ray 2 cánh',kind:'slide',n:2,tracks:2,meet:false},
  {id:'lua4',name:'Lùa 2 ray 4 cánh',kind:'slide',n:4,tracks:2,meet:true},
  {id:'lua3x3',name:'Lùa 3 ray 3 cánh',kind:'slide',n:3,tracks:3,meet:false},
@@ -37,7 +49,7 @@ const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
  overlap:60,hDeduct:20,sideGap:0,midGap:0,slideDir:'R',
  gapSide:3,gapTop:3,gapBottom:5,gapMid:3,
  hinge:'R',swing:'in',
- doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,
+ doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,foldSide:'L',leafRatio:62,pivotOff:200,
  fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
 const tpl=id=>LIB.find(t=>t.id===id)||LIB[4];
 const num=v=>{const x=+v;return isFinite(x)?x:0};
@@ -107,11 +119,43 @@ function calc(d){
   if(kind==='swing'){
    const lw=(R.w-2*num(p.gapSide)-(n-1)*num(p.gapMid))/n, lh=R.h-num(p.gapTop)-num(p.gapBottom);
    const hinges=n===1?[o.hinge||p.hinge]:n===2?['L','R']:['L','L','R','R'];
+   if(t.lech&&n===2){ // cánh mẹ, cánh con
+    const tw=R.w-2*num(p.gapSide)-num(p.gapMid), k=Math.min(85,Math.max(50,num(p.leafRatio)))/100, mw=tw*k, cw=tw-mw, me=p.hinge==='R'?1:0, ws=me?[cw,mw]:[mw,cw];
+    leafAt({x:R.x+num(p.gapSide),y:R.y+num(p.gapTop),w:ws[0],h:lh,z:0,hinge:'L',kind:'swing',zone},zone);
+    leafAt({x:R.x+num(p.gapSide)+ws[0]+num(p.gapMid),y:R.y+num(p.gapTop),w:ws[1],h:lh,z:0,hinge:'R',kind:'swing',zone},zone);
+    out.dims.push({zone:'Cánh mẹ',leafW:mw,leafH:lh,n:1},{zone:'Cánh con',leafW:cw,leafH:lh,n:1});
+    acc('Bản lề',6,'cái',{note:'3/cánh'});acc('Khóa tay nắm',1,'bộ',{note:'lắp cánh mẹ'});acc('Chốt âm cánh con',2,'cái');return}
    for(let i=0;i<n;i++) leafAt({x:R.x+num(p.gapSide)+i*(lw+num(p.gapMid)),y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:hinges[i],kind:'swing',zone},zone);
    out.dims.push({zone,leafW:lw,leafH:lh,n});
    acc('Bản lề',3*n,'cái',{note:'mặc định 3/cánh'});acc('Khóa tay nắm',1,'bộ');if(n>=2)acc('Chốt cánh',2*(n/2),'cái');
    return;
   }
+  if(kind==='fold'){
+   // lùa xếp: các cánh nối bản lề với nhau, treo trên ray, xếp gọn về một bên hoặc hai bên
+   const gs=num(p.gapSide),gm=num(p.gapMid),lw=(R.w-2*gs-(n-1)*gm)/n,lh=R.h-num(p.gapTop)-num(p.gapBottom),meet=!!t.meet,half=n/2;
+   for(let i=0;i<n;i++){const ve=meet?(i<half?'L':'R'):(p.foldSide==='R'?'R':'L'),k=ve==='L'?i:(n-1-i);
+    leafAt({x:R.x+gs+i*(lw+gm),y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:(k%2===0)===(ve==='L')?'L':'R',kind:'fold',stack:ve,zone},zone)}
+   out.dims.push({zone,leafW:lw,leafH:lh,n});const g=meet?2:1;
+   acc('Ray treo cửa xếp',1,'thanh',{len:r1(R.w)});acc('Ray dẫn hướng dưới',1,'thanh',{len:r1(R.w)});acc('Bản lề cánh xếp',3*n,'cái',{note:'3 cái mỗi mối nối'});
+   acc('Xe trượt treo (bánh xe)',Math.ceil(n/2)+g,'bộ');acc('Chốt dẫn hướng dưới',Math.ceil(n/2)+g,'cái');acc('Tay nắm cửa xếp',g,'cái');acc('Khóa đa điểm',g,'bộ');acc('Chốt âm',Math.max(0,n-2),'cái');
+   if(lw>900) out.warn.push('Cánh xếp rộng trên 900 mm: nên tăng số cánh');return}
+  if(kind==='tilt'){
+   // quay lật: mở quay như cửa sổ, kéo tay nắm lên thì lật vào trong (bản lề dưới)
+   const gs=num(p.gapSide),gm=num(p.gapMid),lw=(R.w-2*gs-(n-1)*gm)/n,lh=R.h-num(p.gapTop)-num(p.gapBottom),hg=n===1?[p.hinge==='L'?'L':'R']:['L','R'];
+   for(let i=0;i<n;i++) leafAt({x:R.x+gs+i*(lw+gm),y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:hg[i],kind:i===n-1||n===1?'tilt':'swing',zone},zone);
+   out.dims.push({zone,leafW:lw,leafH:lh,n});
+   acc('Bộ phụ kiện quay lật (cơ cấu lật, bản lề trên, dưới, ke góc)',1,'bộ',{note:'cánh quay lật'});acc('Tay nắm quay lật',1,'cái');
+   if(n>1){acc('Bản lề cửa sổ',3*(n-1),'cái');acc('Chốt âm',2*(n-1),'cái')}return}
+  if(kind==='hopper'){
+   // mở lật: bản lề cạnh dưới, đầu trên lật vào trong
+   const gs=num(p.gapSide),lw=R.w-2*gs,lh=R.h-num(p.gapTop)-num(p.gapBottom);
+   leafAt({x:R.x+gs,y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:'B',kind:'hopper',zone},zone);out.dims.push({zone,leafW:lw,leafH:lh,n:1});
+   acc('Bản lề lật (cạnh dưới)',2,'cái');acc('Tay chống lật / cữ hạn chế',1,'cặp');acc('Tay nắm, chốt cửa lật',1,'bộ');return}
+  if(kind==='pivot'){
+   // cửa xoay trục: trục đứng lệch tâm, bản lề sàn
+   const gs=num(p.gapSide),lw=R.w-2*gs,lh=R.h-num(p.gapTop)-num(p.gapBottom),off=Math.min(lw/2,Math.max(80,num(p.pivotOff)));
+   leafAt({x:R.x+gs,y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:p.hinge==='L'?'L':'R',kind:'pivot',pivot:off,zone},zone);out.dims.push({zone,leafW:lw,leafH:lh,n:1});
+   acc('Bản lề sàn / trục xoay dưới',1,'bộ');acc('Trục xoay trên',1,'bộ');acc('Tay nắm cửa xoay',1,'bộ');acc('Khóa cửa',1,'bộ');return}
   if(kind==='awning'){
    // cửa sổ mở hất: bản lề chữ A hai cạnh đứng, mở ra ngoài, tay nắm cạnh dưới
    let RR=R;
@@ -137,6 +181,7 @@ function calc(d){
   const dir=meet?'2':(p.slideDir==='L'?'L':'R');
   xs.forEach((x,i)=>leafAt({x,y:R.y,w:lw,h:lh,z:(trk[i]-(tracks-1)/2)*tz,track:trk[i],kind:'slide',dir:meet?(i<n/2?'L':'R'):dir,zone},zone));
   out.dims.push({zone,leafW:lw,leafH:lh,n,check:lw*n-(R.w-2*sg-mg+nOv*ov)});
+  if(t.lift) acc('Bộ phụ kiện nâng trượt (tay nâng, bánh xe chịu tải)',meet?2:Math.max(1,n-1),'bộ');
   acc('Tay nắm',meet?2:Math.max(1,n-1),'cái');acc('Ray trên',tracks,'thanh',{len:r1(R.w)});acc('Ray dưới',tracks,'thanh',{len:r1(R.w)});
  }
 
