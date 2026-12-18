@@ -40,4 +40,13 @@ t('tủ áo: bóc ván, ghép tấm quá khổ, xếp tấm không chồng nhau'
     v.xep.sheets.forEach(s => s.used.forEach((a, i) => { assert.ok(a.x >= 10 && a.y >= 10 && a.x + a.w <= 1210 && a.y + a.h <= 2430);
       s.used.forEach((b, j) => { if (j > i) assert.ok(a.x + a.w + 4 <= b.x + .01 || b.x + b.w + 4 <= a.x + .01 || a.y + a.h + 4 <= b.y + .01 || b.y + b.h + 4 <= a.y + .01); }); })); });
 });
+t('điện nước: cút, lơi, tê, cút ren tự nhận theo điểm nối; đổi tay được', () => {
+  const d = { W: 3040, H: 2710, tpl: 'mep', p: { items: [{ t: 'nl', x: 500, y: 600 }, { t: 'nl', x: 2000, y: 600 }], waste: 10, fits: { 'pl@500,2400': 'van' },
+    routes: [{ t: 'pl', pts: [[500, 600], [500, 2400], [2500, 2400], [2500, 300]] }, { t: 'pl', pts: [[2000, 600], [2000, 2400]] }, { t: 't60', pts: [[100, 50], [1000, 50], [1500, 550]] }] } };
+  const c = T.calc(d), f = k => c.joints.find(j => j.key === k).fit;
+  assert.strictEqual(f('pl@500,600'), 'ren'); assert.strictEqual(f('pl@500,2400'), 'van'); assert.strictEqual(f('pl@2500,2400'), 'co90');
+  assert.strictEqual(f('pl@2000,2400'), 'te'); assert.strictEqual(f('t60@1000,50'), 'co45');
+  const q = n => (c.acc.find(a => a.name === n) || {}).qty;
+  assert.strictEqual(q('Cút ren trong PPR D20'), 2); assert.strictEqual(q('Tê PPR D20'), 1); assert.strictEqual(q('Van chặn PPR D20'), 1); assert.strictEqual(q('Lơi 45° PVC D60'), 1);
+});
 console.log(n + ' bài kiểm tra đạt');

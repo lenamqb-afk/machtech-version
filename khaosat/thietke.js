@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FACES, makeCam, homMat, tpl } = TKC;
+const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
 const KTEN = { cua: 'cửa', nt: 'nội thất', dn: 'điện nước' };
@@ -25,6 +25,8 @@ css.textContent = `
 .tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
 .tk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkElev svg{width:100%;max-height:420px;display:block}
+.dnWrap{display:flex;gap:8px;align-items:stretch;margin-top:10px}.dnWrap .tkElev{flex:1;margin:0;min-width:0;display:flex;align-items:center}.dnWrap .tkElev svg{max-height:72vh}
+.dnBar{width:46px;flex:none;display:flex;flex-direction:column;gap:5px;max-height:72vh;min-height:300px;overflow-y:auto;background:var(--card2);border-radius:12px;padding:5px}.dnBar button{width:36px;min-height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink,#fff);font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;flex:none}.dnBar button.act{background:var(--acc);border-color:var(--acc);color:#111}.dnBar hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}.dnBar .dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 9px Arial;font-style:normal}.dnBar .ln{display:block;width:24px;height:4px;border-radius:2px}.dnBar small{font-size:9px;line-height:1;margin-top:2px}
 .tkBig{display:flex;flex-wrap:wrap;gap:14px}.tkBig div{font-size:12px;color:var(--muted)}.tkBig b{display:block;font-size:20px;color:var(--fg)}
 .tkWarn{color:var(--warn);font-size:13px;margin-top:8px}
 .tkBar{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center;margin:4px 0;font-size:12px}
@@ -144,8 +146,10 @@ function furnSvg(d, c, o = {}) {
 function mepSvg(d, c, o = {}) {
   const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', r = o.mini ? M / 22 : M / 38;
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#e9e5dd" stroke="${ink}" stroke-width="${sw}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
+  if (o.grid && !o.mini) { const g = o.grid; let gl = ''; for (let x = g; x < W; x += g) gl += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${x % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (x % 500 ? .35 : .6)}"/>`; for (let y = g; y < H; y += g) gl += `<line x1="0" y1="${H - y}" x2="${W}" y2="${H - y}" stroke="${y % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (y % 500 ? .35 : .6)}"/>`; s += gl; }
   for (const rt of c.routes) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * 2.2}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
   if (mRoute && d === D && mRoute.pts.length === 1) s += `<circle cx="${mRoute.pts[0][0]}" cy="${H - mRoute.pts[0][1]}" r="${r * .5}" fill="${MEPR[mRoute.t].col}"/>`;
+  if (!o.mini) for (const j of (c.joints || [])) { if (j.fit === 'none') continue; const q = r * .62; s += `<rect x="${j.x - q}" y="${H - j.y - q}" width="${q * 2}" height="${q * 2}" rx="${q * .3}" fill="#fff" stroke="${MEPR[j.t].col}" stroke-width="${sw * 1.4}"/><text x="${j.x}" y="${H - j.y + q * .45}" font-size="${q * 1.25}" font-family="Arial" font-weight="700" text-anchor="middle" fill="${MEPR[j.t].col}">${FIT[j.fit].s}</text>`; }
   for (const i of c.items) { const it = MEPI[i.t]; s += `<circle cx="${i.x}" cy="${H - i.y}" r="${r}" fill="${it.col}" stroke="#fff" stroke-width="${sw}"/><text x="${i.x}" y="${H - i.y + r * .35}" font-size="${r * .9}" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">${it.s}</text>`; if (!o.mini) s += `<text x="${i.x + r * 1.3}" y="${H - i.y - r * .9}" font-size="${r * .75}" font-family="Arial" fill="${ink}">${i.no}</text>`; }
   if (!o.mini) s += kichThuoc(W, H, pad, sw, ink, M);
   return s + '</svg>';
@@ -310,36 +314,103 @@ function veKQ() {
 }
 // ---- điện nước
 function bangDN() {
-  let h = the('💡 Đặt thiết bị', '<div class="tkChips" id="dnTools"></div><label class="chk"><input type="checkbox" id="dnSnap" checked> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>');
-  h += the('〰 Vẽ tuyến dây, ống', '<div class="tkChips" id="dnRoutes"></div><div class="row"><button class="btn sm" onclick="TK.hetTuyen()">✓ Kết thúc tuyến</button><button class="btn sm" onclick="TK.hoanTac()">↶ Hoàn tác</button></div><div class="muted" id="dnMsg" style="margin-top:6px"></div><div class="muted" style="margin-top:6px">Chạm lên ảnh hoặc mặt đứng để đặt. Chạm gần thiết bị thì tuyến bắt dính vào thiết bị.</div>');
-  h += `<div class="card"><h2>📐 Mặt đứng</h2><div class="tkElev" id="tkElev"></div></div>`;
+  const p = D.p, g = p.grid ?? 100;
+  let h = the('🛠 Công cụ', `<div class="muted" id="dnMsg" style="margin-bottom:8px"></div>
+    <div class="tkChips">${[[0, 'Tắt lưới'], [50, 'Lưới 50'], [100, 'Lưới 100'], [250, 'Lưới 250']].map(([v, l]) => `<button class="${g === v ? 'act' : ''}" onclick="TK.dnCfg('grid',${v})">${l}</button>`).join('')}</div>
+    <label class="chk"><input type="checkbox" ${p.ortho !== false ? 'checked' : ''} onchange="TK.dnCfg('ortho',this.checked)"> Vẽ vuông góc · 45°</label>
+    <label class="chk"><input type="checkbox" id="dnSnap" ${p.caoChuan !== false ? 'checked' : ''} onchange="TK.dnCfg('caoChuan',this.checked)"> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>
+    <div class="muted" style="margin-top:6px">Chọn công cụ ở thanh bên phải mặt đứng. Tuyến tự bắt dính vào thiết bị, điểm nối và giữa đoạn ống (thành tê). Phụ kiện tại điểm nối tự chọn theo góc; dùng 🔧 để đổi.</div>`);
+  h += `<div class="card"><h2>📐 Mặt đứng</h2><div class="dnWrap"><div class="tkElev" id="tkElev"></div><div class="dnBar" id="dnBar"></div></div></div>`;
   h += the('📋 Danh sách', '<div style="overflow-x:auto"><table class="tkTbl" id="dnTbl"></table></div>');
   h += the('📦 Vật tư', '<table class="tkTbl" id="dnAcc"></table><div class="tkWarn" id="tkWarn"></div>');
   return h;
 }
+const DNTEN = { d25: '2.5', d15: '1.5', lan: 'LAN', pl: 'L', pn: 'N', t60: '60', t90: '90' };
+function thanhDN() {
+  const b = (k, ic, tt, act, fn) => `<button class="${act ? 'act' : ''}" title="${esc(tt)}" onclick="${fn || `TK.cong('${k}')`}">${ic}</button>`;
+  let h = b('sel', '✋', 'Chọn, kéo điểm', mTool === 'sel') + b('fit', '🔧', 'Phụ kiện tại điểm nối', mTool === 'fit') + b('del', '🗑', 'Xóa', mTool === 'del') + '<hr>';
+  h += Object.entries(MEPI).map(([k, it]) => b(k, `<i class="dot" style="background:${it.col}">${it.s}</i>`, it.n, mTool === k)).join('') + '<hr>';
+  h += Object.entries(MEPR).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col}"></i><small>${DNTEN[k]}</small>`, r.n, mTool === 'r:' + k)).join('') + '<hr>';
+  h += b('', '✓', 'Kết thúc tuyến', 0, 'TK.hetTuyen()') + b('', '↶', 'Hoàn tác', 0, 'TK.hoanTac()');
+  return h;
+}
 function veDN() {
   const c = calc(D);
-  $('dnTools').innerHTML = Object.entries(MEPI).map(([k, it]) => `<button class="${mTool === k ? 'act' : ''}" onclick="TK.cong('${k}')"><i style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:${it.col};color:#fff;font:700 9px Arial;font-style:normal;margin-right:5px">${it.s}</i>${it.n}</button>`).join('');
-  $('dnRoutes').innerHTML = Object.entries(MEPR).map(([k, r]) => `<button class="${mTool === 'r:' + k ? 'act' : ''}" onclick="TK.cong('r:${k}')"><i style="display:inline-block;width:16px;height:4px;background:${r.col};margin-right:5px;vertical-align:middle"></i>${r.n}</button>`).join('');
-  $('dnMsg').textContent = mRoute ? `Đang vẽ ${MEPR[mRoute.t].n}: ${mRoute.pts.length} điểm.` : mTool.startsWith('r:') ? 'Chạm điểm đầu của tuyến.' : '';
-  $('tkElev').innerHTML = c.ok ? mepSvg(D, c) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
-  $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('') : '<tr><td class="muted">Chưa có thiết bị hay tuyến nào.</td></tr>';
+  $('dnBar').innerHTML = thanhDN();
+  const it = MEPI[mTool], rt = mTool.startsWith('r:') ? MEPR[mTool.slice(2)] : null;
+  $('dnMsg').innerHTML = mRoute ? `Đang vẽ <b>${MEPR[mRoute.t].n}</b>: ${mRoute.pts.length} điểm. Bấm ✓ để kết thúc.` : rt ? `Vẽ <b>${rt.n}</b>: chạm điểm đầu.` : it ? `Đặt <b>${it.n}</b>: chạm lên mặt đứng hoặc ảnh.` : mTool === 'fit' ? '🔧 Chạm vào một điểm nối để chọn phụ kiện (cút, lơi, tê, van…).' : mTool === 'del' ? '🗑 Chạm thiết bị hoặc tuyến để xóa.' : '✋ Kéo thiết bị hoặc điểm của tuyến. Các tuyến nối cùng điểm đi theo.';
+  $('tkElev').innerHTML = c.ok ? mepSvg(D, c, { grid: D.p.grid ?? 100 }) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
+  const nf = (c.joints || []).filter(j => j.fit !== 'none');
+  $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('')
+    + nf.map(j => `<tr><td><span style="display:inline-block;min-width:18px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:4px;font-size:11px;font-weight:700">${FIT[j.fit].s}</span></td><td>${esc(tenFit(j.fit, j.t))}${j.fit !== j.auto ? ' <span class="muted">(đổi tay)</span>' : ''}</td><td class="n">${fmt(j.x)}</td><td class="n">${fmt(j.y)}</td><td><button class="btn sm" onclick="TK.chonFit('${j.key}')">🔧</button></td></tr>`).join('') : '';
   $('dnTbl').querySelectorAll('input').forEach(el => el.onchange = () => { const v = toNum(el.value); if (v === '') return; D.p.items[+el.dataset.ix][el.dataset.f] = v; veDN(); });
   $('dnAcc').innerHTML = c.acc.length ? '<tr><th>Vật tư</th><th class="n">Số lượng</th><th>Ghi chú</th></tr>' + c.acc.map(a => `<tr><td>${esc(a.name)}</td><td class="n">${fmt(a.qty, 1)} ${a.unit}</td><td class="muted">${esc(a.note || '')}</td></tr>`).join('') : '';
   $('tkWarn').textContent = [...new Set(c.warn)].join('. ') + (!(D.W > 0 && D.H > 0) ? 'Còn thiếu rộng hoặc cao ô tường.' : '');
-  const sv = $('tkElev').querySelector('svg'); if (sv) sv.onclick = e => { const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()); datDN(q.x, D.H - q.y); };
+  const sv = $('tkElev').querySelector('svg'); if (sv) ganSvgDN(sv);
   veStage();
+}
+// toạ độ mm từ sự kiện chạm trên mặt đứng
+function mmSvg(sv, e) { const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()); return [q.x, D.H - q.y]; }
+const tolDN = () => Math.max(D.W, D.H) * .03;
+const luoi = v => { const g = D.p.grid ?? 100; return g ? Math.round(v / g) * g : Math.round(v); };
+let keoDN = null;
+function ganSvgDN(sv) {
+  sv.style.touchAction = mTool === 'sel' ? 'none' : '';
+  sv.onclick = e => { if (mTool === 'sel') return; const [x, y] = mmSvg(sv, e); datDN(x, y); };
+  sv.onpointerdown = e => { if (mTool !== 'sel') return; const [x, y] = mmSvg(sv, e), T = tolDN(); let best = null, bd = T;
+    (D.p.items || []).forEach(i => { const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; best = { x: i.x, y: i.y }; } });
+    (D.p.routes || []).forEach(r => r.pts.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = { x: p[0], y: p[1] }; } }));
+    if (!best) return; e.preventDefault(); sv.setPointerCapture(e.pointerId);
+    // gom mọi thứ nằm ở điểm đó để kéo cùng
+    const o = best, ds = []; (D.p.items || []).forEach(i => { if (Math.abs(i.x - o.x) < 1 && Math.abs(i.y - o.y) < 1) ds.push(i); }); (D.p.routes || []).forEach(r => r.pts.forEach(p => { if (Math.abs(p[0] - o.x) < 1 && Math.abs(p[1] - o.y) < 1) ds.push(p); }));
+    keoDN = { ds, sv }; };
+  sv.onpointermove = e => { if (!keoDN) return; let [x, y] = mmSvg(sv, e); x = Math.min(D.W, Math.max(0, luoi(x))); y = Math.min(D.H, Math.max(0, luoi(y)));
+    keoDN.ds.forEach(o => { if (Array.isArray(o)) { o[0] = x; o[1] = y; } else { o.x = x; o.y = y; } });
+    const s = mepSvg(D, calc(D), { grid: D.p.grid ?? 100 }); sv.innerHTML = s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); };
+  sv.onpointerup = sv.onpointercancel = () => { if (!keoDN) return; keoDN = null; veDN(); };
+}
+// bắt điểm: thiết bị → điểm nối → giữa đoạn cùng loại (tê) → vuông góc/45° → lưới
+function batDiem(x, y, t) {
+  const T = tolDN(), lp = mRoute && mRoute.pts.length ? mRoute.pts[mRoute.pts.length - 1] : null; let best = null, bd = T;
+  (D.p.items || []).forEach(i => { const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; best = [i.x, i.y]; } });
+  if (!best) (D.p.routes || []).forEach(r => r.pts.forEach(p => { if (r === mRoute && p === lp) return; const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = [p[0], p[1]]; } }));
+  if (best) return { pt: best, dinh: 1 };
+  // điểm đặt tự do: hướng vuông góc / 45° so với điểm trước
+  let ax = null, a = 0; if (lp && D.p.ortho !== false) { const dx = x - lp[0], dy = y - lp[1]; a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+    if (Math.abs(Math.cos(a)) < 1e-6) { x = lp[0]; ax = 'y'; } else if (Math.abs(Math.sin(a)) < 1e-6) { y = lp[1]; ax = 'x'; } else ax = 'd'; }
+  // chạm gần giữa đoạn tuyến cùng loại → nối vào thành tê
+  (D.p.routes || []).forEach(r => { if (r.t !== t || r === mRoute) return; for (let j = 1; j < r.pts.length; j++) { const p0 = r.pts[j - 1], p1 = r.pts[j], dx = p1[0] - p0[0], dy = p1[1] - p0[1], L2 = dx * dx + dy * dy; if (!L2) continue; const k = ((x - p0[0]) * dx + (y - p0[1]) * dy) / L2; if (k <= 0 || k >= 1) continue; const px = p0[0] + k * dx, py = p0[1] + k * dy, d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [Math.abs(dy) < 1 ? luoi(px) : Math.round(px), Math.abs(dx) < 1 ? luoi(py) : Math.round(py)]; } } });
+  if (best) { if (lp && ax === 'y') best[0] = lp[0]; if (lp && ax === 'x') best[1] = lp[1]; return { pt: best, dinh: 1 }; }
+  // bắt lưới
+  if (ax === 'y') y = luoi(y); else if (ax === 'x') x = luoi(x);
+  else if (ax === 'd') { const g = D.p.grid ?? 100, L = Math.hypot(x - lp[0], y - lp[1]) * Math.SQRT1_2, Lp = g ? Math.max(g, Math.round(L / g) * g) : L; x = lp[0] + Math.sign(Math.cos(a)) * Lp; y = lp[1] + Math.sign(Math.sin(a)) * Lp; }
+  else { x = luoi(x); y = luoi(y); }
+  return { pt: best || [x, y], dinh: !!best };
 }
 function datDN(x, y) {
   if (!(D.W > 0 && D.H > 0)) { toast('Nhập rộng và cao ô tường trước'); return; }
   D.p.items = D.p.items || []; D.p.routes = D.p.routes || [];
-  x = Math.round(Math.min(D.W, Math.max(0, x))); y = Math.round(Math.min(D.H, Math.max(0, y)));
-  if (mTool.startsWith('r:')) { const near = D.p.items.find(i => Math.hypot(i.x - x, i.y - y) < Math.max(D.W, D.H) * .03); if (near) { x = near.x; y = near.y; }
-    if (!mRoute) { mRoute = { t: mTool.slice(2), pts: [] }; D.p.routes.push(mRoute); }
-    const lp = mRoute.pts[mRoute.pts.length - 1]; if (lp && !near) { if (Math.abs(lp[0] - x) < Math.abs(lp[1] - y) * .15) x = lp[0]; else if (Math.abs(lp[1] - y) < Math.abs(lp[0] - x) * .15) y = lp[1]; }
-    mRoute.pts.push([x, y]); }
-  else { const it = MEPI[mTool]; let yy = y; if ($('dnSnap') && $('dnSnap').checked) yy = it.h < 0 ? D.H + it.h : it.h; D.p.items.push({ t: mTool, x, y: Math.round(yy) }); }
+  x = Math.min(D.W, Math.max(0, x)); y = Math.min(D.H, Math.max(0, y));
+  if (mTool === 'sel') return;
+  if (mTool === 'fit') { const c = calc(D), T = tolDN(); let b = null, bd = T; (c.joints || []).forEach(j => { const d = Math.hypot(j.x - x, j.y - y); if (d < bd) { bd = d; b = j; } }); if (b) chonFit(b.key); else toast('Chạm gần một điểm nối'); return; }
+  if (mTool === 'del') { const T = tolDN(); let ii = -1, bd = T; D.p.items.forEach((i, k) => { const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; ii = k; } });
+    if (ii >= 0) { D.p.items.splice(ii, 1); veDN(); return; }
+    let ri = -1; D.p.routes.forEach((r, k) => { for (let j = 1; j < r.pts.length; j++) { const a = r.pts[j - 1], b = r.pts[j], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, q = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), d = Math.hypot(a[0] + q * dx - x, a[1] + q * dy - y); if (d < bd) { bd = d; ri = k; } } });
+    if (ri >= 0) { if (D.p.routes[ri] === mRoute) mRoute = null; D.p.routes.splice(ri, 1); veDN(); } else toast('Chạm gần thiết bị hoặc tuyến'); return; }
+  if (mTool.startsWith('r:')) { const t = mTool.slice(2), s = batDiem(x, y, t); let [px, py] = s.pt; px = Math.min(D.W, Math.max(0, px)); py = Math.min(D.H, Math.max(0, py));
+    if (!mRoute) { mRoute = { t, pts: [] }; D.p.routes.push(mRoute); }
+    const lp = mRoute.pts[mRoute.pts.length - 1]; if (lp && lp[0] === px && lp[1] === py) return;
+    mRoute.pts.push([px, py]);
+    // chạm vào điểm đã có của tuyến khác (không phải điểm đầu) thì kết thúc tuyến luôn
+    if (s.dinh && mRoute.pts.length > 1) { hetTuyen(); toast('Đã nối tuyến'); } }
+  else if (MEPI[mTool]) { const it = MEPI[mTool]; let yy = luoi(y); if (D.p.caoChuan !== false) yy = it.h < 0 ? D.H + it.h : it.h; D.p.items.push({ t: mTool, x: luoi(x), y: Math.round(yy) }); }
   veDN();
+}
+function chonFit(key) {
+  const c = calc(D), j = (c.joints || []).find(x => x.key === key); if (!j) return;
+  const ds = FITHE[HE(j.t)];
+  moModal(`<h2>Phụ kiện tại điểm nối <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted" style="margin-bottom:8px">${esc(MEPR[j.t].n)} · cách trái ${fmt(j.x)}, cách sàn ${fmt(j.y)} · ${j.n} ngả${j.deg ? ' · lệch ' + j.deg + '°' : ''}</div>
+    <div class="menu">${ds.map(f => `<button onclick="TK.datFit('${key}','${f}')" style="${j.fit === f ? 'outline:2px solid var(--acc)' : ''}"><span style="display:inline-block;min-width:22px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:5px;font-weight:700;margin-right:8px">${FIT[f].s || '–'}</span>${esc(f === 'none' ? FIT.none.n : tenFit(f, j.t))}${f === j.auto ? ' <span class="muted">· tự chọn</span>' : ''}</button>`).join('')}</div>`);
 }
 function hetTuyen() { if (mRoute && mRoute.pts.length < 2) D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; }
 
@@ -769,6 +840,10 @@ window.TK = {
   xoay(k) { const p = { ...DEF, ...D.p }; D.p = k === 'frame' ? { ...D.p, frameFace: p.frameDepth, frameDepth: p.frameFace } : { ...D.p, leafFace: p.leafDepth, leafDepth: p.leafFace }; veBang(); },
   cong(t) { hetTuyen(); mTool = t; veDN(); }, hetTuyen() { hetTuyen(); veDN(); },
   hoanTac() { if (mRoute) { mRoute.pts.pop(); if (!mRoute.pts.length) { D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; } } else if (mTool.startsWith('r:') && D.p.routes?.length) D.p.routes.pop(); else D.p.items?.pop(); veDN(); },
+  dnCfg(k, v) { D.p[k] = v; veBang(); },
+  get D() { return D; },
+  chonFit,
+  datFit(key, f) { D.p.fits = D.p.fits || {}; const j = (calc(D).joints || []).find(x => x.key === key); if (j && f === j.auto) delete D.p.fits[key]; else D.p.fits[key] = f; dongModal(); veDN(); },
   xoaTB(i) { D.p.items.splice(i, 1); veDN(); }, xoaTuyen(i) { if (D.p.routes[i] === mRoute) mRoute = null; D.p.routes.splice(i, 1); veDN(); },
   datLai() { D.pts = defPts(); veStage(); },
   async anhGhep() { const c = await anhGhep(D); if (c) c.toBlob(b => guiFile(b, (D.code || 'thiet-ke') + '-anh-ghep.jpg'), 'image/jpeg', .9); },
