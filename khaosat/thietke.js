@@ -109,7 +109,7 @@ function elevSvg(d, c, o = {}) {
   const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 16 : M / 420, ink = o.ink || '#1d2b28';
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg">`;
   for (const f of c.fills) { const [col, op] = FILL[f.k] || FILL.glass; s += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="${col}" fill-opacity="${op}"/>`; }
-  for (const b of c.bars) { const fc = b.kind === 'frame' ? '#cfd8d5' : b.kind === 'leaf' ? '#e7ece9' : b.kind === 'bead' ? '#b9d3df' : '#d9c3a5'; s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${fc}" stroke="${ink}" stroke-width="${b.kind === 'frame' ? sw * 1.2 : sw * .7}"/>`; }
+  for (const b of c.bars) { const fc = b.kind === 'frame' ? '#cfd8d5' : b.kind === 'leaf' ? '#e7ece9' : b.kind === 'bead' ? '#b9d3df' : '#d9c3a5'; s += `<polygon points="${daGiacThanh(b, c).map(p => p.join(',')).join(' ')}" fill="${fc}" stroke="${ink}" stroke-width="${b.kind === 'frame' ? sw * 1.2 : sw * .7}" stroke-linejoin="miter"/>`; }
   if (c.sides === 3) s += `<line x1="${-pad * .35}" y1="${H}" x2="${W + pad * .35}" y2="${H}" stroke="${ink}" stroke-width="${sw}" stroke-dasharray="${sw * 5} ${sw * 3}"/>`;
   if (c.combo) { const cb = c.combo, R = d.p?.doorSide === 'R'; s += `<rect x="${R ? 0 : cb.mx + c.p.frameFace}" y="${cb.Hw}" width="${R ? cb.mx : W - cb.mx - c.p.frameFace}" height="${cb.sill}" fill="#c9b9a6" fill-opacity=".45" stroke="${ink}" stroke-width="${sw * .5}" stroke-dasharray="${sw * 3} ${sw * 3}"/>`; }
   for (const L of c.leaves) {
@@ -176,7 +176,7 @@ function veGhep(ctx, d, c, pts, Wp, Hp, sc = 1) {
     ctx.restore(); return; }
   const poly = (x, y, w, h) => { const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => m(a / c.W, b / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
   for (const f of c.fills) { if (f.k === 'open') continue; poly(f.x, f.y, f.w, f.h); ctx.fillStyle = f.k === 'pano' ? 'rgba(150,160,156,.75)' : 'rgba(143,201,232,.4)'; ctx.fill(); }
-  for (const b of c.bars) { poly(b.x, b.y, b.w, b.h); ctx.fillStyle = b.kind === 'frame' ? '#e8ecea' : b.kind === 'bead' ? '#c4d8e2' : '#f4f6f5'; ctx.fill(); ctx.strokeStyle = '#1d2b28'; ctx.lineWidth = 1.2 * sc; ctx.stroke(); }
+  for (const b of c.bars) { const q = daGiacThanh(b, c).map(([a, bb]) => m(a / c.W, bb / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = b.kind === 'frame' ? '#e8ecea' : b.kind === 'bead' ? '#c4d8e2' : '#f4f6f5'; ctx.fill(); ctx.strokeStyle = '#1d2b28'; ctx.lineWidth = 1.2 * sc; ctx.stroke(); }
   for (const L of c.leaves) { if (L.kind !== 'swing') continue; const xh = L.hinge === 'L' ? L.x : L.x + L.w, xo = L.hinge === 'L' ? L.x + L.w : L.x, A = m(xo / c.W, L.y / c.H), B = m(xh / c.W, (L.y + L.h / 2) / c.H), C = m(xo / c.W, (L.y + L.h) / c.H);
     ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.strokeStyle = '#ff6f59'; ctx.lineWidth = 3 * sc; ctx.setLineDash((d.p?.swing || 'in') === 'in' ? [12 * sc, 8 * sc] : []); ctx.stroke(); ctx.setLineDash([]); }
   ctx.restore();
@@ -519,12 +519,18 @@ async function init3D() {
   V3.ctl = new THREE.OrbitControls(V3.cam, V3.r.domElement); V3.ctl.addEventListener('change', ve3); V3.ok = true; return true;
 }
 
+// hình dạng thanh theo góc cắt: phía ngoài (s), phần vát mỗi đầu (c1 đầu trên/trái, c2 đầu dưới/phải)
+function vatThanh(b, c) { const dung = b.h >= b.w, t = dung ? b.w : b.h, e = String(b.edge || '').split(' ')[0];
+  let s = dung ? (e === 'trái' ? -1 : e === 'phải' ? 1 : 0) : (e === 'trên' ? 1 : e === 'dưới' ? -1 : 0);
+  if (!s) { const Lf = b.leaf ? c.leaves.find(x => x.no === b.leaf) : null, cx = Lf ? Lf.x + Lf.w / 2 : c.W / 2, cy = Lf ? Lf.y + Lf.h / 2 : c.H / 2; s = dung ? (b.x + b.w / 2 < cx ? -1 : 1) : (b.y + b.h / 2 < cy ? 1 : -1); }
+  return { dung, t, s, c1: +b.a1 === 45 ? t : 0, c2: +b.a2 === 45 ? t : 0 }; }
+// đa giác thanh trên mặt đứng (y hướng xuống)
+function daGiacThanh(b, c) { const v = vatThanh(b, c), x0 = b.x, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h;
+  if (v.dung) { const xo = v.s < 0 ? x0 : x1, xi = v.s < 0 ? x1 : x0; return [[xo, y0], [xo, y1], [xi, y1 - v.c2], [xi, y0 + v.c1]]; }
+  const yo = v.s > 0 ? y0 : y1, yi = v.s > 0 ? y1 : y0; return [[x0, yo], [x1, yo], [x1 - v.c2, yi], [x0 + v.c1, yi]]; }
 // thanh có đầu cắt 45° (ghép góc) hoặc 90° (cắt vuông): lăng trụ hình thang, cạnh ngoài dài nhất
 function thanhVat(b, color, kind, off, W, H, c, so) {
-  const dung = b.h >= b.w, t = dung ? b.w : b.h, L = dung ? b.h : b.w, e = String(b.edge || '').split(' ')[0];
-  let s = dung ? (e === 'trái' ? -1 : e === 'phải' ? 1 : 0) : (e === 'trên' ? 1 : e === 'dưới' ? -1 : 0);
-  if (!s) { const Lf = b.leaf ? c.leaves.find(x => x.no === b.leaf) : null, cx = Lf ? Lf.x + Lf.w / 2 : W / 2, cy = Lf ? Lf.y + Lf.h / 2 : H / 2; s = dung ? (b.x + b.w / 2 < cx ? -1 : 1) : (b.y + b.h / 2 < cy ? 1 : -1); }
-  const c1 = +b.a1 === 45 ? t : 0, c2 = +b.a2 === 45 ? t : 0, h2 = t / 2, l2 = L / 2;
+  const { dung, t, s, c1, c2 } = vatThanh(b, c), L = dung ? b.h : b.w, h2 = t / 2, l2 = L / 2;
   const P = dung ? [[s * h2, l2], [s * h2, -l2], [-s * h2, -l2 + c2], [-s * h2, l2 - c1]] : [[-l2, s * h2], [l2, s * h2], [l2 - c2, -s * h2], [-l2 + c1, -s * h2]];
   const sh = new THREE.Shape(); P.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
   const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(1, b.d), bevelEnabled: false }); geo.translate(0, 0, -Math.max(1, b.d) / 2);
