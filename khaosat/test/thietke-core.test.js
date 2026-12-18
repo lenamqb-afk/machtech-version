@@ -29,4 +29,15 @@ t('camera: dựng lại tiêu cự từ ảnh chụp xiên', () => {
   const cam = T.makeCam([P(0, 0), P(3000, 0), P(0, 2500), P(3000, 2500)], iw, ih, 3000, 2500);
   assert.ok(Math.abs(cam.f - f) < 1);
 });
+t('tủ áo: bóc ván, ghép tấm quá khổ, xếp tấm không chồng nhau', () => {
+  const d = { code: 'T01', W: 3040, H: 2710, tpl: 'tuao', p: { fZ: -600 } }, c = T.calc(d);
+  const hong = c.panels.find(x => x.name === 'Hông'); assert.strictEqual(hong.w, 2142); assert.strictEqual(hong.h, 600);
+  assert.ok(c.panels.some(x => /^Nóc \(ghép 2\)/.test(x.name) && x.w === 1503));
+  assert.ok(c.panels.every(x => Math.min(x.w, x.h) <= 1190 && Math.max(x.w, x.h) <= 2410));
+  assert.strictEqual(c.acc.find(a => a.name === 'Bản lề giảm chấn').qty, 6 * 4 + 6 * 2);
+  const P = T.project([d, { code: 'B01', W: 3040, H: 2710, tpl: 'bep' }]);
+  P.van.forEach(v => { assert.strictEqual(v.xep.qua.length, 0); assert.strictEqual(v.xep.sheets.reduce((s, x) => s + x.used.length, 0), v.qty);
+    v.xep.sheets.forEach(s => s.used.forEach((a, i) => { assert.ok(a.x >= 10 && a.y >= 10 && a.x + a.w <= 1210 && a.y + a.h <= 2430);
+      s.used.forEach((b, j) => { if (j > i) assert.ok(a.x + a.w + 4 <= b.x + .01 || b.x + b.w + 4 <= a.x + .01 || a.y + a.h + 4 <= b.y + .01 || b.y + b.h + 4 <= a.y + .01); }); })); });
+});
 console.log(n + ' bài kiểm tra đạt');

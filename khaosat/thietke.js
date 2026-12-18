@@ -249,7 +249,8 @@ function bangMau() {
     h += '<div class="tkChips">' + ['Sắt hộp', 'Nhôm', 'Gỗ'].map(m => `<button class="${matF === m ? 'act' : ''}" onclick="TK.datP('material','${m}')">${m}</button>`).join('') + '</div>';
     h += '<div class="tkChips">' + [['all', 'Tất cả'], ['swing', 'Mở quay'], ['slide', 'Lùa'], ['fix', 'Fix'], ['combo', 'Khung chung']].map(([x, l]) => `<button class="${kindF === x ? 'act' : ''}" onclick="TK.loc('${x}')">${l}</button>`).join('') + '</div>';
     h += '<div class="tkChips">' + FACES.map(([x, l]) => chip('face', x, l)).join('') + '</div>';
-  } else h += '<div class="tkChips">' + Object.keys(FIN).map(x => `<button class="${p.fin === x ? 'act' : ''}" onclick="TK.datP('fin','${x}')"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:${FIN[x]}"></i>${x}</button>`).join('') + '</div>';
+  } else h += '<div class="tkChips">' + Object.keys(FIN).map(x => `<button class="${p.fin === x ? 'act' : ''}" onclick="TK.datP('fin','${x}')"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:${FIN[x]}"></i>${x}</button>`).join('') + '</div>'
+    + (k === 'nt' ? '<div class="tkChips">' + ['MDF chống ẩm phủ melamine', 'MFC phủ melamine', 'Plywood phủ laminate', 'Gỗ tự nhiên'].map(x => chip('vanLoai', x, x)).join('') + '</div><div class="tkChips">' + [15, 17, 18, 25].map(x => chip('vanDay', x, 'Ván ' + x + ' mm')).join('') + [3, 5, 8].map(x => chip('vanHau', x, 'Hậu ' + x)).join('') + '</div>' : '');
   h += '<div class="tkLib">' + LIB.filter(x => k === 'nt' ? x.kind === 'furn' : x.kind !== 'furn' && x.kind !== 'mep' && (kindF === 'all' || x.kind === kindF)).map(x => {
     const dd = { W: x.kind === 'slide' ? (x.n >= 4 ? 3000 : x.n === 3 ? 2400 : 1800) : x.kind === 'combo' ? 2640 : x.kind === 'furn' ? 2600 : (x.n === 4 ? 2600 : x.n === 2 ? 1600 : 900), H: x.kind === 'combo' ? 2400 : x.kind === 'furn' ? 2600 : 2100, tpl: x.id, p: { ...D.p, frameSides: x.kind === 'swing' || x.kind === 'fix' ? 4 : 3, fW: 0, fH: 0, fX: 0, fY: -1, fZ: 0 } };
     return `<button class="${D.tpl === x.id ? 'act' : ''}" onclick="TK.mau('${x.id}')">${elevSvg(dd, calc(dd), { mini: 1 })}${x.name}</button>`; }).join('') + '</div>';
@@ -398,7 +399,7 @@ async function pdfTK() {
     pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG')}<img src="${el}" style="max-height:640px">${tb([['Mẫu', c.t.name], ['Ô tham chiếu', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [x.label, `${fmt(x.w)} × ${fmt(x.h)} × sâu ${fmt(x.d)} · ${x.note}`]), ['Vị trí', `cách trái ${fmt(c.F?.X)}, cách sàn ${fmt(c.F?.Y)}, nhô/lùi ${fmt(c.F?.Z)}`], ['Màu ván', p.fin]])}${ft(1)}</div>`,
       `<div class="pg">${hd('2 · PHỐI CẢNH')}${compU ? `<img src="${compU}" style="max-height:470px">` : '<p>Chưa có ảnh.</p>'}<h2>Mô hình 3D · ${esc(p.fin)}</h2>${a3 ? `<img src="${a3}" style="max-height:${compU ? 380 : 720}px">` : ''}${ft(2)}</div>`,
       `<div class="pg">${hd('3 · TÁCH RỜI')}${x3 ? `<img src="${x3}" style="max-height:720px">` : ''}${ft(3)}</div>`,
-      `<div class="pg">${hd('4 · SẢN XUẤT')}<table><tr><th>Khối</th><th>Rộng × Cao × Sâu</th><th>Ghi chú</th></tr>${c.boxes.map((b, i) => `<tr><td>${i + 1}. ${({ body: 'Thùng', kick: 'Chân', counter: 'Mặt đá', shelf: 'Kệ treo', slat: 'Thanh lam', panel: 'Tấm CNC' })[b.role] || b.role}</td><td>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(b.d)}</td><td>cách sàn ${fmt(b.y)}${b.fronts.length ? ' · ' + b.fronts.length + ' mặt' : ''}</td></tr>`).join('')}</table><p>${cnt.door || 0} cánh mở, ${cnt.slide || 0} cánh lùa, ${cnt.drawer || 0} ngăn kéo, ${cnt.open || 0} ô mở. Bảng cắt ván và tem: bước sau.</p>${ft(4)}</div>`]; }
+      `<div class="auto">${hd('4 · SẢN XUẤT')}<table><tr><th>Khối</th><th>Rộng × Cao × Sâu</th><th>Ghi chú</th></tr>${c.boxes.map((b, i) => `<tr><td>${i + 1}. ${({ body: 'Thùng', kick: 'Chân', counter: 'Mặt đá', shelf: 'Kệ treo', slat: 'Thanh lam', panel: 'Tấm CNC' })[b.role] || b.role}</td><td>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(b.d)}</td><td>cách sàn ${fmt(b.y)}${b.fronts.length ? ' · ' + b.fronts.length + ' mặt' : ''}</td></tr>`).join('')}</table><p>${cnt.door || 0} cánh mở, ${cnt.slide || 0} cánh lùa, ${cnt.drawer || 0} ngăn kéo, ${cnt.open || 0} ô mở.</p><h2>Bảng cắt ván · ${esc(p.vanLoai || DEF.vanLoai)} · ${sets} bộ</h2><table><tr><th>Chi tiết</th><th>Dài × Rộng</th><th>Dày</th><th>Vật liệu</th><th>SL</th></tr>${(c.panels || []).map(x => `<tr><td>${esc(x.name)}</td><td><b>${fmt(x.w)} × ${fmt(x.h)}</b></td><td>${fmt(x.t)}</td><td>${esc(x.mat)}</td><td>${x.qty * sets}</td></tr>`).join('')}</table>${(c.lam || []).length ? `<p>Thanh lam: ${c.lam.map(x => x.qty * sets + ' × ' + x.w + '×' + x.d + ' dài ' + x.len).join(', ')}</p>` : ''}<h2>Phụ kiện</h2><table>${c.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty * sets, 1)} ${esc(a.unit)}</td><td>${esc(a.size || a.note || '')}</td></tr>`).join('')}</table>${ft(4)}</div>`]; }
   else { const P = project([d], DB.cfg.tk || {}); const g = {}; c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; });
     const info = [['Mẫu', c.t.name], ['Kích thước tổng', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [(x.zone ? x.zone + ' – ' : '') + 'Cánh', `${x.n} × (${fmt(x.leafW, 1)} × ${fmt(x.leafH, 1)})`]), ['Khung bao', `${c.sides} cạnh, ${c.t.kind === 'combo' ? 90 : p.frameJoint}°, ${p.frameFace} × ${p.frameDepth}`], ['Khung cánh', `${p.leafJoint}°, ${p.leafFace} × ${p.leafDepth}`], ['Vật liệu', `${p.material} · ${p.color}`]];
     if (c.t.kind === 'slide' || c.t.part === 'win2') info.push(['Ray · chồng mí', `${c.t.tracks || 2} ray · chồng ${p.overlap} · trừ cao ${p.hDeduct} · khe biên ${p.sideGap} · khe giữa ${p.midGap}`]);
@@ -482,39 +483,113 @@ async function temTK(a4) {
   toast(L.length + ' tem. In đúng 100%, không chọn “vừa trang”.', 5000);
 }
 
-// ---------------------------------------------------------------- vật tư công trình
+// ---------------------------------------------------------------- vật tư công trình: Tổng hợp · Sắt · Kính · Ván · Phụ kiện & điện nước
 const tenNhom = G => G.group === 'hop' ? `${G.mat} ${G.prof}` : G.group === 'nan' ? `Nan ${G.prof}` : `Nẹp ${G.prof}`;
-function cauHinh() { DB.cfg.tk = DB.cfg.tk || { barLen: 6000, kerf: 3 }; return DB.cfg.tk; }
+const NCC = 'MachTech · 0911 337 373';
+function cauHinh() { const cf = DB.cfg.tk = DB.cfg.tk || {}; const d = { barLen: 6000, kerf: 3, tamW: 1220, tamH: 2440, machVan: 4, vien: 10, giaCongKinh: 'Mài cạnh' }; for (const k in d) if (cf[k] == null) cf[k] = d[k]; return cf; }
+let VT = 'th';
+const byTxt = by => Object.entries(by || {}).map(([k, v]) => esc(k) + ': ' + fmt(v, 1)).join(', ');
+const laDN = a => a.grp === 'mep' || /dây|ống|ổ cắm|công tắc|đèn|aptomat|vòi|lavabo|bồn|thoát|co |tê |cút|hộp nối/i.test(a.name);
+function nhomPK(P) { const nt = [], dn = [], cua = []; P.acc.forEach(a => (a.grp === 'ntpk' ? nt : laDN(a) ? dn : cua).push(a)); return { cua, nt, dn }; }
+function tongKinh(P) { return { n: P.glass.reduce((s, g) => s + g.qty, 0), m2: P.glass.reduce((s, g) => s + g.area, 0) }; }
+function tongVan(P) { return { tam: P.van.reduce((s, v) => s + v.xep.sheets.length, 0), ct: P.van.reduce((s, v) => s + v.qty, 0), nep: P.van.reduce((s, v) => s + v.band, 0) / 1000 * 1.1 }; }
+const tenVan = v => `${v.mat} ${fmt(v.t)} mm · ${v.mau}`;
+// gộp chi tiết ván cùng tên + khổ để in bảng cắt
+function bangVan(v) { const g = {}; v.items.forEach(it => { const k = it.name + '|' + it.w + '|' + it.h; const e = g[k] || (g[k] = { name: it.name, w: it.w, h: it.h, qty: 0, by: {} }); e.qty += it.qty; e.by[it.code] = (e.by[it.code] || 0) + it.qty; }); return Object.values(g).sort((a, b) => b.w * b.h - a.w * a.h); }
+const MAUCT = { 'Hông': '#c9a97a', 'Nóc': '#b8925e', 'Đáy': '#b8925e', 'Hậu': '#e5e0d6', 'Vách ngăn': '#d4b98c', 'Đợt': '#e2c99c', 'Cánh': '#8fb7a5', 'Cánh lùa': '#8fb7a5', 'Mặt hộc kéo': '#9cc0d0', 'Ván chân': '#a08870', 'Tấm CNC': '#c6a1c9', 'Kệ treo': '#e2c99c' };
+function svgTam(s, X) { const k = 0.25, W = X.SW * k, H = X.SH * k; return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="background:#f7f3ea;border:1px solid #888"><rect x="0" y="0" width="${W}" height="${H}" fill="#f7f3ea" stroke="#666"/>${s.used.map(u => { const c = MAUCT[u.name.replace(/ \(ghép.*$/, '')] || '#d9c7a3', fs = Math.min(13, Math.max(6, Math.min(u.w, u.h) * k / 3.2)); return `<rect x="${u.x * k}" y="${u.y * k}" width="${u.w * k}" height="${u.h * k}" fill="${c}" stroke="#333" stroke-width=".6"/>${Math.min(u.w, u.h) * k > 14 ? `<text x="${(u.x + u.w / 2) * k}" y="${(u.y + u.h / 2) * k}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" fill="#111">${esc(u.name.replace(/ \(ghép.*$/, ''))} ${Math.round(u.rot ? u.h : u.w)}×${Math.round(u.rot ? u.w : u.h)}</text>` : ''}`; }).join('')}</svg>`; }
 function vatTuHtml() {
   const cf = cauHinh(), L = CT.tk || [];
   if (!L.length) return '<div class="empty">Chưa có thiết kế nào. Vào TK Cửa, TK Nội thất hoặc TK Điện nước để tạo.</div>';
-  const P = project(L, cf), tot = P.mats.reduce((s, m) => s + m.nBars, 0);
-  let h = `<div class="card"><h2>📦 Sắt hộp, nẹp · cây nguyên</h2><div class="tk2" style="margin-bottom:10px"><div><label class="f">Dài cây (mm)</label><input type="number" value="${cf.barLen}" onchange="TK.cfg('barLen',this.value)"></div><div><label class="f">Mạch cưa (mm)</label><input type="number" value="${cf.kerf}" onchange="TK.cfg('kerf',this.value)"></div></div>`;
-  h += P.mats.length ? '<div class="tkCards">' + P.mats.map(m => `<div><span>${esc(tenNhom(m))}${m.profs.length > 1 ? ' (gộp)' : ''}</span><b>${m.nBars} cây</b><span>${m.count} đoạn · ${fmt(m.total / 1000, 2)} m${m.over ? ' · <span style="color:var(--bad)">có đoạn dài hơn cây</span>' : ''}</span></div>`).join('') + `<div style="border-color:var(--ok)"><span>Tổng</span><b>${tot} cây</b><span>${P.mats.reduce((s, m) => s + m.count, 0)} đoạn</span></div></div>`
-    + '<details><summary class="muted" style="cursor:pointer;margin-bottom:6px">Phương án cắt từng cây</summary>' + P.mats.map(m => `<div style="margin:8px 0 2px;font-weight:600">${esc(tenNhom(m))}</div>` + m.bars.map((b, i) => `<div class="tkBar"><span>Cây ${i + 1}<br><span class="muted">dư ${fmt(b.rest)}</span></span><div class="t">${b.cuts.map(x => `<i class="${m.group}" style="width:${Math.min(100, x / P.L * 100)}%">${fmt(x)}</i>`).join('')}</div></div>`).join('')).join('') + '</details>' : '<div class="muted">Chưa có cửa sắt.</div>';
-  h += '</div>';
-  if (P.acc.length) h += `<div class="card"><h2>🔩 Phụ kiện · vật tư điện nước</h2><table class="tkTbl"><tr><th>Hạng mục</th><th class="n">Số lượng</th><th>Theo mã</th></tr>${P.acc.map(a => `<tr><td>${esc(a.name)}${a.len ? ' <span class="muted">dài ' + fmt(a.len, 1) + '</span>' : a.size ? ' <span class="muted">' + esc(a.size) + '</span>' : ''}</td><td class="n">${fmt(a.qty, 1)} ${esc(a.unit)}</td><td class="muted">${Object.entries(a.by).map(([k, v]) => esc(k) + ': ' + fmt(v, 1)).join(', ')}</td></tr>`).join('')}</table></div>`;
-  const nk = P.glass.reduce((s, g) => s + g.qty, 0), dt = P.glass.reduce((s, g) => s + g.area, 0);
-  if (P.glass.length) h += `<div class="card"><h2>🪟 Phiếu kính · ${nk} tấm · ${fmt(dt, 2)} m²</h2><div style="overflow-x:auto"><table class="tkTbl"><tr><th>Loại</th><th class="n">Rộng × Cao</th><th class="n">Tấm</th><th class="n">m²</th><th>Theo mã</th></tr>${P.glass.map(g => `<tr><td>${esc(g.type)} ${esc(g.color)} ${fmt(g.thk, 1)} mm</td><td class="n"><b>${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b></td><td class="n">${g.qty}</td><td class="n">${fmt(g.area, 3)}</td><td class="muted">${Object.entries(g.by).map(([k, v]) => esc(k) + ': ' + v).join(', ')}</td></tr>`).join('')}</table></div><div class="muted" style="margin-top:6px">Khổ kính đã trừ khe hở hai mép. Xác nhận khe, dung sai, gia công kính trước khi gửi nhà máy.</div></div>`;
-  h += '<div class="card"><h2>Xuất file</h2><div class="row"><button class="btn pri" onclick="TK.xuatVT(1)">📄 PDF vật tư + kính</button><button class="btn" onclick="TK.xuatVT(0)">📊 CSV vật tư</button><button class="btn" onclick="TK.xuatKinh()">📊 CSV phiếu kính</button></div></div>';
+  const P = project(L, cf), K = tongKinh(P), V = tongVan(P), G = nhomPK(P), tot = P.mats.reduce((s, m) => s + m.nBars, 0);
+  const chips = [['th', 'Tổng hợp'], ['sat', 'Sắt · nẹp'], ['kinh', 'Kính'], ['van', 'Ván'], ['pk', 'Phụ kiện & điện nước']];
+  let h = '<div class="tkChips" style="margin-bottom:10px">' + chips.map(([k, l]) => `<button class="${VT === k ? 'act' : ''}" onclick="TK.vt('${k}')">${l}</button>`).join('') + '</div>';
+  const nut = (a, b) => `<div class="row" style="margin-top:10px">${a}${b || ''}</div>`;
+  if (VT === 'th') {
+    h += `<div class="card"><h2>📦 Tổng hợp vật tư công trình</h2><div class="tkCards">
+      <div><span>Sắt hộp, nẹp</span><b>${tot} cây</b><span>${P.mats.length} quy cách · cây ${fmt(P.L)} mm</span></div>
+      <div style="border-top-color:#5aa9d6"><span>Kính</span><b>${K.n} tấm</b><span>${fmt(K.m2, 2)} m² · ${P.glass.length} khổ</span></div>
+      <div style="border-top-color:#c9a97a"><span>Ván</span><b>${V.tam} tấm</b><span>${V.ct} chi tiết · nẹp ${fmt(V.nep, 1)} m</span></div>
+      <div style="border-top-color:#c97c2a"><span>Phụ kiện, điện nước</span><b>${P.acc.length} mục</b><span>${G.cua.length + G.nt.length} phụ kiện · ${G.dn.length} điện nước</span></div></div>
+      <table class="tkTbl"><tr><th>Mã</th><th>Vị trí</th><th>Mẫu</th><th class="n">Kích thước</th><th class="n">Bộ</th></tr>${L.map(d => { const c = calc(d); return `<tr><td><b>${esc(d.code || '?')}</b></td><td>${esc(d.loc || '')}</td><td>${esc(c.t ? c.t.name : '')}</td><td class="n">${fmt(d.W)} × ${fmt(d.H)}</td><td class="n">${+d.sets || 1}</td></tr>`; }).join('')}</table>
+      ${nut('<button class="btn pri" onclick="TK.xuatVT(\'th\',1)">📄 PDF tổng hợp</button>', '<button class="btn" onclick="TK.xuatVT(\'th\',0)">📊 CSV tổng hợp</button>')}</div>`;
+  }
+  if (VT === 'sat') {
+    h += `<div class="card"><h2>🔩 Sắt hộp, nẹp · cây nguyên</h2><div class="tk2" style="margin-bottom:10px"><div><label class="f">Dài cây (mm)</label><input type="number" value="${cf.barLen}" onchange="TK.cfg('barLen',this.value)"></div><div><label class="f">Mạch cưa (mm)</label><input type="number" value="${cf.kerf}" onchange="TK.cfg('kerf',this.value)"></div></div>`;
+    h += P.mats.length ? '<div class="tkCards">' + P.mats.map(m => `<div><span>${esc(tenNhom(m))}${m.profs.length > 1 ? ' (gộp)' : ''}</span><b>${m.nBars} cây</b><span>${m.count} đoạn · ${fmt(m.total / 1000, 2)} m${m.over ? ' · <span style="color:var(--bad)">có đoạn dài hơn cây</span>' : ''}</span></div>`).join('') + `<div style="border-color:var(--ok)"><span>Tổng</span><b>${tot} cây</b><span>${P.mats.reduce((s, m) => s + m.count, 0)} đoạn</span></div></div>`
+      + '<details><summary class="muted" style="cursor:pointer;margin-bottom:6px">Phương án cắt từng cây</summary>' + P.mats.map(m => `<div style="margin:8px 0 2px;font-weight:600">${esc(tenNhom(m))}</div>` + m.bars.map((b, i) => `<div class="tkBar"><span>Cây ${i + 1}<br><span class="muted">dư ${fmt(b.rest)}</span></span><div class="t">${b.cuts.map(x => `<i class="${m.group}" style="width:${Math.min(100, x / P.L * 100)}%">${fmt(x)}</i>`).join('')}</div></div>`).join('')).join('') + '</details>'
+      + nut('<button class="btn pri" onclick="TK.xuatVT(\'sat\',1)">📄 Phiếu đặt sắt</button>', '<button class="btn" onclick="TK.xuatVT(\'sat\',0)">📊 CSV</button>') : '<div class="muted">Chưa có cửa sắt, nhôm.</div>';
+    h += '</div>';
+  }
+  if (VT === 'kinh') {
+    h += `<div class="card"><h2>🪟 Phiếu đặt kính · ${K.n} tấm · ${fmt(K.m2, 2)} m²</h2>`;
+    h += P.glass.length ? `<div class="tk2" style="margin-bottom:10px"><div><label class="f">Gia công</label><input value="${esc(cf.giaCongKinh)}" onchange="TK.cfgS('giaCongKinh',this.value)"></div></div><div style="overflow-x:auto"><table class="tkTbl"><tr><th>#</th><th>Loại kính</th><th class="n">Rộng × Cao</th><th class="n">Tấm</th><th class="n">m²</th><th>Mã cửa</th></tr>${P.glass.map((g, i) => `<tr><td>${i + 1}</td><td>${esc(g.type)} ${esc(g.color)} ${fmt(g.thk, 1)} mm</td><td class="n"><b>${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b></td><td class="n">${g.qty}</td><td class="n">${fmt(g.area, 3)}</td><td class="muted">${byTxt(g.by)}</td></tr>`).join('')}<tr><td></td><td><b>Tổng</b></td><td></td><td class="n"><b>${K.n}</b></td><td class="n"><b>${fmt(K.m2, 2)}</b></td><td></td></tr></table></div><div class="muted" style="margin-top:6px">Khổ kính đã trừ khe hở hai mép. Xác nhận khe, dung sai, gia công trước khi gửi nhà máy.</div>`
+      + nut('<button class="btn pri" onclick="TK.xuatVT(\'kinh\',1)">📄 Phiếu đặt kính PDF</button>', '<button class="btn" onclick="TK.xuatVT(\'kinh\',0)">📊 CSV gửi nhà máy</button>') : '<div class="muted">Chưa có cửa nào có kính.</div>';
+    h += '</div>';
+  }
+  if (VT === 'van') {
+    h += `<div class="card"><h2>🪵 Ván nội thất · ${V.tam} tấm · ${V.ct} chi tiết</h2><div class="tk2" style="margin-bottom:10px"><div><label class="f">Khổ tấm rộng</label><input type="number" value="${cf.tamW}" onchange="TK.cfg('tamW',this.value)"></div><div><label class="f">Khổ tấm dài</label><input type="number" value="${cf.tamH}" onchange="TK.cfg('tamH',this.value)"></div><div><label class="f">Mạch cưa</label><input type="number" value="${cf.machVan}" onchange="TK.cfg('machVan',this.value)"></div><div><label class="f">Chừa viền</label><input type="number" value="${cf.vien}" onchange="TK.cfg('vien',this.value)"></div></div>`;
+    if (!P.van.length) h += '<div class="muted">Chưa có tủ, kệ, vách. Vào TK Nội thất để tạo.</div>';
+    else {
+      h += '<div class="tkCards">' + P.van.map(v => `<div style="border-top-color:#c9a97a"><span>${esc(tenVan(v))}</span><b>${v.xep.sheets.length} tấm</b><span>${v.qty} chi tiết · ${fmt(v.area, 2)} m² · dùng ${fmt(v.area / (v.xep.sheets.length * P.van[0].xep.SW * P.van[0].xep.SH / 1e6 || 1) * 100)}%${v.xep.qua.length ? ' · <span style="color:var(--bad)">' + v.xep.qua.length + ' quá khổ</span>' : ''}</span></div>`).join('') + `<div style="border-top-color:#c97c2a"><span>Nẹp chỉ cạnh</span><b>${fmt(V.nep, 1)} m</b><span>đã cộng hao hụt 10%</span></div></div>`;
+      P.van.forEach(v => { h += `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">${esc(tenVan(v))} · bảng cắt</summary><div style="overflow-x:auto"><table class="tkTbl"><tr><th>Chi tiết</th><th class="n">Dài × Rộng</th><th class="n">SL</th><th>Mã</th></tr>${bangVan(v).map(r => `<tr><td>${esc(r.name)}</td><td class="n"><b>${fmt(r.w)} × ${fmt(r.h)}</b></td><td class="n">${r.qty}</td><td class="muted">${byTxt(r.by)}</td></tr>`).join('')}</table></div></details>
+        <details><summary class="muted" style="cursor:pointer">Sơ đồ xếp tấm (${v.xep.sheets.length})</summary><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${v.xep.sheets.map((s, i) => `<div style="text-align:center;font-size:12px">${svgTam(s, v.xep).replace(/width="[\d.]+" height="[\d.]+"/, 'width="150"')}<br>Tấm ${i + 1} · ${fmt(s.fill * 100)}%</div>`).join('')}</div></details>`; });
+      h += nut('<button class="btn pri" onclick="TK.xuatVT(\'van\',1)">📄 Phiếu cắt ván + sơ đồ</button>', '<button class="btn" onclick="TK.xuatVT(\'van\',0)">📊 CSV cắt ván</button>');
+      h += '<div class="muted" style="margin-top:6px">Bóc tách theo kết cấu thùng tiêu chuẩn (hông bao nóc đáy, hậu ' + '5 mm, cánh trùm). Chi tiết dài hơn khổ tấm được chia ghép. Kiểm tra chiều vân gỗ trước khi cắt.</div>';
+    }
+    h += '</div>';
+  }
+  if (VT === 'pk') {
+    const bang = (t, A) => A.length ? `<h2 style="margin-top:12px">${t}</h2><table class="tkTbl"><tr><th>Hạng mục</th><th class="n">Số lượng</th><th>Theo mã</th></tr>${A.map(a => `<tr><td>${esc(a.name)}${a.len ? ' <span class="muted">dài ' + fmt(a.len, 1) + '</span>' : a.size ? ' <span class="muted">' + esc(a.size) + '</span>' : ''}</td><td class="n">${fmt(a.qty, 1)} ${esc(a.unit)}</td><td class="muted">${byTxt(a.by)}</td></tr>`).join('')}</table>` : '';
+    h += `<div class="card">${bang('🚪 Phụ kiện cửa', G.cua)}${bang('🛋 Phụ kiện nội thất', G.nt)}${bang('💡 Vật tư điện nước', G.dn)}${P.acc.length ? nut('<button class="btn pri" onclick="TK.xuatVT(\'pk\',1)">📄 Phiếu phụ kiện, điện nước</button>', '<button class="btn" onclick="TK.xuatVT(\'pk\',0)">📊 CSV</button>') : '<div class="muted">Chưa có phụ kiện.</div>'}</div>`;
+  }
   return h;
 }
 const csv = rows => '\ufeff' + rows.map(r => r.map(v => { v = String(v ?? ''); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
 const phay = x => String(Math.round(x * 100) / 100).replace('.', ',');
-async function xuatVT(laPdf) {
-  const P = project(CT.tk || [], cauHinh());
-  if (!laPdf) { const r = [['Công trình', CT.ten], [], ['Quy cách', 'Màu', 'Số đoạn', 'Dài thực (m)', 'Số cây ' + P.L + ' mm']]; P.mats.forEach(m => r.push([tenNhom(m), m.color, m.count, phay(m.total / 1000), m.nBars])); r.push([], ['Phương án cắt']); P.mats.forEach(m => m.bars.forEach((b, i) => r.push([tenNhom(m), 'Cây ' + (i + 1), b.cuts.join(' + '), 'Dư ' + b.rest])));
-    r.push([], ['Phụ kiện, vật tư điện nước', 'Số lượng', 'Đơn vị', 'Dài / khổ']); P.acc.forEach(a => r.push([a.name, phay(a.qty), a.unit, a.len || a.size || ''])); r.push([], ['Bảng cắt theo mã'], ['Mã', 'Vị trí', 'Số bộ', 'Chi tiết', 'Phần', 'Mặt × sâu', 'Dài', 'SL/bộ', 'Góc 1', 'Góc 2']);
-    P.perDoor.forEach(({ d, c, sets }) => c.pieces.forEach(p => r.push([d.code, d.loc, sets, p.name, p.zone, p.prof, p.len, p.qty, p.a1, p.a2]))); guiFile(new Blob([csv(r)], { type: 'text/csv' }), 'vat-tu-' + slug(CT.ten) + '.csv'); return; }
-  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · ${new Date().toLocaleDateString('vi-VN')} · Đơn vị mm</p>`;
-  await taoPDF([`<div class="auto">${hd('BẢNG ĐẶT VẬT TƯ')}<table><tr><th>Quy cách</th><th>Màu</th><th>Số đoạn</th><th>Dài thực (m)</th><th>Cây ${P.L}</th></tr>${P.mats.map(m => `<tr><td>${esc(tenNhom(m))}</td><td>${esc(m.color)}</td><td>${m.count}</td><td>${fmt(m.total / 1000, 2)}</td><td><b>${m.nBars}</b></td></tr>`).join('')}</table>
-    <h2>Phương án cắt (mạch cưa ${P.k} mm)</h2><table>${P.mats.map(m => m.bars.map((b, i) => `<tr><td>${esc(tenNhom(m))}</td><td>Cây ${i + 1}</td><td>${b.cuts.map(x => fmt(x)).join(' + ')}</td><td>dư ${fmt(b.rest)}</td></tr>`).join('')).join('')}</table>
-    <h2>Phụ kiện, vật tư điện nước</h2><table>${P.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${esc(a.unit)}</td><td>${a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || a.note || '')}</td></tr>`).join('')}</table>
-    <h2>Bảng cắt theo mã cửa</h2>${P.perDoor.filter(x => x.c.pieces.length).map(({ d, c, sets }) => `<p><b>${esc(d.code)}${d.loc ? ' · ' + esc(d.loc) : ''}</b> · ${fmt(d.W)} × ${fmt(d.H)} · ${esc(c.t.name)} · ${sets} bộ</p>${bangCat(c)}`).join('')}
-    ${P.glass.length ? `<h2>Phiếu đặt kính</h2><table><tr><th>Loại</th><th>Rộng × Cao</th><th>Tấm</th><th>m²</th><th>Theo mã</th></tr>${P.glass.map(g => `<tr><td>${esc(g.type)} ${esc(g.color)} ${fmt(g.thk, 1)} mm</td><td><b>${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b></td><td>${g.qty}</td><td>${fmt(g.area, 3)}</td><td>${Object.entries(g.by).map(([k, v]) => esc(k) + ': ' + v).join(', ')}</td></tr>`).join('')}</table>` : ''}
-    <p style="margin-top:14px">Kiểm tra lại số đo, vật liệu và phụ kiện tại công trình trước khi gia công.</p></div>`], 'vat-tu-' + slug(CT.ten) + '.pdf');
+const byCsv = by => Object.entries(by || {}).map(([k, v]) => k + ': ' + phay(v)).join('; ');
+// mỗi phần: hàng CSV + HTML trang PDF
+function phan(P, k, cf) {
+  const G = nhomPK(P), K = tongKinh(P), V = tongVan(P), r = [], tb = (hd, rows) => `<table><tr>${hd.map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(x => `<tr>${x.map(y => `<td>${y}</td>`).join('')}</tr>`).join('')}</table>`;
+  let html = ''; const extra = [];
+  if (k === 'sat') { r.push(['Quy cách', 'Màu', 'Số đoạn', 'Dài thực (m)', 'Số cây ' + P.L + ' mm']); P.mats.forEach(m => r.push([tenNhom(m), m.color, m.count, phay(m.total / 1000), m.nBars])); r.push([], ['Phương án cắt', 'Cây', 'Các đoạn', 'Dư']); P.mats.forEach(m => m.bars.forEach((b, i) => r.push([tenNhom(m), i + 1, b.cuts.join(' + '), b.rest])));
+    r.push([], ['Bảng cắt theo mã'], ['Mã', 'Vị trí', 'Số bộ', 'Chi tiết', 'Phần', 'Mặt × sâu', 'Dài', 'SL/bộ', 'Góc 1', 'Góc 2']); P.perDoor.forEach(({ d, c, sets }) => (c.pieces || []).forEach(p => r.push([d.code, d.loc, sets, p.name, p.zone, p.prof, p.len, p.qty, p.a1, p.a2])));
+    html = tb(['Quy cách', 'Màu', 'Số đoạn', 'Dài thực (m)', `<b>Cây ${P.L}</b>`], P.mats.map(m => [esc(tenNhom(m)), esc(m.color), m.count, fmt(m.total / 1000, 2), `<b>${m.nBars}</b>`]))
+      + `<h2>Phương án cắt (mạch cưa ${P.k} mm)</h2>` + tb(['Quy cách', 'Cây', 'Các đoạn', 'Dư'], P.mats.flatMap(m => m.bars.map((b, i) => [esc(tenNhom(m)), i + 1, b.cuts.map(x => fmt(x)).join(' + '), fmt(b.rest)])))
+      + '<h2>Bảng cắt theo mã cửa</h2>' + P.perDoor.filter(x => x.c.pieces && x.c.pieces.length).map(({ d, c, sets }) => `<p><b>${esc(d.code)}${d.loc ? ' · ' + esc(d.loc) : ''}</b> · ${fmt(d.W)} × ${fmt(d.H)} · ${esc(c.t.name)} · ${sets} bộ</p>${bangCat(c)}`).join(''); }
+  if (k === 'kinh') { r.push(['STT', 'Loại kính', 'Màu', 'Dày (mm)', 'Rộng (mm)', 'Cao (mm)', 'Số tấm', 'Diện tích (m2)', 'Gia công', 'Mã cửa']); P.glass.forEach((g, i) => r.push([i + 1, g.type, g.color, g.thk, g.w, g.h, g.qty, phay(g.area), cf.giaCongKinh, byCsv(g.by)])); r.push(['', 'Tổng', '', '', '', '', K.n, phay(K.m2)]);
+    html = tb(['STT', 'Loại kính', 'Dày', '<b>Rộng × Cao (mm)</b>', 'Số tấm', 'm²', 'Gia công', 'Mã cửa'], [...P.glass.map((g, i) => [i + 1, esc(g.type + ' ' + g.color), fmt(g.thk, 1), `<b style="font-size:15px">${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b>`, `<b>${g.qty}</b>`, fmt(g.area, 3), esc(cf.giaCongKinh), byTxt(g.by)]), ['', '<b>Tổng</b>', '', '', `<b>${K.n}</b>`, `<b>${fmt(K.m2, 2)}</b>`, '', '']])
+      + '<p style="margin-top:10px">Khổ kính đã trừ khe hở hai mép. Dung sai ±1 mm. Nhà máy kiểm tra lại trước khi cắt.</p><table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;width:50%">Bên đặt hàng<br><br><br><br>…………………………</td><td style="border:0;text-align:center">Nhà máy kính xác nhận<br><br><br><br>…………………………</td></tr></table>'; }
+  if (k === 'van') { r.push(['Loại ván', 'Dày (mm)', 'Màu', 'Số tấm ' + cf.tamW + '×' + cf.tamH, 'Số chi tiết', 'Diện tích (m2)', 'Nẹp chỉ (m)']); P.van.forEach(v => r.push([v.mat, v.t, v.mau, v.xep.sheets.length, v.qty, phay(v.area), phay(v.band / 1000 * 1.1)]));
+    r.push([], ['Loại ván', 'Dày', 'Màu', 'Chi tiết', 'Dài (mm)', 'Rộng (mm)', 'Số lượng', 'Mã']); P.van.forEach(v => bangVan(v).forEach(x => r.push([v.mat, v.t, v.mau, x.name, x.w, x.h, x.qty, byCsv(x.by)])));
+    html = tb(['Loại ván', 'Dày', 'Màu', '<b>Số tấm</b>', 'Chi tiết', 'm²', 'Nẹp chỉ (m)'], P.van.map(v => [esc(v.mat), fmt(v.t), esc(v.mau), `<b>${v.xep.sheets.length}</b>`, v.qty, fmt(v.area, 2), fmt(v.band / 1000 * 1.1, 1)]))
+      + P.van.map(v => `<h2>${esc(tenVan(v))} · bảng cắt</h2>` + tb(['Chi tiết', '<b>Dài × Rộng</b>', 'SL', 'Mã'], bangVan(v).map(x => [esc(x.name), `<b>${fmt(x.w)} × ${fmt(x.h)}</b>`, x.qty, byTxt(x.by)])) + (v.xep.qua.length ? `<p style="color:#b00">${v.xep.qua.length} chi tiết lớn hơn khổ tấm.</p>` : '')
+).join('')
+      + `<p>Mạch cưa ${cf.machVan} mm, chừa viền ${cf.vien} mm. Tổng nẹp chỉ ${fmt(V.nep, 1)} m (đã cộng 10%). Sơ đồ xếp tấm ở các trang sau.</p>`;
+    // sơ đồ: mỗi trang A4 6 tấm, không bị cắt ngang
+    P.van.forEach(v => { for (let i = 0; i < v.xep.sheets.length; i += 6) extra.push(`<div class="pg"><h1 style="font-size:18px">Sơ đồ xếp tấm · ${esc(tenVan(v))}</h1><p>Khổ ${v.xep.SW} × ${v.xep.SH} · ${esc(CT.ten)} · tấm ${i + 1}–${Math.min(i + 6, v.xep.sheets.length)}/${v.xep.sheets.length}</p><div style="display:flex;flex-wrap:wrap;gap:14px 18px">${v.xep.sheets.slice(i, i + 6).map((s, j) => `<div style="text-align:center;font-size:12px">${svgTam(s, v.xep).replace(/width="[\d.]+" height="[\d.]+"/, 'width="215" height="430"')}<br><b>Tấm ${i + j + 1}</b> · dùng ${fmt(s.fill * 100)}%</div>`).join('')}</div></div>`); }); }
+  if (k === 'pk') { const A = [['Phụ kiện cửa', G.cua], ['Phụ kiện nội thất', G.nt], ['Vật tư điện nước', G.dn]].filter(x => x[1].length);
+    r.push(['Nhóm', 'Hạng mục', 'Số lượng', 'Đơn vị', 'Dài / khổ', 'Theo mã']); A.forEach(([t, L]) => L.forEach(a => r.push([t, a.name, phay(a.qty), a.unit, a.len || a.size || '', byCsv(a.by)])));
+    html = A.map(([t, L]) => `<h2>${t}</h2>` + tb(['Hạng mục', 'Số lượng', 'Dài / khổ', 'Theo mã'], L.map(a => [esc(a.name), `<b>${fmt(a.qty, 1)} ${esc(a.unit)}</b>`, a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || a.note || ''), byTxt(a.by)]))).join(''); }
+  return { r, html, extra };
 }
-function xuatKinh() { const P = project(CT.tk || [], cauHinh()), r = [['Công trình', CT.ten], [], ['Loại kính', 'Màu', 'Dày (mm)', 'Rộng (mm)', 'Cao (mm)', 'Số tấm', 'Diện tích (m2)', 'Theo mã']]; P.glass.forEach(g => r.push([g.type, g.color, g.thk, g.w, g.h, g.qty, phay(g.area), Object.entries(g.by).map(([k, v]) => k + ': ' + v).join('; ')])); guiFile(new Blob([csv(r)], { type: 'text/csv' }), 'phieu-kinh-' + slug(CT.ten) + '.csv'); }
+const TEN_PHAN = { th: 'TỔNG HỢP VẬT TƯ CÔNG TRÌNH', sat: 'PHIẾU ĐẶT SẮT HỘP, NẸP', kinh: 'PHIẾU ĐẶT KÍNH', van: 'PHIẾU CẮT VÁN', pk: 'PHIẾU PHỤ KIỆN, VẬT TƯ ĐIỆN NƯỚC' }, FILE_PHAN = { th: 'tong-hop-vat-tu', sat: 'phieu-sat', kinh: 'phieu-dat-kinh', van: 'phieu-cat-van', pk: 'phieu-phu-kien' };
+async function xuatVT(k, laPdf) {
+  if (k === 1 || k === 0) { laPdf = k; k = 'th'; }
+  const cf = cauHinh(), P = project(CT.tk || [], cf), ten = FILE_PHAN[k] + '-' + slug(CT.ten), ngay = new Date().toLocaleDateString('vi-VN');
+  const ds = k === 'th' ? ['sat', 'kinh', 'van', 'pk'].filter(x => x === 'sat' ? P.mats.length : x === 'kinh' ? P.glass.length : x === 'van' ? P.van.length : P.acc.length) : [k];
+  if (!laPdf) { const r = [['Công trình', CT.ten], ['Địa chỉ', CT.diaChi || ''], ['Ngày', ngay], ['Đơn vị đặt', NCC], []]; ds.forEach(x => { if (k === 'th') r.push([TEN_PHAN[x]]); r.push(...phan(P, x, cf).r, []); }); guiFile(new Blob([csv(r)], { type: 'text/csv' }), ten + '.csv'); return; }
+  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Ngày ${ngay} · Đơn vị mm · Bên đặt: <b>${NCC}</b></p>`;
+  let body = '';
+  if (k === 'th') { const K = tongKinh(P), V = tongVan(P); body += `<table><tr><th>Nhóm</th><th>Khối lượng</th></tr><tr><td>Sắt hộp, nẹp</td><td><b>${P.mats.reduce((s, m) => s + m.nBars, 0)} cây</b> ${fmt(P.L)} mm</td></tr><tr><td>Kính</td><td><b>${K.n} tấm</b> · ${fmt(K.m2, 2)} m²</td></tr><tr><td>Ván</td><td><b>${V.tam} tấm</b> · ${V.ct} chi tiết · nẹp ${fmt(V.nep, 1)} m</td></tr><tr><td>Phụ kiện, điện nước</td><td><b>${P.acc.length} mục</b></td></tr></table>`
+    + `<h2>Danh sách thiết kế</h2><table><tr><th>Mã</th><th>Vị trí</th><th>Mẫu</th><th>Kích thước</th><th>Bộ</th></tr>${(CT.tk || []).map(d => { const c = calc(d); return `<tr><td>${esc(d.code || '?')}</td><td>${esc(d.loc || '')}</td><td>${esc(c.t ? c.t.name : '')}</td><td>${fmt(d.W)} × ${fmt(d.H)}</td><td>${+d.sets || 1}</td></tr>`; }).join('')}</table>`; }
+  const pk1 = k === 'th' ? null : phan(P, k, cf);
+  const pages = [`<div class="auto">${hd(TEN_PHAN[k])}${body}${pk1 ? pk1.html : ''}${k === 'th' ? '' : '<p style="margin-top:14px">Kiểm tra lại số đo, vật liệu tại công trình trước khi gia công.</p>'}</div>`];
+  if (pk1) pages.push(...pk1.extra);
+  if (k === 'th') ds.forEach(x => { const q = phan(P, x, cf); pages.push(`<div class="auto">${hd(TEN_PHAN[x])}${q.html}</div>`, ...q.extra); });
+  await taoPDF(pages, ten + '.pdf');
+}
+function xuatKinh() { return xuatVT('kinh', 0); }
 
 // ---------------------------------------------------------------- đọc kích thước đã ghi trên ảnh (đường kích thước xanh, nhãn số, chấm vàng, ghi chú vàng)
 let ocrW = null;
@@ -676,7 +751,9 @@ window.TK = {
   async doiSang(i) { dongModal(); layTuTrang(D, CT.trang[i]); await taiAnhTK(D); veBang(); },
   nhanBan() { const n = JSON.parse(JSON.stringify(D)); n.id = null; n.code = ''; moTK(n); toast('Bản sao chưa lưu'); },
   xoa() { if (!confirm('Xóa thiết kế ' + D.code + '?')) return; CT.tk = (CT.tk || []).filter(x => x.id !== D.id); CT.sua = Date.now(); luu(); dongModal(); dongTK(); },
-  cfg(k, v) { const cf = cauHinh(); cf[k] = Math.max(0, +v || (k === 'barLen' ? 6000 : 0)); luu(); moCT(CT.id); },
+  cfg(k, v) { const cf = cauHinh(), d = { barLen: 6000, tamW: 1220, tamH: 2440 }; cf[k] = Math.max(0, +v || d[k] || 0); luu(); moCT(CT.id); },
+  cfgS(k, v) { cauHinh()[k] = String(v || ''); luu(); },
+  vt(k) { VT = k; moCT(CT.id); },
   xuatVT, xuatKinh
 };
 })();
