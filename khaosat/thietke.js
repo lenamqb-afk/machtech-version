@@ -1,0 +1,554 @@
+// MachTech Khảo sát · phần Thiết kế (TK Cửa, TK Nội thất, TK Điện nước, Vật tư)
+// Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
+(function () {
+'use strict';
+const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FACES, makeCam, homMat, tpl } = TKC;
+const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
+const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
+const KTEN = { cua: 'cửa', nt: 'nội thất', dn: 'điện nước' };
+const defPts = () => [[.2, .15], [.8, .15], [.2, .9], [.8, .9]];
+const toNum = v => { v = String(v ?? '').trim().replace(/\s/g, ''); if (/^\d{1,2}[.,]\d{3}$/.test(v)) v = v.replace(/[.,]/, ''); if (v === '') return ''; const n = +v.replace(',', '.'); return isFinite(n) ? n : ''; };
+let TAB = 'ks', TABCT = null, D = null, IMGT = null, mTool = 'oc', mRoute = null, matF = 'Sắt hộp', kindF = 'all';
+
+// ---------------------------------------------------------------- giao diện chung
+const css = document.createElement('style');
+css.textContent = `
+.tkTabs{overflow-x:auto;margin-bottom:12px}.tkTabs button{flex:1 0 auto;white-space:nowrap;padding:8px 6px;font-size:13px}
+.tkMini{background:#fff;display:grid;place-items:center}.tkMini svg{width:100%;height:100%}
+#tkEd{position:fixed;inset:0;z-index:11;background:var(--bg);display:none;flex-direction:column}#tkEd.on{display:flex}
+#tkEd header{position:static}#tkBody{flex:1;overflow:auto;padding:0 0 calc(env(safe-area-inset-bottom) + 20px)}
+#tkStage{background:#000;display:grid;place-items:center;position:relative}#tkCv{display:block;touch-action:none;max-width:100%}
+#tkPanel{padding:12px;max-width:900px;margin:0 auto}
+.tkChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tkChips button{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:16px;padding:7px 12px;font-size:13px;cursor:pointer}
+.tkChips button.act{background:var(--acc);color:#111;border-color:var(--acc)}
+.tkLib{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.tkLib button{background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:6px;font-size:12px;cursor:pointer;line-height:1.25}
+.tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
+.tk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkElev svg{width:100%;max-height:420px;display:block}
+.tkBig{display:flex;flex-wrap:wrap;gap:14px}.tkBig div{font-size:12px;color:var(--muted)}.tkBig b{display:block;font-size:20px;color:var(--fg)}
+.tkWarn{color:var(--warn);font-size:13px;margin-top:8px}
+.tkBar{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.tkBar .t{display:flex;height:26px;background:var(--card2);border-radius:6px;overflow:hidden}.tkBar .t i{display:grid;place-items:center;font-style:normal;background:#0b5a4d;color:#fff;border-right:3px solid var(--acc);font-size:11px;white-space:nowrap;overflow:hidden}
+.tkBar .t i.nep{background:#2c6f8a}.tkBar .t i.nan{background:#8a5a2c}
+.tkTbl{width:100%;border-collapse:collapse;font-size:13px}.tkTbl td,.tkTbl th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.tkTbl th{color:var(--muted);font-weight:500}.tkTbl .n{text-align:right;white-space:nowrap}
+.tkTbl input{width:76px;padding:6px;text-align:right;font-size:15px}
+.tkCards{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}.tkCards div{flex:1 1 140px;background:var(--card2);border-radius:12px;padding:10px 12px;border-top:3px solid var(--acc)}.tkCards b{display:block;font-size:24px}.tkCards span{font-size:12px;color:var(--muted)}
+#tk3{position:fixed;inset:0;z-index:20;background:linear-gradient(#2a3543,#141a21);display:none}#tk3.on{display:block}#tk3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tk3 .bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;gap:6px;flex-wrap:wrap;background:linear-gradient(#000a,#0000);z-index:2}#tk3 .bar .btn{padding:7px 10px;font-size:13px}#tk3 .bar .btn.act{background:var(--acc);color:#111}
+#tk3 .leg{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:12px;color:#c9d4de;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:2}#tk3 .leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#tkSheet{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111;font:13px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:text}
+#tkSheet .pg{width:794px;height:1123px;padding:40px 44px;overflow:hidden;position:relative;background:#fff;border:0;border-radius:0;cursor:default}#tkSheet .auto{width:794px;padding:40px 44px;background:#fff}
+#tkSheet h1{font-size:22px;margin:0 0 4px}#tkSheet h2{font-size:16px;margin:12px 0 6px}#tkSheet table{width:100%;border-collapse:collapse;font-size:12px}#tkSheet th,#tkSheet td{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left;color:#111}
+#tkSheet img{max-width:100%;display:block;margin:0 auto}#tkSheet .ft{position:absolute;bottom:24px;left:44px;right:44px;font-size:11px;color:#555;display:flex;justify-content:space-between}`;
+document.head.appendChild(css);
+document.body.insertAdjacentHTML('beforeend', `
+<div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
+ <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
+<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div class="leg" id="tk3Leg"></div></div>
+<div id="tkSheet" aria-hidden="true"></div>`);
+
+// ---------------------------------------------------------------- gắn vào màn công trình
+const _moCT = window.moCT;
+window.moCT = function (id) {
+  if (TABCT !== id) { TAB = 'ks'; TABCT = id; }
+  _moCT(id);
+  if (!CT) return;
+  if (TAB === 'ks') $('home').insertAdjacentHTML('afterbegin', thanhTab());
+  else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : dsHtml(TAB));
+};
+function thanhTab() {
+  return '<div class="seg tkTabs">' + [['ks', '📷 Khảo sát'], ['cua', '🚪 Cửa'], ['nt', '🛋 Nội thất'], ['dn', '💡 Điện nước'], ['vt', '📦 Vật tư']].map(([k, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${l}</button>`).join('') + '</div>';
+}
+function dsHtml(k) {
+  const L = (CT.tk || []).filter(d => kindOf(d) === k);
+  let h = `<div class="row" style="margin-bottom:12px"><button class="btn pri" onclick="TK.moi('${k}')">＋ Thiết kế ${KTEN[k]}</button></div>`;
+  if (!L.length) h += `<div class="empty">Chưa có thiết kế ${KTEN[k]}.<br>Bấm <b>＋</b>, chọn một trang khảo sát: ảnh, rộng × cao và 4 góc được lấy sang từ các nét đo.</div>`;
+  h += '<div class="pages">' + L.map(d => { const c = calc(d); return `<div class="pg" onclick="TK.mo('${d.id}')"><div class="im tkMini">${c.ok ? elevSvg(d, c, { mini: 1, ink: '#1d2b28' }) : ''}</div><div class="nm">${esc(d.code || '?')} · ${esc(c.t.name)}<small>${esc(d.loc || '')} · ${fmt(d.W)} × ${fmt(d.H)}${+d.sets > 1 ? ' · ' + d.sets + ' bộ' : ''}</small></div></div>`; }).join('') + '</div>';
+  return h;
+}
+
+// ---------------------------------------------------------------- lấy dữ liệu từ trang khảo sát
+function trangCua(d) { return d && d.sv ? (CT.trang || []).find(p => p.id === d.sv) : null; }
+function soDoTrang(pg) { // các nét đã có số đo, kèm hướng
+  if (!pg || !pg.segs) return [];
+  const P = id => pg.pts.find(p => p.id === id);
+  return pg.segs.filter(s => s.val > 0).map(s => { const a = P(s.a), b = P(s.b); if (!a || !b) return null; const dx = b.x - a.x, dy = b.y - a.y; return { s, a, b, len: Math.hypot(dx, dy), ngang: Math.abs(dy) < Math.abs(dx) * .6, doc: Math.abs(dx) < Math.abs(dy) * .6 }; }).filter(Boolean);
+}
+function layTuTrang(d, pg) {
+  d.sv = pg.id; if (!d.loc) d.loc = pg.ten;
+  const L = soDoTrang(pg), ng = L.filter(x => x.ngang).sort((a, b) => b.len - a.len)[0], dc = L.filter(x => x.doc).sort((a, b) => b.len - a.len)[0];
+  if (ng) d.W = Math.round(ng.s.val); if (dc) d.H = Math.round(dc.s.val);
+  d.pts = defPts();
+  if (ng && dc && pg.w && pg.h) {
+    const [Lp, Rp] = [ng.a, ng.b].sort((a, b) => a.x - b.x), [Tp, Bp] = [dc.a, dc.b].sort((a, b) => a.y - b.y);
+    const day = (Lp.y + Rp.y) / 2 > (Tp.y + Bp.y) / 2, trai = (Tp.x + Bp.x) / 2 < (Lp.x + Rp.x) / 2;
+    const c = {}; const put = (k, p) => { c[k] = c[k] ? [(c[k][0] + p.x) / 2, (c[k][1] + p.y) / 2] : [p.x, p.y]; };
+    if (day) { put('bl', Lp); put('br', Rp); } else { put('tl', Lp); put('tr', Rp); }
+    if (trai) { put('tl', Tp); put('bl', Bp); } else { put('tr', Tp); put('br', Bp); }
+    const add = (a, b, e) => [a[0] + b[0] - e[0], a[1] + b[1] - e[1]];
+    if (!c.tl && c.tr && c.bl && c.br) c.tl = add(c.tr, c.bl, c.br); if (!c.tr && c.tl && c.br && c.bl) c.tr = add(c.tl, c.br, c.bl);
+    if (!c.bl && c.tl && c.br && c.tr) c.bl = add(c.tl, c.br, c.tr); if (!c.br && c.tr && c.bl && c.tl) c.br = add(c.tr, c.bl, c.tl);
+    if (c.tl && c.tr && c.bl && c.br) d.pts = [c.tl, c.tr, c.bl, c.br].map(p => [Math.min(1, Math.max(0, p[0] / pg.w)), Math.min(1, Math.max(0, p[1] / pg.h))]);
+  }
+  return { ng, dc };
+}
+async function taiAnhTK(d) {
+  const pg = trangCua(d); if (IMGT) { URL.revokeObjectURL(IMGT.src); IMGT = null; }
+  if (pg && pg.anh) { try { const b = await anhDoc(pg.anh); if (b) IMGT = await taiAnh(URL.createObjectURL(b)); } catch (e) { toast('Không mở được ảnh trang'); } }
+}
+
+// ---------------------------------------------------------------- mặt đứng (SVG)
+const FILL = { glass: ['#8fc9e8', .4], pano: ['#9aa5a1', .55], open: ['#ffffff', 0] };
+function elevSvg(d, c, o = {}) {
+  if (!c.ok) return '';
+  if (c.furn) return furnSvg(d, c, o); if (c.mep) return mepSvg(d, c, o);
+  const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 16 : M / 420, ink = o.ink || '#1d2b28';
+  let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const f of c.fills) { const [col, op] = FILL[f.k] || FILL.glass; s += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="${col}" fill-opacity="${op}"/>`; }
+  for (const b of c.bars) { const fc = b.kind === 'frame' ? '#cfd8d5' : b.kind === 'leaf' ? '#e7ece9' : b.kind === 'bead' ? '#b9d3df' : '#d9c3a5'; s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${fc}" stroke="${ink}" stroke-width="${b.kind === 'frame' ? sw * 1.2 : sw * .7}"/>`; }
+  if (c.sides === 3) s += `<line x1="${-pad * .35}" y1="${H}" x2="${W + pad * .35}" y2="${H}" stroke="${ink}" stroke-width="${sw}" stroke-dasharray="${sw * 5} ${sw * 3}"/>`;
+  if (c.combo) { const cb = c.combo, R = d.p?.doorSide === 'R'; s += `<rect x="${R ? 0 : cb.mx + c.p.frameFace}" y="${cb.Hw}" width="${R ? cb.mx : W - cb.mx - c.p.frameFace}" height="${cb.sill}" fill="#c9b9a6" fill-opacity=".45" stroke="${ink}" stroke-width="${sw * .5}" stroke-dasharray="${sw * 3} ${sw * 3}"/>`; }
+  for (const L of c.leaves) {
+    if (L.kind === 'swing') { const hg = L.hinge, xh = hg === 'L' ? L.x : L.x + L.w, xo = hg === 'L' ? L.x + L.w : L.x; s += `<polyline points="${xo},${L.y} ${xh},${L.y + L.h / 2} ${xo},${L.y + L.h}" fill="none" stroke="#ff6f59" stroke-width="${sw * 1.2}" ${(d.p?.swing || 'in') === 'in' ? `stroke-dasharray="${sw * 6} ${sw * 4}"` : ''}/>`;
+      const hx = hg === 'L' ? L.x + L.w - c.p.leafFace / 2 : L.x + c.p.leafFace / 2; s += `<rect x="${hx - sw * 3}" y="${L.y + L.h * .48}" width="${sw * 6}" height="${L.h * .07}" rx="${sw * 2}" fill="#ff6f59"/>`; }
+    if (L.kind === 'slide') { const cy = L.y + L.h * .56, a = Math.min(L.w * .2, M * .06), cx = L.x + L.w / 2, dir = L.dir === 'L' ? -1 : 1; s += `<path d="M${cx - a} ${cy}H${cx + a}M${cx + dir * a - dir * a * .4} ${cy - a * .32}L${cx + dir * a} ${cy}L${cx + dir * a - dir * a * .4} ${cy + a * .32}" stroke="#ff6f59" stroke-width="${sw * 1.3}" fill="none"/>`; }
+    if (!o.mini) s += `<text x="${L.x + L.w / 2}" y="${L.y + L.h * .2}" font-size="${M / 40}" font-family="Arial" text-anchor="middle" fill="${ink}">${L.no}</text>`;
+  }
+  if (!o.mini) s += kichThuoc(W, H, pad, sw, ink, M) + c.leaves.map(L => `<text x="${L.x + L.w / 2}" y="${-pad * .35}" font-size="${M / 31}" font-family="Arial" text-anchor="middle" fill="${ink}">${fmt(L.w, 1)}</text>`).join('');
+  return s + '</svg>';
+}
+function kichThuoc(W, H, pad, sw, ink, M, F) {
+  const fs = M / 27, y1 = H + pad * .75, x1 = W + pad * .7, X = F ? F.X : 0, FW = F ? F.W : W, y0 = F ? H - F.Y - F.H : 0, FH = F ? F.H : H;
+  return `<g font-family="Arial" font-size="${fs}" fill="${ink}" text-anchor="middle"><line x1="${X}" y1="${y1}" x2="${X + FW}" y2="${y1}" stroke="${ink}" stroke-width="${sw * .6}"/><text x="${X + FW / 2}" y="${y1 + fs * 1.2}">${fmt(FW)}</text><line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y0 + FH}" stroke="${ink}" stroke-width="${sw * .6}"/><text transform="translate(${x1 + fs * 1.1} ${y0 + FH / 2}) rotate(-90)">${fmt(FH)}</text></g>`;
+}
+const boxCol = (b, col) => b.role === 'counter' ? '#b9b4ab' : b.role === 'kick' ? '#3b3a38' : col;
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * k)))); return `rgb(${c})`; };
+function furnSvg(d, c, o = {}) {
+  const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', col = FIN[c.p.fin] || FIN['Gỗ sồi'], Y = (y, h) => H - y - h;
+  let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="${ink}" stroke-opacity=".5" stroke-width="${sw}" stroke-dasharray="${sw * 6} ${sw * 4}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
+  for (const b of [...c.boxes].sort((a, b) => a.z + a.d - (b.z + b.d))) {
+    s += `<rect x="${b.x}" y="${Y(b.y, b.h)}" width="${b.w}" height="${b.h}" fill="${boxCol(b, col)}" stroke="${ink}" stroke-width="${sw}"/>`;
+    for (const f of b.fronts) { const g = Math.max(3, sw * .8), x = f.x + g, y = Y(f.y, f.h) + g, w = f.w - 2 * g, h = f.h - 2 * g;
+      if (f.type === 'open') { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity=".28"/>`; continue; }
+      if (f.type === 'cnc') { const hs = f.hole || 80, st = hs * 1.7; let q = ''; for (let yy = y + st / 2; yy < y + h - hs / 2; yy += st) for (let xx = x + st / 2; xx < x + w - hs / 2; xx += st) q += `M${xx} ${yy - hs / 2}L${xx + hs / 2} ${yy}L${xx} ${yy + hs / 2}L${xx - hs / 2} ${yy}Z`; s += `<path d="${q}" fill="#000" fill-opacity=".55"/>`; continue; }
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" stroke="${ink}" stroke-width="${sw * .7}"/>`;
+      if (f.type === 'door' && f.hinge) { const xh = f.hinge === 'L' ? x : x + w, xo = f.hinge === 'L' ? x + w : x; s += `<polyline points="${xo},${y} ${xh},${y + h / 2} ${xo},${y + h}" fill="none" stroke="${ink}" stroke-opacity=".35" stroke-width="${sw * .6}" stroke-dasharray="${sw * 5} ${sw * 4}"/>`; const hx = f.hinge === 'L' ? x + w - Math.min(60, w * .12) : x + Math.min(60, w * .12) - sw * 3; s += `<rect x="${hx}" y="${y + h * .45}" width="${sw * 3}" height="${Math.min(220, h * .12)}" fill="#333"/>`; }
+      if (f.type === 'drawer') s += `<rect x="${x + w * .35}" y="${y + Math.min(40, h * .2)}" width="${w * .3}" height="${sw * 3}" fill="#333"/>`;
+      if (f.type === 'slide') s += `<path d="M${x + w / 2 - Math.min(w * .18, M * .05)} ${y + h / 2}H${x + w / 2 + Math.min(w * .18, M * .05)}" stroke="#ff6f59" stroke-width="${sw * 1.3}"/>`;
+    }
+  }
+  if (!o.mini && c.F) s += kichThuoc(W, H, pad, sw, ink, M, c.F);
+  return s + '</svg>';
+}
+function mepSvg(d, c, o = {}) {
+  const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', r = o.mini ? M / 22 : M / 38;
+  let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#e9e5dd" stroke="${ink}" stroke-width="${sw}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
+  for (const rt of c.routes) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * 2.2}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
+  if (mRoute && d === D && mRoute.pts.length === 1) s += `<circle cx="${mRoute.pts[0][0]}" cy="${H - mRoute.pts[0][1]}" r="${r * .5}" fill="${MEPR[mRoute.t].col}"/>`;
+  for (const i of c.items) { const it = MEPI[i.t]; s += `<circle cx="${i.x}" cy="${H - i.y}" r="${r}" fill="${it.col}" stroke="#fff" stroke-width="${sw}"/><text x="${i.x}" y="${H - i.y + r * .35}" font-size="${r * .9}" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">${it.s}</text>`; if (!o.mini) s += `<text x="${i.x + r * 1.3}" y="${H - i.y - r * .9}" font-size="${r * .75}" font-family="Arial" fill="${ink}">${i.no}</text>`; }
+  if (!o.mini) s += kichThuoc(W, H, pad, sw, ink, M);
+  return s + '</svg>';
+}
+
+// ---------------------------------------------------------------- ghép lên ảnh
+function homo(q) { const [x0, y0] = q[0], [x1, y1] = q[1], [x2, y2] = q[2], [x3, y3] = q[3]; const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3; let g = 0, h = 0;
+  if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) { const Dd = dx1 * dy2 - dx2 * dy1; g = (sx * dy2 - dx2 * sy) / Dd; h = (dx1 * sy - sx * dy1) / Dd; }
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, cc = x0, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0; return (u, v) => { const w = g * u + h * v + 1; return [(a * u + b * v + cc) / w, (d * u + e * v + f) / w]; }; }
+function veGhep(ctx, d, c, pts, Wp, Hp, sc = 1) {
+  if (!c.ok || !pts) return; if (c.furn) return veGhepNT(ctx, d, c, pts, Wp, Hp, sc);
+  const P = pts.map(p => [p[0] * Wp, p[1] * Hp]), m = homo([P[0], P[1], P[3], P[2]]);
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+  if (c.mep) { const q = (x, y) => m(x / c.W, (c.H - y) / c.H);
+    for (const r of c.routes) { ctx.beginPath(); r.pts.forEach((p, i) => { const [a, b] = q(...p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 7 * sc; ctx.stroke(); ctx.strokeStyle = MEPR[r.t].col; ctx.lineWidth = 4 * sc; ctx.setLineDash(r.t.startsWith('d') || r.t === 'lan' ? [10 * sc, 6 * sc] : []); ctx.stroke(); ctx.setLineDash([]); }
+    if (mRoute && d === D && mRoute.pts.length === 1) { const [a, b] = q(...mRoute.pts[0]); ctx.beginPath(); ctx.arc(a, b, 6 * sc, 0, 7); ctx.fillStyle = MEPR[mRoute.t].col; ctx.fill(); }
+    for (const i of c.items) { const [a, b] = q(i.x, i.y), it = MEPI[i.t], r = 11 * sc; ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fillStyle = it.col; ctx.fill(); ctx.lineWidth = 2 * sc; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `700 ${r * .85}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.s, a, b + 1); }
+    ctx.restore(); return; }
+  const poly = (x, y, w, h) => { const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => m(a / c.W, b / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
+  for (const f of c.fills) { if (f.k === 'open') continue; poly(f.x, f.y, f.w, f.h); ctx.fillStyle = f.k === 'pano' ? 'rgba(150,160,156,.75)' : 'rgba(143,201,232,.4)'; ctx.fill(); }
+  for (const b of c.bars) { poly(b.x, b.y, b.w, b.h); ctx.fillStyle = b.kind === 'frame' ? '#e8ecea' : b.kind === 'bead' ? '#c4d8e2' : '#f4f6f5'; ctx.fill(); ctx.strokeStyle = '#1d2b28'; ctx.lineWidth = 1.2 * sc; ctx.stroke(); }
+  for (const L of c.leaves) { if (L.kind !== 'swing') continue; const xh = L.hinge === 'L' ? L.x : L.x + L.w, xo = L.hinge === 'L' ? L.x + L.w : L.x, A = m(xo / c.W, L.y / c.H), B = m(xh / c.W, (L.y + L.h / 2) / c.H), C = m(xo / c.W, (L.y + L.h) / c.H);
+    ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.strokeStyle = '#ff6f59'; ctx.lineWidth = 3 * sc; ctx.setLineDash((d.p?.swing || 'in') === 'in' ? [12 * sc, 8 * sc] : []); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function veGhepNT(ctx, d, c, pts, Wp, Hp, sc) {
+  const cam = makeCam(pts, Wp, Hp, c.W, c.H); if (!cam) return;
+  const col = FIN[c.p.fin] || FIN['Gỗ sồi'], H = c.H, C = cam.C, Cy = H - C[1], P = (x, y, z) => cam.proj(x, H - y, z), faces = [];
+  for (const b of c.boxes) { const x0 = b.x, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h, z0 = b.z, z1 = b.z + b.d, bc = boxCol(b, col);
+    const F = (q, n, ctr, k, front) => { if ((n[0] * (C[0] - ctr[0]) + n[1] * (Cy - ctr[1]) + n[2] * (C[2] - ctr[2])) <= 0) return; const pp = q.map(v => P(...v)); if (pp.some(p => p[2] <= 1)) return; faces.push({ pp, dep: Math.hypot(C[0] - ctr[0], Cy - ctr[1], C[2] - ctr[2]), fill: shade(bc, k), b, front }); };
+    F([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], [0, 0, 1], [(x0 + x1) / 2, (y0 + y1) / 2, z1], 1, true);
+    F([[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], [-1, 0, 0], [x0, (y0 + y1) / 2, (z0 + z1) / 2], .78);
+    F([[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], [1, 0, 0], [x1, (y0 + y1) / 2, (z0 + z1) / 2], .78);
+    F([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], [(x0 + x1) / 2, y1, (z0 + z1) / 2], 1.12);
+    F([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], [0, -1, 0], [(x0 + x1) / 2, y0, (z0 + z1) / 2], .55); }
+  faces.sort((a, b) => b.dep - a.dep); ctx.save(); ctx.lineJoin = 'round';
+  const poly = pp => { ctx.beginPath(); pp.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
+  for (const b of c.boxes) { if (b.y > 5) continue; poly([[b.x - 30, 0, b.z], [b.x + b.w + 30, 0, b.z], [b.x + b.w + 30, 0, b.z + b.d + 60], [b.x - 30, 0, b.z + b.d + 60]].map(v => P(...v))); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); }
+  for (const f of faces) { poly(f.pp); ctx.fillStyle = f.fill; ctx.fill(); ctx.strokeStyle = 'rgba(20,20,20,.55)'; ctx.lineWidth = sc; ctx.stroke(); if (!f.front) continue;
+    const b = f.b, z = b.z + b.d + .5;
+    for (const fr of b.fronts) { const g = 4, x0 = fr.x + g, x1 = fr.x + fr.w - g, y0 = fr.y + g, y1 = fr.y + fr.h - g, q = (a, bb) => P(a, bb, z);
+      if (fr.type === 'cnc') { const hs = fr.hole || 80, st = hs * 1.7; ctx.fillStyle = 'rgba(0,0,0,.55)'; for (let yy = y0 + st / 2; yy < y1 - hs / 2; yy += st) for (let xx = x0 + st / 2; xx < x1 - hs / 2; xx += st) { poly([q(xx, yy + hs / 2), q(xx + hs / 2, yy), q(xx, yy - hs / 2), q(xx - hs / 2, yy)]); ctx.fill(); } continue; }
+      poly([q(x0, y1), q(x1, y1), q(x1, y0), q(x0, y0)]); if (fr.type === 'open') { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); continue; }
+      ctx.strokeStyle = 'rgba(20,20,20,.7)'; ctx.lineWidth = 1.2 * sc; ctx.stroke(); ctx.fillStyle = '#2a2a2a';
+      if (fr.type === 'door' && fr.hinge) { const hx = fr.hinge === 'L' ? x1 - 45 : x0 + 30, hy = y0 + (y1 - y0) * .45, hh = Math.min(200, (y1 - y0) * .12); poly([q(hx, hy + hh), q(hx + 15, hy + hh), q(hx + 15, hy), q(hx, hy)]); ctx.fill(); }
+      if (fr.type === 'drawer') { const hy = y1 - Math.min(45, (y1 - y0) * .25), xa = x0 + (x1 - x0) * .35, xb = x0 + (x1 - x0) * .65; poly([q(xa, hy), q(xb, hy), q(xb, hy - 14), q(xa, hy - 14)]); ctx.fill(); } } }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- trình thiết kế
+const cvT = $('tkCv'), gT = cvT.getContext('2d'); let keo = -1;
+function veStage() {
+  if (!D) return; const st = $('tkStage');
+  if (!IMGT) { st.style.display = 'none'; return; } st.style.display = '';
+  const maxW = st.clientWidth || innerWidth, maxH = innerHeight * .55, k = Math.min(maxW / IMGT.naturalWidth, maxH / IMGT.naturalHeight), w = IMGT.naturalWidth * k, h = IMGT.naturalHeight * k, r = devicePixelRatio || 1;
+  cvT.width = w * r; cvT.height = h * r; cvT.style.width = w + 'px'; cvT.style.height = h + 'px'; gT.setTransform(r, 0, 0, r, 0, 0); gT.drawImage(IMGT, 0, 0, w, h);
+  const c = calc(D);
+  if (c.ok) veGhep(gT, D, c, D.pts, w, h, 1);
+  else { const P = D.pts.map(p => [p[0] * w, p[1] * h]); gT.beginPath(); [P[0], P[1], P[3], P[2]].forEach((p, i) => i ? gT.lineTo(...p) : gT.moveTo(...p)); gT.closePath(); gT.setLineDash([8, 6]); gT.strokeStyle = '#ffd400'; gT.lineWidth = 2; gT.stroke(); gT.setLineDash([]); }
+  D.pts.forEach((p, i) => { const x = p[0] * w, y = p[1] * h; gT.beginPath(); gT.arc(x, y, 13, 0, 7); gT.fillStyle = '#ffd400'; gT.fill(); gT.lineWidth = 2; gT.strokeStyle = '#1d2b28'; gT.stroke(); gT.fillStyle = '#1d2b28'; gT.font = '700 13px Arial'; gT.textAlign = 'center'; gT.textBaseline = 'middle'; gT.fillText(i + 1, x, y + 1); });
+}
+const ev = e => { const b = cvT.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, b]; };
+cvT.addEventListener('pointerdown', e => { if (!D) return; const [u, v, b] = ev(e); let best = -1, bd = 34; D.pts.forEach((p, i) => { const dd = Math.hypot((p[0] - u) * b.width, (p[1] - v) * b.height); if (dd < bd) { bd = dd; best = i; } });
+  if (best >= 0) { keo = best; cvT.setPointerCapture(e.pointerId); e.preventDefault(); } else if (kindOf(D) === 'dn') { const p = anhSangMM(u, v); if (p) datDN(...p); } });
+cvT.addEventListener('pointermove', e => { if (keo < 0) return; const [u, v] = ev(e); D.pts[keo] = [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))]; veStage(); });
+['pointerup', 'pointercancel'].forEach(t => cvT.addEventListener(t, () => { keo = -1; }));
+addEventListener('resize', () => { if ($('tkEd').classList.contains('on')) veStage(); });
+function anhSangMM(u, v) { const c = calc(D); if (!c.ok) return null; const P = D.pts, Hm = homMat([P[0], P[1], P[2], P[3]], [[0, 0], [c.W, 0], [0, c.H], [c.W, c.H]]); if (!Hm) return null; const w = Hm[2][0] * u + Hm[2][1] * v + 1; return [(Hm[0][0] * u + Hm[0][1] * v + Hm[0][2]) / w, c.H - (Hm[1][0] * u + Hm[1][1] * v + Hm[1][2]) / w]; }
+
+async function moTK(d) {
+  D = JSON.parse(JSON.stringify(d)); if (!D.p) D.p = {}; if (!D.pts) D.pts = defPts(); mRoute = null;
+  if (kindOf(D) === 'cua') matF = D.p.material || 'Sắt hộp';
+  $('tkEd').classList.add('on'); $('hdr').style.display = 'none'; $('home').style.display = 'none';
+  $('tkTtl').innerHTML = esc((D.id ? D.code : 'Thiết kế ' + KTEN[kindOf(D)] + ' mới')) + '<small>' + esc(trangCua(D)?.ten || 'Không dùng ảnh') + '</small>';
+  await taiAnhTK(D); veBang(); $('tkBody').scrollTop = 0;
+}
+function dongTK() {
+  $('tkEd').classList.remove('on'); $('hdr').style.display = ''; $('home').style.display = '';
+  if (IMGT) { URL.revokeObjectURL(IMGT.src); IMGT = null; } D = null; moCT(CT.id);
+}
+function the(t, h) { return `<div class="card"><h2>${t}</h2>${h}</div>`; }
+function veBang() {
+  const k = kindOf(D), pg = trangCua(D), L = soDoTrang(pg);
+  let h = '';
+  if (IMGT) h += '<div class="muted" style="margin-bottom:10px">Kéo 4 điểm vàng tới 4 góc ô: 1 trên trái, 2 trên phải, 3 dưới trái, 4 dưới phải.' + (k === 'dn' ? ' Chạm chỗ khác trên ảnh để đặt thiết bị.' : '') + '</div>';
+  let so = `<div class="tk2"><div><label class="f">Rộng ô (mm)</label><input type="number" inputmode="numeric" id="tk_W" value="${D.W || ''}"></div><div><label class="f">Cao ô (mm)</label><input type="number" inputmode="numeric" id="tk_H" value="${D.H || ''}"></div>
+   <div><label class="f">Mã</label><input type="text" id="tk_code" value="${esc(D.code || '')}" placeholder="${k === 'cua' ? 'D01' : k === 'nt' ? 'T01' : 'DN01'}"></div><div><label class="f">${k === 'dn' ? 'Hao hụt (%)' : 'Số bộ'}</label><input type="number" inputmode="numeric" id="tk_${k === 'dn' ? 'waste' : 'sets'}" value="${k === 'dn' ? (D.p.waste ?? 10) : (D.sets || 1)}"></div></div>
+   <label class="f">Vị trí</label><input type="text" id="tk_loc" value="${esc(D.loc || '')}">`;
+  if (L.length) so += '<label class="f">Lấy từ số đo của trang “' + esc(pg.ten) + '”</label>' + L.map((x, i) => `<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(x.s.name || '')} <b>${fmt(x.s.val)}</b> <span class="muted">${x.ngang ? 'ngang' : x.doc ? 'đứng' : 'xiên'}</span></span><span class="row"><button class="btn sm" onclick="TK.gan('W',${x.s.val})">Rộng</button><button class="btn sm" onclick="TK.gan('H',${x.s.val})">Cao</button>${D.tpl && tpl(D.tpl).kind === 'combo' ? `<button class="btn sm" onclick="TK.ganP('doorW',${x.s.val})">Ô đi</button><button class="btn sm" onclick="TK.ganP('winH',${x.s.val})">Cao ô bên</button>` : ''}</span></div>`).join('') + '<button class="btn sm" style="margin-top:8px" onclick="TK.layLai()">↺ Lấy lại rộng, cao và 4 góc từ trang</button>';
+  else if (pg) so += '<div class="muted" style="margin-top:8px">Trang này chưa có nét kích thước nào có số đo. Nhập tay, hoặc quay lại trang khảo sát để đo.</div>';
+  h += the('📏 Số đo', so);
+  if (k === 'dn') h += bangDN(); else h += bangMau() + `<div class="card"><h2>📐 Kết quả</h2><div class="tkBig" id="tkQuick"></div><div class="tkWarn" id="tkWarn"></div><div class="tkElev" id="tkElev"></div></div>`;
+  h += `<div class="row"><button class="btn pri" onclick="TK.luu()">💾 Lưu</button><button class="btn" onclick="TK.pdf()">📄 Bản vẽ PDF</button>${k === 'dn' ? '' : '<button class="btn" onclick="TK.mo3D()">🧊 3D</button>'}${k === 'cua' ? '<button class="btn" onclick="TK.tem(0)">🏷 Tem</button>' : ''}</div>`;
+  $('tkPanel').innerHTML = h; ganNhap(); veKQ();
+}
+function bangMau() {
+  const k = kindOf(D), t = tpl(D.tpl), p = { ...DEF, ...D.p };
+  const chip = (key, v, l) => `<button class="${String(p[key]) === String(v) ? 'act' : ''}" onclick="TK.datP('${key}','${v}')">${l}</button>`;
+  let h = '';
+  if (k === 'cua') {
+    h += '<div class="tkChips">' + ['Sắt hộp', 'Nhôm', 'Gỗ'].map(m => `<button class="${matF === m ? 'act' : ''}" onclick="TK.datP('material','${m}')">${m}</button>`).join('') + '</div>';
+    h += '<div class="tkChips">' + [['all', 'Tất cả'], ['swing', 'Mở quay'], ['slide', 'Lùa'], ['fix', 'Fix'], ['combo', 'Khung chung']].map(([x, l]) => `<button class="${kindF === x ? 'act' : ''}" onclick="TK.loc('${x}')">${l}</button>`).join('') + '</div>';
+    h += '<div class="tkChips">' + FACES.map(([x, l]) => chip('face', x, l)).join('') + '</div>';
+  } else h += '<div class="tkChips">' + Object.keys(FIN).map(x => `<button class="${p.fin === x ? 'act' : ''}" onclick="TK.datP('fin','${x}')"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:${FIN[x]}"></i>${x}</button>`).join('') + '</div>';
+  h += '<div class="tkLib">' + LIB.filter(x => k === 'nt' ? x.kind === 'furn' : x.kind !== 'furn' && x.kind !== 'mep' && (kindF === 'all' || x.kind === kindF)).map(x => {
+    const dd = { W: x.kind === 'slide' ? (x.n >= 4 ? 3000 : x.n === 3 ? 2400 : 1800) : x.kind === 'combo' ? 2640 : x.kind === 'furn' ? 2600 : (x.n === 4 ? 2600 : x.n === 2 ? 1600 : 900), H: x.kind === 'combo' ? 2400 : x.kind === 'furn' ? 2600 : 2100, tpl: x.id, p: { ...D.p, frameSides: x.kind === 'swing' || x.kind === 'fix' ? 4 : 3, fW: 0, fH: 0, fX: 0, fY: -1, fZ: 0 } };
+    return `<button class="${D.tpl === x.id ? 'act' : ''}" onclick="TK.mau('${x.id}')">${elevSvg(dd, calc(dd), { mini: 1 })}${x.name}</button>`; }).join('') + '</div>';
+  let dir = '';
+  if (t.kind === 'swing' || t.kind === 'combo') { dir += `<label class="f">Hướng mở${t.kind === 'combo' ? ' cửa đi' : ''} · đứng ngoài nhìn vào</label>`; if (t.kind === 'combo' || t.n === 1) dir += `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Bản lề</span>${chip('hinge', 'L', 'Trái')}${chip('hinge', 'R', 'Phải')}</div>`; else dir += '<div class="muted">Bản lề hai bên.</div>'; dir += `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Chiều mở</span>${chip('swing', 'in', 'Vào trong')}${chip('swing', 'out', 'Ra ngoài')}</div>`; }
+  if (t.kind === 'slide' && !t.meet) dir += `<label class="f">Hướng lùa</label><div class="tkChips">${chip('slideDir', 'L', 'Về trái')}${chip('slideDir', 'R', 'Về phải')}</div>`;
+  if (t.kind === 'combo') dir += `<label class="f">Khung chung</label><div class="tkChips"><span class="muted" style="align-self:center;width:62px">Cửa đi</span>${chip('doorSide', 'L', 'Bên trái')}${chip('doorSide', 'R', 'Bên phải')}</div>${t.part === 'win2' ? `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Sổ lùa</span>${chip('slideDir', 'L', 'Về trái')}${chip('slideDir', 'R', 'Về phải')}</div>` : ''}
+   <div class="tk2"><div><label class="f">Rộng ô đi</label><input type="number" id="tp_doorW" value="${p.doorW}"></div><div><label class="f">Cao ô ${t.part === 'fix' ? 'fix' : 'cửa sổ'}</label><input type="number" id="tp_winH" value="${p.winH}"></div></div><label class="chk"><input type="checkbox" id="tp_mullionIncl" ${+p.mullionIncl ? 'checked' : ''}> Rộng ô đi đã gồm trụ chung</label>`;
+  if (t.kind === 'furn') { const inp = (key, l, ph) => `<div><label class="f">${l}</label><input type="number" id="tp_${key}" value="${(key === 'fY' || key === 'topH') ? (+p[key] >= 0 ? p[key] : '') : (+p[key] ? p[key] : '')}" placeholder="${ph}"></div>`;
+    dir += '<label class="f">Bố trí trong ô</label><div class="tk2">' + inp('fW', 'Rộng đồ', '= rộng ô') + (t.sub === 'bep' ? '' : inp('fH', 'Cao đồ', t.sub === 'ketv' ? '450' : '= cao ô')) + inp('fD', t.sub.startsWith('vach') ? 'Dày' : 'Sâu', { tuao: '600', bep: '580', ketv: '400', kesach: '300', vachlam: '40', vachcnc: '18' }[t.sub]) + inp('fX', 'Cách mép trái', '0') + (t.sub === 'bep' ? '' : inp('fY', 'Cách sàn', t.sub === 'ketv' ? '200' : '0')) + inp('fZ', 'Nhô ra (+) / lùi (−)', '0');
+    if (t.sub === 'tuao') dir += inp('bays', 'Số khoang', 'tự chia') + inp('topH', 'Tủ trên cao', 'tự tính') + inp('drawers', 'Ngăn kéo', '2');
+    if (t.sub === 'bep') dir += inp('bays', 'Số module', 'tự chia') + inp('drawers', 'Ngăn kéo', '2') + inp('lowH', 'Cao tủ dưới', '810') + inp('upY', 'Đáy tủ trên', '1450') + inp('upH', 'Cao tủ trên', '700');
+    if (t.sub === 'kesach') dir += inp('kRows', 'Số tầng', 'tự chia') + inp('kCols', 'Số cột', 'tự chia') + inp('doorRows', 'Tầng có cánh', '0');
+    if (t.sub === 'vachlam') dir += inp('slatW', 'Bản lam', '40') + inp('slatGap', 'Khe lam', '40');
+    if (t.sub === 'vachcnc') dir += inp('cncHole', 'Cỡ lỗ', '80');
+    const c = calc(D); dir += `</div><div class="tkChips"><span class="muted" style="align-self:center;width:62px">Đặt</span><button class="${+p.fZ === 0 ? 'act' : ''}" onclick="TK.datZ(0)">Sát mặt ô</button><button class="${c.F && +p.fZ === -c.F.D ? 'act' : ''}" onclick="TK.datZ(1)">Âm vào trong ô</button></div>`;
+    if (t.sub === 'tuao') dir += `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Cánh</span>${chip('doorType', 'mo', 'Mở quay')}${chip('doorType', 'lua', 'Lùa')}</div>`; }
+  h = the(k === 'cua' ? '🚪 Mẫu cửa' : '🛋 Mẫu nội thất', h + dir);
+  if (k === 'cua') h += `<div class="card"><details><summary style="font-weight:600;cursor:pointer">⚙ Thông số khung, khe, kính, nẹp</summary><div class="row" style="margin:8px 0"><button class="btn sm" onclick="TK.xoay('frame')">Xoay tiết diện khung bao</button><button class="btn sm" onclick="TK.xoay('leaf')">Xoay tiết diện cánh</button></div><div class="tk2">${thongSo()}</div></details></div>`;
+  return h;
+}
+const PARAMS = [['color', 'Màu', ''], ['frameSides', 'Khung bao', [[3, '3 cạnh'], [4, '4 cạnh']], 'nocombo'], ['frameJoint', 'Góc khung bao', [[90, 'Thẳng 90°'], [45, 'Ghép 45°']], 'nocombo'], ['frameFace', 'Khung: mặt', 'n'], ['frameDepth', 'Khung: sâu', 'n'], ['leafFace', 'Cánh: mặt', 'n'], ['leafDepth', 'Cánh: sâu', 'n'], ['leafJoint', 'Góc cánh', [[45, 'Ghép 45°'], [90, 'Thẳng 90°']]],
+  ['overlap', 'Chồng mí', 'n', 'slide'], ['hDeduct', 'Trừ cao theo ray', 'n', 'slide'], ['sideGap', 'Khe biên', 'n', 'slide'], ['midGap', 'Khe giữa', 'n', 'slide'], ['gapSide', 'Hở 2 bên', 'n', 'swing'], ['gapTop', 'Hở trên', 'n', 'swing'], ['gapBottom', 'Hở dưới', 'n', 'swing'], ['gapMid', 'Khe giữa cánh', 'n', 'swing'],
+  ['rows', 'Số hàng ô', 'n', 'chiao'], ['cols', 'Số cột ô', 'n', 'chiao'], ['divW', 'Thanh chia: mặt', 'n', 'chiao'], ['divD', 'Thanh chia: sâu', 'n', 'chiao'], ['nanW', 'Nan: mặt', 'n', 'nan'], ['nanD', 'Nan: sâu', 'n', 'nan'], ['nanGap', 'Khe nan tối đa', 'n', 'nan'], ['panoThk', 'Dày pano', 'n', 'pano'],
+  ['glassType', 'Loại kính', ''], ['glassColor', 'Màu kính', ''], ['glassThk', 'Dày kính', 'n'], ['glassGap', 'Hở kính mỗi mép', 'n'], ['beadW', 'Nẹp: rộng', 'n'], ['beadD', 'Nẹp: sâu', 'n'], ['beadFaces', 'Số mặt nẹp', 'n'], ['beadJoint', 'Góc nẹp', [[45, 'Ghép 45°'], [90, 'Thẳng 90°']]]];
+function thongSo() {
+  const t = tpl(D.tpl), p = { ...DEF, ...D.p }, k = t.kind;
+  const show = g => !g || (g === 'slide' ? (k === 'slide' || (k === 'combo' && t.part === 'win2')) : g === 'swing' ? (k === 'swing' || k === 'combo') : g === 'nocombo' ? k !== 'combo' : p.face === g);
+  return PARAMS.filter(x => show(x[3])).map(([key, l, ty]) => Array.isArray(ty) ? `<div><label class="f">${l}</label><select id="tp_${key}">${ty.map(([v, n]) => `<option value="${v}" ${String(p[key]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : `<div><label class="f">${l}</label><input type="${ty === 'n' ? 'number' : 'text'}" id="tp_${key}" value="${esc(p[key])}"></div>`).join('');
+}
+function ganNhap() {
+  $('tkPanel').querySelectorAll('input,select').forEach(el => el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+    const id = el.id; if (!id) return;
+    if (id === 'tk_W' || id === 'tk_H') D[id.slice(3)] = toNum(el.value);
+    else if (id === 'tk_code' || id === 'tk_loc') D[id.slice(3)] = el.value.trim();
+    else if (id === 'tk_sets') D.sets = Math.max(1, parseInt(el.value) || 1);
+    else if (id === 'tk_waste') D.p.waste = el.value === '' ? 10 : Math.max(0, +el.value || 0);
+    else if (id.startsWith('tp_')) { const key = id.slice(3), def = DEF[key]; let v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value; if (el.type !== 'checkbox' && typeof def === 'number') { const n = toNum(v); v = n === '' ? def : n; } D.p = { ...D.p, [key]: v }; }
+    else return;
+    veKQ();
+  }));
+}
+function veKQ() {
+  const c = calc(D), k = kindOf(D);
+  if (k === 'dn') { veDN(); return; }
+  const big = [];
+  if (c.ok && c.furn) { c.dims.forEach(x => big.push([x.label, `${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}`])); big.push(['Ghi chú', c.dims.map(x => x.note).join('; ')]); }
+  else if (c.ok) { c.dims.forEach(x => big.push([(x.zone ? x.zone + ': ' : '') + (x.n > 1 ? x.n + ' cánh, mỗi cánh' : 'Cánh'), `${fmt(x.leafW, 1)} × ${fmt(x.leafH, 1)}`])); if (c.t.kind === 'fix') big.push(['Lọt lòng', `${fmt(c.IW, 1)} × ${fmt(c.IH, 1)}`]); big.push(['Chi tiết', c.count]);
+    const g = {}; c.glass.forEach(x => { const q = fmt(x.w, 1) + ' × ' + fmt(x.h, 1); g[q] = (g[q] || 0) + 1; }); const gs = Object.entries(g); if (gs.length) big.push(['Kính', gs.map(([q, v]) => v + ' × ' + q).join(', ')]); }
+  if ($('tkQuick')) $('tkQuick').innerHTML = big.map(([a, b]) => `<div>${esc(a)}<b>${esc(b)}</b></div>`).join('');
+  const miss = []; if (!(D.W > 0)) miss.push('rộng'); if (!(D.H > 0)) miss.push('cao');
+  const p = { ...DEF, ...D.p };
+  if ($('tkWarn')) $('tkWarn').textContent = (miss.length ? `Còn thiếu ${miss.join(' và ')}. ` : '') + [...new Set(c.warn || [])].join('. ') + (!c.furn && p.material !== 'Sắt hộp' ? ` Với ${String(p.material).toLowerCase()}, đối chiếu mộng, rãnh, phụ kiện của hệ trước khi chốt bảng cắt.` : '') + (c.combo ? ` Phần ngang còn lại ${fmt(c.combo.rest)}, bệ cao ${fmt(c.combo.sill)}.` : '');
+  if ($('tkElev')) $('tkElev').innerHTML = elevSvg(D, c, {});
+  veStage();
+}
+// ---- điện nước
+function bangDN() {
+  let h = the('💡 Đặt thiết bị', '<div class="tkChips" id="dnTools"></div><label class="chk"><input type="checkbox" id="dnSnap" checked> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>');
+  h += the('〰 Vẽ tuyến dây, ống', '<div class="tkChips" id="dnRoutes"></div><div class="row"><button class="btn sm" onclick="TK.hetTuyen()">✓ Kết thúc tuyến</button><button class="btn sm" onclick="TK.hoanTac()">↶ Hoàn tác</button></div><div class="muted" id="dnMsg" style="margin-top:6px"></div><div class="muted" style="margin-top:6px">Chạm lên ảnh hoặc mặt đứng để đặt. Chạm gần thiết bị thì tuyến bắt dính vào thiết bị.</div>');
+  h += `<div class="card"><h2>📐 Mặt đứng</h2><div class="tkElev" id="tkElev"></div></div>`;
+  h += the('📋 Danh sách', '<div style="overflow-x:auto"><table class="tkTbl" id="dnTbl"></table></div>');
+  h += the('📦 Vật tư', '<table class="tkTbl" id="dnAcc"></table><div class="tkWarn" id="tkWarn"></div>');
+  return h;
+}
+function veDN() {
+  const c = calc(D);
+  $('dnTools').innerHTML = Object.entries(MEPI).map(([k, it]) => `<button class="${mTool === k ? 'act' : ''}" onclick="TK.cong('${k}')"><i style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:${it.col};color:#fff;font:700 9px Arial;font-style:normal;margin-right:5px">${it.s}</i>${it.n}</button>`).join('');
+  $('dnRoutes').innerHTML = Object.entries(MEPR).map(([k, r]) => `<button class="${mTool === 'r:' + k ? 'act' : ''}" onclick="TK.cong('r:${k}')"><i style="display:inline-block;width:16px;height:4px;background:${r.col};margin-right:5px;vertical-align:middle"></i>${r.n}</button>`).join('');
+  $('dnMsg').textContent = mRoute ? `Đang vẽ ${MEPR[mRoute.t].n}: ${mRoute.pts.length} điểm.` : mTool.startsWith('r:') ? 'Chạm điểm đầu của tuyến.' : '';
+  $('tkElev').innerHTML = c.ok ? mepSvg(D, c) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
+  $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('') : '<tr><td class="muted">Chưa có thiết bị hay tuyến nào.</td></tr>';
+  $('dnTbl').querySelectorAll('input').forEach(el => el.onchange = () => { const v = toNum(el.value); if (v === '') return; D.p.items[+el.dataset.ix][el.dataset.f] = v; veDN(); });
+  $('dnAcc').innerHTML = c.acc.length ? '<tr><th>Vật tư</th><th class="n">Số lượng</th><th>Ghi chú</th></tr>' + c.acc.map(a => `<tr><td>${esc(a.name)}</td><td class="n">${fmt(a.qty, 1)} ${a.unit}</td><td class="muted">${esc(a.note || '')}</td></tr>`).join('') : '';
+  $('tkWarn').textContent = [...new Set(c.warn)].join('. ') + (!(D.W > 0 && D.H > 0) ? 'Còn thiếu rộng hoặc cao ô tường.' : '');
+  const sv = $('tkElev').querySelector('svg'); if (sv) sv.onclick = e => { const pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()); datDN(q.x, D.H - q.y); };
+  veStage();
+}
+function datDN(x, y) {
+  if (!(D.W > 0 && D.H > 0)) { toast('Nhập rộng và cao ô tường trước'); return; }
+  D.p.items = D.p.items || []; D.p.routes = D.p.routes || [];
+  x = Math.round(Math.min(D.W, Math.max(0, x))); y = Math.round(Math.min(D.H, Math.max(0, y)));
+  if (mTool.startsWith('r:')) { const near = D.p.items.find(i => Math.hypot(i.x - x, i.y - y) < Math.max(D.W, D.H) * .03); if (near) { x = near.x; y = near.y; }
+    if (!mRoute) { mRoute = { t: mTool.slice(2), pts: [] }; D.p.routes.push(mRoute); }
+    const lp = mRoute.pts[mRoute.pts.length - 1]; if (lp && !near) { if (Math.abs(lp[0] - x) < Math.abs(lp[1] - y) * .15) x = lp[0]; else if (Math.abs(lp[1] - y) < Math.abs(lp[0] - x) * .15) y = lp[1]; }
+    mRoute.pts.push([x, y]); }
+  else { const it = MEPI[mTool]; let yy = y; if ($('dnSnap') && $('dnSnap').checked) yy = it.h < 0 ? D.H + it.h : it.h; D.p.items.push({ t: mTool, x, y: Math.round(yy) }); }
+  veDN();
+}
+function hetTuyen() { if (mRoute && mRoute.pts.length < 2) D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; }
+
+// ---------------------------------------------------------------- lưu, menu
+async function luuTK() {
+  hetTuyen(); const k = kindOf(D);
+  if (!(D.W > 0 && D.H > 0)) { toast('Cần đủ rộng và cao ô'); return false; }
+  CT.tk = CT.tk || [];
+  if (!D.code) { const pre = k === 'cua' ? 'D' : k === 'nt' ? 'T' : 'DN'; let n = 1; while (CT.tk.some(x => x.code === pre + String(n).padStart(2, '0'))) n++; D.code = pre + String(n).padStart(2, '0'); }
+  const d = JSON.parse(JSON.stringify(D));
+  if (!d.id) { d.id = uid(); D.id = d.id; CT.tk.push(d); } else { const i = CT.tk.findIndex(x => x.id === d.id); if (i >= 0) CT.tk[i] = d; else CT.tk.push(d); }
+  CT.sua = Date.now(); luu();
+  $('tkTtl').innerHTML = esc(D.code) + '<small>' + esc(trangCua(D)?.ten || 'Không dùng ảnh') + '</small>';
+  toast('Đã lưu ' + D.code); return true;
+}
+function menuTK() {
+  const k = kindOf(D);
+  moModal('<h2>' + esc(D.code || 'Thiết kế') + ' <button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
+    '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + (k === 'dn' ? '' : '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>') +
+    (k === 'cua' ? '<button onclick="dongModal();TK.tem(0)">🏷 Tem nhiệt 40 × 60</button><button onclick="dongModal();TK.tem(1)">🏷 Tem A4 · 27 tem 64 × 30</button>' : '') +
+    (IMGT ? '<button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
+    '<button onclick="dongModal();TK.doiTrang()">🔁 Đổi trang khảo sát</button>' +
+    (D.id ? '<button onclick="dongModal();TK.nhanBan()">⎘ Nhân bản</button><button onclick="TK.xoa()" style="color:var(--bad)">🗑 Xóa thiết kế</button>' : '') + '</div>');
+}
+
+// ---------------------------------------------------------------- thư viện ngoài (cần mạng lần đầu)
+const URLS = { h2c: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', three: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', orbit: 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js', qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js' };
+const daTai = {};
+function can(k) { return daTai[k] || (daTai[k] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = URLS[k]; s.onload = ok; s.onerror = () => { delete daTai[k]; no(new Error(k)); }; document.head.appendChild(s); })); }
+const slug = s => (s || 'cong-trinh').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+async function taoPDF(pages, ten) {
+  toast('Đang tạo PDF…', 8000);
+  try { await can('h2c'); await can('pdf'); } catch (e) { toast('Cần mạng để tải bộ tạo PDF lần đầu'); return; }
+  const sh = $('tkSheet'), doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let dau = true;
+  for (const html of pages) { sh.innerHTML = html; const el = sh.firstElementChild; await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    const c = await html2canvas(el, { scale: 2, backgroundColor: '#fff' }), pxP = c.width * 297 / 210;
+    for (let y = 0; y < c.height - 2; y += pxP) { const p = document.createElement('canvas'); p.width = c.width; p.height = Math.min(pxP, c.height - y); p.getContext('2d').drawImage(c, 0, -y); if (!dau) doc.addPage(); dau = false; doc.addImage(p.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 210, p.height * 210 / c.width); } }
+  sh.innerHTML = ''; guiFile(doc.output('blob'), ten); toast('Đã xuất ' + ten);
+}
+async function svgPng(svg, w = 1500) { const im = await taiAnh('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); const c = document.createElement('canvas'), vb = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number); c.width = w; c.height = w * vb[3] / vb[2]; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); }
+async function anhGhep(d, maxW) { const pg = trangCua(d); if (!pg || !pg.anh) return null; const b = await anhDoc(pg.anh); if (!b) return null; const u = URL.createObjectURL(b), im = await taiAnh(u), k = Math.min(1, (maxW || 1e9) / im.naturalWidth), c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height); veGhep(x, d, calc(d), d.pts, c.width, c.height, c.width / 900); URL.revokeObjectURL(u); return c; }
+const bangCat = c => `<table><tr><th>Chi tiết</th><th>Mặt × sâu</th><th>Dài</th><th>SL/bộ</th><th>Hai đầu</th></tr>${c.pieces.map(p => `<tr><td>${p.name}${p.zone ? ' · ' + esc(p.zone) : ''}</td><td>${p.prof}</td><td>${fmt(p.len, 1)}</td><td>${p.qty}</td><td>${p.a1}° / ${p.a2}°</td></tr>`).join('')}</table>`;
+const GCOL = { frame: '#4b5a56', leaf: '#2f8f6f', bead: '#3b7f9a', div: '#c97c2a', nan: '#c97c2a', glass: '#8fc9e8', pano: '#9aa5a1' }, GTEN = { frame: 'Khung bao', leaf: 'Khung cánh', bead: 'Nẹp kính', div: 'Thanh chia', nan: 'Nan', glass: 'Kính', pano: 'Pano' };
+async function pdfTK() {
+  if (!(await luuTK())) return; const d = D, c = calc(d), p = c.p, sets = +d.sets || 1, ten = `ban-ve-${slug(d.code)}-${slug(CT.ten)}.pdf`;
+  toast('Đang dựng bản vẽ…', 8000);
+  const el = await svgPng(elevSvg(d, c, { ink: '#111' })), comp = await anhGhep(d, 1600).catch(() => null), compU = comp ? comp.toDataURL('image/jpeg', .88) : null;
+  const a3 = c.mep ? null : await chup3D(d, 0), x3 = c.mep ? null : await chup3D(d, 1);
+  const tong = c.mep ? 3 : 4;
+  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Mã: <b>${esc(d.code)}</b>${d.loc ? ' · Vị trí: <b>' + esc(d.loc) + '</b>' : ''} · ${sets} bộ · Đơn vị mm · ${new Date().toLocaleDateString('vi-VN')}</p>`;
+  const ft = n => `<div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
+  const tb = rows => `<table style="margin-top:10px">${rows.map(([a, b]) => `<tr><td style="width:180px;color:#555">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
+  let pages;
+  if (c.mep) pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG ĐIỆN NƯỚC')}<img src="${el}" style="max-height:600px"><table style="margin-top:10px"><tr><th>#</th><th>Hạng mục</th><th>Cách trái</th><th>Cách sàn</th></tr>${c.items.map(i => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td>${fmt(i.x)}</td><td>${fmt(i.y)}</td></tr>`).join('')}${c.routes.map(r => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td colspan="2">${fmt(r.len / 1000, 2)} m</td></tr>`).join('')}</table>${ft(1)}</div>`,
+    `<div class="pg">${hd('2 · ẢNH GHÉP')}${compU ? `<img src="${compU}" style="max-height:860px">` : '<p>Chưa có ảnh.</p>'}${ft(2)}</div>`,
+    `<div class="pg">${hd('3 · VẬT TƯ ĐIỆN NƯỚC')}<table><tr><th>Vật tư</th><th>Số lượng</th><th>Ghi chú</th></tr>${c.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${a.unit}</td><td>${esc(a.note || '')}</td></tr>`).join('')}</table><p style="margin-top:10px"><b>Lưu ý:</b> dây, ống tính theo tuyến vẽ trên mặt tường này, chưa gồm đoạn đi trần, đi sàn và về tủ điện.</p>${ft(3)}</div>`];
+  else if (c.furn) { const cnt = {}; c.boxes.forEach(b => b.fronts.forEach(f => cnt[f.type] = (cnt[f.type] || 0) + 1));
+    pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG')}<img src="${el}" style="max-height:640px">${tb([['Mẫu', c.t.name], ['Ô tham chiếu', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [x.label, `${fmt(x.w)} × ${fmt(x.h)} × sâu ${fmt(x.d)} · ${x.note}`]), ['Vị trí', `cách trái ${fmt(c.F?.X)}, cách sàn ${fmt(c.F?.Y)}, nhô/lùi ${fmt(c.F?.Z)}`], ['Màu ván', p.fin]])}${ft(1)}</div>`,
+      `<div class="pg">${hd('2 · PHỐI CẢNH')}${compU ? `<img src="${compU}" style="max-height:470px">` : '<p>Chưa có ảnh.</p>'}<h2>Mô hình 3D · ${esc(p.fin)}</h2>${a3 ? `<img src="${a3}" style="max-height:${compU ? 380 : 720}px">` : ''}${ft(2)}</div>`,
+      `<div class="pg">${hd('3 · TÁCH RỜI')}${x3 ? `<img src="${x3}" style="max-height:720px">` : ''}${ft(3)}</div>`,
+      `<div class="pg">${hd('4 · SẢN XUẤT')}<table><tr><th>Khối</th><th>Rộng × Cao × Sâu</th><th>Ghi chú</th></tr>${c.boxes.map((b, i) => `<tr><td>${i + 1}. ${({ body: 'Thùng', kick: 'Chân', counter: 'Mặt đá', shelf: 'Kệ treo', slat: 'Thanh lam', panel: 'Tấm CNC' })[b.role] || b.role}</td><td>${fmt(b.w)} × ${fmt(b.h)} × ${fmt(b.d)}</td><td>cách sàn ${fmt(b.y)}${b.fronts.length ? ' · ' + b.fronts.length + ' mặt' : ''}</td></tr>`).join('')}</table><p>${cnt.door || 0} cánh mở, ${cnt.slide || 0} cánh lùa, ${cnt.drawer || 0} ngăn kéo, ${cnt.open || 0} ô mở. Bảng cắt ván và tem: bước sau.</p>${ft(4)}</div>`]; }
+  else { const P = project([d], DB.cfg.tk || {}); const g = {}; c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; });
+    const info = [['Mẫu', c.t.name], ['Kích thước tổng', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [(x.zone ? x.zone + ' – ' : '') + 'Cánh', `${x.n} × (${fmt(x.leafW, 1)} × ${fmt(x.leafH, 1)})`]), ['Khung bao', `${c.sides} cạnh, ${c.t.kind === 'combo' ? 90 : p.frameJoint}°, ${p.frameFace} × ${p.frameDepth}`], ['Khung cánh', `${p.leafJoint}°, ${p.leafFace} × ${p.leafDepth}`], ['Vật liệu', `${p.material} · ${p.color}`]];
+    if (c.t.kind === 'slide' || c.t.part === 'win2') info.push(['Ray · chồng mí', `${c.t.tracks || 2} ray · chồng ${p.overlap} · trừ cao ${p.hDeduct} · khe biên ${p.sideGap} · khe giữa ${p.midGap}`]);
+    if (c.t.kind === 'swing' || c.t.kind === 'combo') info.push(['Khe hở cánh', `2 bên ${p.gapSide} · trên ${p.gapTop} · dưới ${p.gapBottom} · giữa ${p.gapMid}`], ['Hướng mở (ngoài nhìn vào)', `${c.t.n > 1 && c.t.kind === 'swing' ? 'bản lề hai bên' : 'bản lề ' + (p.hinge === 'L' ? 'trái' : 'phải')}, ${p.swing === 'in' ? 'mở vào trong' : 'mở ra ngoài'}`]);
+    if (c.combo) info.push(['Khung chung', `cửa đi ${p.doorSide === 'L' ? 'trái' : 'phải'}, ô đi ${fmt(c.combo.D)}${c.combo.incl ? ' (gồm trụ)' : ''}, ô bên ${fmt(c.combo.rest)} × ${fmt(c.combo.Hw)}, bệ ${fmt(c.combo.sill)}`]);
+    if (c.glass.length) info.push(['Kính', `${p.glassType}, ${p.glassColor}, ${p.glassThk} mm, hở ${p.glassGap} mỗi mép`]);
+    pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG')}<img src="${el}" style="max-height:620px">${tb(info)}${ft(1)}</div>`,
+      `<div class="pg">${hd('2 · PHỐI CẢNH')}${compU ? `<img src="${compU}" style="max-height:470px">` : '<p>Chưa có ảnh.</p>'}<h2>Mô hình 3D · ${esc(p.material)} ${esc(p.color)}</h2>${a3 ? `<img src="${a3}" style="max-height:${compU ? 380 : 720}px">` : ''}${ft(2)}</div>`,
+      `<div class="pg">${hd('3 · TÁCH RỜI')}${x3 ? `<img src="${x3}" style="max-height:700px">` : ''}<table style="margin-top:8px"><tr><th>Màu</th><th>Nhóm</th><th>Số lượng / bộ</th></tr>${Object.entries(g).map(([k, v]) => `<tr><td><span style="display:inline-block;width:14px;height:14px;background:${GCOL[k]};border-radius:3px"></span></td><td>${GTEN[k] || k}</td><td>${v}</td></tr>`).join('')}</table>${ft(3)}</div>`,
+      `<div class="pg">${hd('4 · SẢN XUẤT')}${bangCat(c)}<p>Tổng ${c.count} chi tiết/bộ, ${c.count * sets} tem. Thanh ghép 45° đo theo cạnh ngoài dài nhất.</p><h2>Vật tư cho ${sets} bộ (cây ${P.L} mm, mạch cưa ${P.k} mm)</h2><table><tr><th>Quy cách</th><th>Số đoạn</th><th>Dài thực (m)</th><th>Số cây</th></tr>${P.mats.map(m => `<tr><td>${esc(tenNhom(m))}</td><td>${m.count}</td><td>${fmt(m.total / 1000, 2)}</td><td><b>${m.nBars}</b></td></tr>`).join('')}</table>${P.acc.length ? `<h2>Phụ kiện</h2><table>${P.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${esc(a.unit)}</td><td>${a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || '')}</td></tr>`).join('')}</table>` : ''}<p style="margin-top:10px"><b>Lưu ý:</b> xác nhận số đo, vật liệu và phụ kiện tại công trình trước khi cắt.</p>${ft(4)}</div>`]; }
+  await taoPDF(pages, ten);
+}
+
+// ---------------------------------------------------------------- 3D
+const V3 = {};
+async function init3D() {
+  if (V3.ok) return true;
+  try { await can('three'); await can('orbit'); } catch (e) { toast('Cần mạng để tải bộ 3D lần đầu'); return false; }
+  V3.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); V3.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); $('tk3Box').appendChild(V3.r.domElement);
+  V3.scene = new THREE.Scene(); V3.cam = new THREE.PerspectiveCamera(35, 1, 10, 1e5);
+  V3.scene.add(new THREE.HemisphereLight(0xffffff, 0x88908d, .9)); const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(1, 1.4, 2); V3.scene.add(dl);
+  V3.ctl = new THREE.OrbitControls(V3.cam, V3.r.domElement); V3.ctl.addEventListener('change', ve3); V3.ok = true; return true;
+}
+function ve3() { if (V3.ok) V3.r.render(V3.scene, V3.cam); }
+function co3(w, h) { V3.r.setSize(w, h, false); V3.cam.aspect = w / h; V3.cam.updateProjectionMatrix(); }
+const matCol = c => { const s = (c.p.color || '').toLowerCase(); return s.includes('trắng') ? '#e9ecea' : s.includes('ghi') || s.includes('bạc') ? '#8f9693' : s.includes('nâu') || s.includes('gỗ') || c.p.material === 'Gỗ' ? '#7a5233' : '#2b2f2e'; };
+function dung3D(d) {
+  if (V3.grp) { V3.scene.remove(V3.grp); V3.grp.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
+  const c = calc(d); V3.c = c; V3.grp = new THREE.Group(); V3.items = []; if (!c.ok) return;
+  const W = c.W, H = c.H, M = Math.max(W, H);
+  const mk = (x, y, z, w, h, dep, color, kind, off, opa, edge) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: kind === 'glass' ? 0 : .2, transparent: !!opa, opacity: opa || 1 }); const geo = new THREE.BoxGeometry(Math.max(1, w), Math.max(1, h), Math.max(1, dep)), mesh = new THREE.Mesh(geo, m);
+    if (edge) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: .55 })));
+    const base = new THREE.Vector3(x + w / 2 - W / 2, y + h / 2 - H / 2, z + dep / 2); mesh.position.copy(base); V3.items.push({ mesh, base, off: off || new THREE.Vector3(), kind, mat: m, col: color }); V3.grp.add(mesh); };
+  if (c.furn) { const col = FIN[c.p.fin] || FIN['Gỗ sồi']; mk(0, 0, -30, W, H, 10, 0xd8d4cc, 'wall', null, .35);
+    for (const b of c.boxes) { mk(b.x, b.y, b.z, b.w, b.h, b.d, boxCol(b, col), b.role, null, 0, 1);
+      for (const f of b.fronts) { const o = new THREE.Vector3(0, 0, M * .15); if (f.type === 'open') { mk(f.x + 18, f.y + 18, b.z + b.d - 1, f.w - 36, f.h - 36, 2, 0x2a221c, 'open'); continue; } if (f.type === 'cnc') continue;
+        mk(f.x + 2, f.y + 2, b.z + b.d, f.w - 4, f.h - 4, 18, col, 'front', o, 0, 1);
+        if (f.type === 'door' && f.hinge) mk(f.hinge === 'L' ? f.x + f.w - 50 : f.x + 30, f.y + f.h * .45, b.z + b.d + 18, 16, Math.min(200, f.h * .12), 25, 0x2a2a2a, 'front', o);
+        if (f.type === 'drawer') mk(f.x + f.w * .35, f.y + f.h - Math.min(55, f.h * .3), b.z + b.d + 18, f.w * .3, 14, 25, 0x2a2a2a, 'front', o); } } }
+  else { const mc = matCol(c), lc = {}; c.leaves.forEach(L => lc[L.no] = L);
+    const add = (x, y, w, h, dep, z, kind, leaf, glassK) => { const L = leaf ? lc[leaf] : null, ys = H - y - h, isG = kind === 'glass' || kind === 'pano'; let off = new THREE.Vector3(); const bx = x + w / 2 - W / 2, by = H / 2 - (y + h / 2);
+      if (kind === 'frame') { const v = new THREE.Vector3(bx, by, 0); if (v.length() > 1) v.normalize(); off.copy(v.multiplyScalar(M * .08)); }
+      else { const cx = L ? L.x + L.w / 2 - W / 2 : 0, cy = L ? H / 2 - (L.y + L.h / 2) : 0, v = new THREE.Vector3(bx - cx, by - cy, 0); if (v.length() > 1) v.normalize(); const zl = { leaf: 1, div: 1.7, nan: 1.7, bead: 2.4, glass: 3.4, pano: 3.4 }[kind] || 1, s = L ? (kind === 'leaf' ? L.w * .18 : L.w * .09) : 60; off.set(v.x * s, v.y * s, M * .32 * zl + (L?.track || 0) * 150); }
+      mk(x, ys, z - dep / 2, w, h, dep, isG ? (kind === 'glass' ? 0x9fd3ef : 0x9aa5a1) : mc, kind, off, kind === 'glass' ? .45 : 0, !isG); };
+    for (const b of c.bars) add(b.x, b.y, b.w, b.h, b.d, b.z, b.kind, b.leaf);
+    for (const f of c.fills) if (f.k !== 'open') add(f.x + 4, f.y + 4, f.w - 8, f.h - 8, f.k === 'glass' ? +c.p.glassThk : +c.p.panoThk * 4, f.z, f.k, f.leaf); }
+  V3.scene.add(V3.grp); ap3();
+  const g = {}; if (!c.furn) { c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; }); }
+  $('tk3Leg').innerHTML = c.furn ? c.dims.map(x => `<span><i style="background:${FIN[c.p.fin]}"></i>${esc(x.label)} ${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}</span>`).join('') : Object.entries(g).map(([k, v]) => `<span><i style="background:${GCOL[k]}"></i>${GTEN[k] || k}: ${v}</span>`).join('');
+}
+function ap3() { const t = V3.t || 0; for (const it of V3.items || []) { it.mesh.position.copy(it.base).addScaledVector(it.off, t); if (!V3.c.furn && it.kind !== 'glass' && it.kind !== 'pano') it.mat.color.set(t > .5 ? GCOL[it.kind] || it.col : it.col); } ve3(); }
+function goc3() { if (!V3.grp || !V3.c?.ok) return; const M = Math.max(V3.c.W, V3.c.H), bx = new THREE.Box3().setFromObject(V3.grp), ctr = bx.getCenter(new THREE.Vector3()), r = bx.getBoundingSphere(new THREE.Sphere()).radius, dir = (V3.t > .5 ? new THREE.Vector3(.85, .3, 1) : new THREE.Vector3(.45, .2, 1)).normalize(), fov = V3.cam.fov * Math.PI / 180, asp = Math.max(.5, Math.min(1, V3.cam.aspect));
+  V3.cam.position.copy(ctr).addScaledVector(dir, r / Math.sin(fov / 2) / asp * .92); V3.ctl.target.copy(ctr); V3.cam.near = M / 100; V3.cam.far = M * 30; V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
+async function chup3D(d, x) { if (!(await init3D())) return null; dung3D(d); V3.t = x; ap3(); co3(1400 / V3.r.getPixelRatio(), 1000 / V3.r.getPixelRatio()); goc3(); const u = V3.r.domElement.toDataURL('image/png'); return u; }
+async function mo3D() {
+  if (!(await init3D())) return; $('tk3').classList.add('on'); const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; nut3(); ap3(); goc3();
+}
+function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
+function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); }
+addEventListener('resize', () => { if ($('tk3').classList.contains('on')) { const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); ve3(); } });
+
+// ---------------------------------------------------------------- tem QR
+function maQR(text) { if (typeof qrcode === 'undefined') return null; qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make(); const n = q.getModuleCount(), m = []; for (let r = 0; r < n; r++) { m.push([]); for (let c = 0; c < n; c++) m[r].push(q.isDark(r, c)); } return m; }
+const chuQR = t => `${t.prj}\n${t.code}${t.loc ? ' ' + t.loc : ''} #${t.no}/${t.total}${t.set ? ' bộ ' + t.set : ''}\n${t.name}, ${t.leaf}, ${t.edge}\nL=${t.len} ${t.prof} ${t.ang.replace(/ /g, '')}\n${t.mat} ${t.color}`;
+function veTem(cv, t, dung) {
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / (dung ? 40 : 64); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000'; x.textBaseline = 'top';
+  const F = (s, w) => x.font = `${w} ${s * u}px Arial, sans-serif`, tx = (s, X, Y, z, w, mw) => { let k = z; F(k, w); while (x.measureText(s).width > mw && k > 1.4) { k -= .1; F(k, w); } x.fillText(s, X, Y); };
+  const m = maQR(chuQR(t)), qr = (X, Y, S) => { if (!m) return; const n = m.length, c = S / n; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (m[r][k]) x.fillRect(X + k * c, Y + r * c, Math.ceil(c), Math.ceil(c)); };
+  if (dung) { const P = 2 * u, mw = W - 2 * P; let y = P; tx(t.prj, P, y, 2.3, 700, mw); y += 3 * u; tx(`${t.code}${t.loc ? ' · ' + t.loc : ''}`, P, y, 2.3, 400, mw); y += 3.2 * u; x.fillRect(P, y, mw, .25 * u); y += u;
+    tx(`#${t.no}/${t.total}${t.set ? '  Bộ ' + t.set : ''}`, P, y, 3.4, 700, mw); y += 4.3 * u; tx(t.name, P, y, 3, 700, mw); y += 3.8 * u; tx(`${t.leaf} · ${t.edge}`, P, y, 2.6, 400, mw); y += 3.4 * u;
+    tx(`${fmt(t.len, 1)} mm`, P, y, 4.6, 700, mw); y += 5.6 * u; tx(`${t.prof} · ${t.ang}`, P, y, 2.4, 400, mw); y += 3.1 * u; tx(`${t.mat} · ${t.color}`, P, y, 2.2, 400, mw); y += 3 * u; const S = Math.min(mw, H - y - P); qr(P + (mw - S) / 2, y, S); }
+  else { const P = 1.5 * u, S = H - 2 * P; qr(P, P, S); const X = P * 2 + S, mw = W - X - P; let y = P; tx(`${t.code} · #${t.no}/${t.total}${t.set ? ' · Bộ ' + t.set : ''}`, X, y, 2.4, 700, mw); y += 3 * u; tx(t.name, X, y, 2.4, 700, mw); y += 3 * u; tx(`${t.leaf} · ${t.edge}`, X, y, 2.1, 400, mw); y += 2.7 * u;
+    tx(`${fmt(t.len, 1)} mm`, X, y, 3.4, 700, mw); y += 4.1 * u; tx(`${t.prof} · ${t.ang}`, X, y, 1.9, 400, mw); y += 2.5 * u; tx(`${t.mat} · ${t.color}`, X, y, 1.8, 400, mw); y += 2.4 * u; tx(`${t.prj}${t.loc ? ' · ' + t.loc : ''}`, X, y, 1.8, 400, mw); }
+}
+async function temTK(a4) {
+  if (!(await luuTK())) return; toast('Đang tạo tem…', 6000);
+  try { await can('qr'); await can('pdf'); } catch (e) { toast('Cần mạng để tải bộ tạo tem lần đầu'); return; }
+  const c = calc(D), L = labels(D, c, CT.ten);
+  if (!a4) { const doc = new jspdf.jsPDF({ unit: 'mm', format: [40, 60], orientation: 'portrait' }), cv = document.createElement('canvas'); cv.width = 480; cv.height = 720; L.forEach((t, i) => { veTem(cv, t, 1); if (i) doc.addPage([40, 60], 'portrait'); doc.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 40, 60); }); guiFile(doc.output('blob'), `tem-40x60-${slug(D.code)}-${slug(CT.ten)}.pdf`); }
+  else { const doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' }), cv = document.createElement('canvas'); cv.width = 768; cv.height = 360; const mx = 9, my = 13.5; L.forEach((t, i) => { const k = i % 27; if (i && !k) doc.addPage(); veTem(cv, t, 0); const X = mx + (k % 3) * 64, Y = my + Math.floor(k / 3) * 30; doc.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', X, Y, 64, 30); doc.setDrawColor(200); doc.rect(X, Y, 64, 30); }); guiFile(doc.output('blob'), `tem-a4-${slug(D.code)}-${slug(CT.ten)}.pdf`); }
+  toast(L.length + ' tem. In đúng 100%, không chọn “vừa trang”.', 5000);
+}
+
+// ---------------------------------------------------------------- vật tư công trình
+const tenNhom = G => G.group === 'hop' ? `${G.mat} ${G.prof}` : G.group === 'nan' ? `Nan ${G.prof}` : `Nẹp ${G.prof}`;
+function cauHinh() { DB.cfg.tk = DB.cfg.tk || { barLen: 6000, kerf: 3 }; return DB.cfg.tk; }
+function vatTuHtml() {
+  const cf = cauHinh(), L = CT.tk || [];
+  if (!L.length) return '<div class="empty">Chưa có thiết kế nào. Vào TK Cửa, TK Nội thất hoặc TK Điện nước để tạo.</div>';
+  const P = project(L, cf), tot = P.mats.reduce((s, m) => s + m.nBars, 0);
+  let h = `<div class="card"><h2>📦 Sắt hộp, nẹp · cây nguyên</h2><div class="tk2" style="margin-bottom:10px"><div><label class="f">Dài cây (mm)</label><input type="number" value="${cf.barLen}" onchange="TK.cfg('barLen',this.value)"></div><div><label class="f">Mạch cưa (mm)</label><input type="number" value="${cf.kerf}" onchange="TK.cfg('kerf',this.value)"></div></div>`;
+  h += P.mats.length ? '<div class="tkCards">' + P.mats.map(m => `<div><span>${esc(tenNhom(m))}${m.profs.length > 1 ? ' (gộp)' : ''}</span><b>${m.nBars} cây</b><span>${m.count} đoạn · ${fmt(m.total / 1000, 2)} m${m.over ? ' · <span style="color:var(--bad)">có đoạn dài hơn cây</span>' : ''}</span></div>`).join('') + `<div style="border-color:var(--ok)"><span>Tổng</span><b>${tot} cây</b><span>${P.mats.reduce((s, m) => s + m.count, 0)} đoạn</span></div></div>`
+    + '<details><summary class="muted" style="cursor:pointer;margin-bottom:6px">Phương án cắt từng cây</summary>' + P.mats.map(m => `<div style="margin:8px 0 2px;font-weight:600">${esc(tenNhom(m))}</div>` + m.bars.map((b, i) => `<div class="tkBar"><span>Cây ${i + 1}<br><span class="muted">dư ${fmt(b.rest)}</span></span><div class="t">${b.cuts.map(x => `<i class="${m.group}" style="width:${Math.min(100, x / P.L * 100)}%">${fmt(x)}</i>`).join('')}</div></div>`).join('')).join('') + '</details>' : '<div class="muted">Chưa có cửa sắt.</div>';
+  h += '</div>';
+  if (P.acc.length) h += `<div class="card"><h2>🔩 Phụ kiện · vật tư điện nước</h2><table class="tkTbl"><tr><th>Hạng mục</th><th class="n">Số lượng</th><th>Theo mã</th></tr>${P.acc.map(a => `<tr><td>${esc(a.name)}${a.len ? ' <span class="muted">dài ' + fmt(a.len, 1) + '</span>' : a.size ? ' <span class="muted">' + esc(a.size) + '</span>' : ''}</td><td class="n">${fmt(a.qty, 1)} ${esc(a.unit)}</td><td class="muted">${Object.entries(a.by).map(([k, v]) => esc(k) + ': ' + fmt(v, 1)).join(', ')}</td></tr>`).join('')}</table></div>`;
+  const nk = P.glass.reduce((s, g) => s + g.qty, 0), dt = P.glass.reduce((s, g) => s + g.area, 0);
+  if (P.glass.length) h += `<div class="card"><h2>🪟 Phiếu kính · ${nk} tấm · ${fmt(dt, 2)} m²</h2><div style="overflow-x:auto"><table class="tkTbl"><tr><th>Loại</th><th class="n">Rộng × Cao</th><th class="n">Tấm</th><th class="n">m²</th><th>Theo mã</th></tr>${P.glass.map(g => `<tr><td>${esc(g.type)} ${esc(g.color)} ${fmt(g.thk, 1)} mm</td><td class="n"><b>${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b></td><td class="n">${g.qty}</td><td class="n">${fmt(g.area, 3)}</td><td class="muted">${Object.entries(g.by).map(([k, v]) => esc(k) + ': ' + v).join(', ')}</td></tr>`).join('')}</table></div><div class="muted" style="margin-top:6px">Khổ kính đã trừ khe hở hai mép. Xác nhận khe, dung sai, gia công kính trước khi gửi nhà máy.</div></div>`;
+  h += '<div class="card"><h2>Xuất file</h2><div class="row"><button class="btn pri" onclick="TK.xuatVT(1)">📄 PDF vật tư + kính</button><button class="btn" onclick="TK.xuatVT(0)">📊 CSV vật tư</button><button class="btn" onclick="TK.xuatKinh()">📊 CSV phiếu kính</button></div></div>';
+  return h;
+}
+const csv = rows => '\ufeff' + rows.map(r => r.map(v => { v = String(v ?? ''); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
+const phay = x => String(Math.round(x * 100) / 100).replace('.', ',');
+async function xuatVT(laPdf) {
+  const P = project(CT.tk || [], cauHinh());
+  if (!laPdf) { const r = [['Công trình', CT.ten], [], ['Quy cách', 'Màu', 'Số đoạn', 'Dài thực (m)', 'Số cây ' + P.L + ' mm']]; P.mats.forEach(m => r.push([tenNhom(m), m.color, m.count, phay(m.total / 1000), m.nBars])); r.push([], ['Phương án cắt']); P.mats.forEach(m => m.bars.forEach((b, i) => r.push([tenNhom(m), 'Cây ' + (i + 1), b.cuts.join(' + '), 'Dư ' + b.rest])));
+    r.push([], ['Phụ kiện, vật tư điện nước', 'Số lượng', 'Đơn vị', 'Dài / khổ']); P.acc.forEach(a => r.push([a.name, phay(a.qty), a.unit, a.len || a.size || ''])); r.push([], ['Bảng cắt theo mã'], ['Mã', 'Vị trí', 'Số bộ', 'Chi tiết', 'Phần', 'Mặt × sâu', 'Dài', 'SL/bộ', 'Góc 1', 'Góc 2']);
+    P.perDoor.forEach(({ d, c, sets }) => c.pieces.forEach(p => r.push([d.code, d.loc, sets, p.name, p.zone, p.prof, p.len, p.qty, p.a1, p.a2]))); guiFile(new Blob([csv(r)], { type: 'text/csv' }), 'vat-tu-' + slug(CT.ten) + '.csv'); return; }
+  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · ${new Date().toLocaleDateString('vi-VN')} · Đơn vị mm</p>`;
+  await taoPDF([`<div class="auto">${hd('BẢNG ĐẶT VẬT TƯ')}<table><tr><th>Quy cách</th><th>Màu</th><th>Số đoạn</th><th>Dài thực (m)</th><th>Cây ${P.L}</th></tr>${P.mats.map(m => `<tr><td>${esc(tenNhom(m))}</td><td>${esc(m.color)}</td><td>${m.count}</td><td>${fmt(m.total / 1000, 2)}</td><td><b>${m.nBars}</b></td></tr>`).join('')}</table>
+    <h2>Phương án cắt (mạch cưa ${P.k} mm)</h2><table>${P.mats.map(m => m.bars.map((b, i) => `<tr><td>${esc(tenNhom(m))}</td><td>Cây ${i + 1}</td><td>${b.cuts.map(x => fmt(x)).join(' + ')}</td><td>dư ${fmt(b.rest)}</td></tr>`).join('')).join('')}</table>
+    <h2>Phụ kiện, vật tư điện nước</h2><table>${P.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${esc(a.unit)}</td><td>${a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || a.note || '')}</td></tr>`).join('')}</table>
+    <h2>Bảng cắt theo mã cửa</h2>${P.perDoor.filter(x => x.c.pieces.length).map(({ d, c, sets }) => `<p><b>${esc(d.code)}${d.loc ? ' · ' + esc(d.loc) : ''}</b> · ${fmt(d.W)} × ${fmt(d.H)} · ${esc(c.t.name)} · ${sets} bộ</p>${bangCat(c)}`).join('')}
+    ${P.glass.length ? `<h2>Phiếu đặt kính</h2><table><tr><th>Loại</th><th>Rộng × Cao</th><th>Tấm</th><th>m²</th><th>Theo mã</th></tr>${P.glass.map(g => `<tr><td>${esc(g.type)} ${esc(g.color)} ${fmt(g.thk, 1)} mm</td><td><b>${fmt(g.w, 1)} × ${fmt(g.h, 1)}</b></td><td>${g.qty}</td><td>${fmt(g.area, 3)}</td><td>${Object.entries(g.by).map(([k, v]) => esc(k) + ': ' + v).join(', ')}</td></tr>`).join('')}</table>` : ''}
+    <p style="margin-top:14px">Kiểm tra lại số đo, vật liệu và phụ kiện tại công trình trước khi gia công.</p></div>`], 'vat-tu-' + slug(CT.ten) + '.pdf');
+}
+function xuatKinh() { const P = project(CT.tk || [], cauHinh()), r = [['Công trình', CT.ten], [], ['Loại kính', 'Màu', 'Dày (mm)', 'Rộng (mm)', 'Cao (mm)', 'Số tấm', 'Diện tích (m2)', 'Theo mã']]; P.glass.forEach(g => r.push([g.type, g.color, g.thk, g.w, g.h, g.qty, phay(g.area), Object.entries(g.by).map(([k, v]) => k + ': ' + v).join('; ')])); guiFile(new Blob([csv(r)], { type: 'text/csv' }), 'phieu-kinh-' + slug(CT.ten) + '.csv'); }
+
+// ---------------------------------------------------------------- lệnh gọi từ giao diện
+window.TK = {
+  tab(k) { TAB = k; moCT(CT.id); },
+  moi(k) {
+    const ds = (CT.trang || []).map((p, i) => p.kind === 'mb' ? '' : `<div class="pg" onclick="TK.tao('${k}',${i})"><div class="im" style="${p.thumb ? 'background-image:url(' + p.thumb + ')' : ''}"></div><div class="nm">${esc(p.ten)}<small>${p.segs.filter(s => s.val).length} số đo</small></div></div>`).join('');
+    moModal(`<h2>Chọn trang khảo sát <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted">Ảnh, rộng × cao và 4 góc được lấy từ trang. Rộng × cao lấy theo nét kích thước ngang và đứng dài nhất đã có số đo.</div><div class="pages" style="margin:10px 0">${ds || '<div class="empty">Công trình chưa có trang ảnh.</div>'}</div><button class="btn full" onclick="TK.tao('${k}',-1)">Không dùng ảnh, nhập tay</button>`);
+  },
+  tao(k, i) {
+    dongModal(); const d = { id: null, code: '', loc: '', sets: 1, W: '', H: '', tpl: k === 'cua' ? 'lua4' : k === 'nt' ? 'tuao' : 'mep', p: k === 'dn' ? { items: [], routes: [], waste: 10 } : k === 'nt' ? { fin: 'Gỗ sồi' } : {}, pts: defPts() };
+    const pg = CT.trang[i]; if (pg) { const r = layTuTrang(d, pg); if (!r.ng || !r.dc) toast('Trang chưa đủ nét đo ngang và đứng: nhập rộng, cao bằng tay', 4000); }
+    moTK(d);
+  },
+  mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
+  dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
+  luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
+  mo3D, dong3D() { $('tk3').classList.remove('on'); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
+  gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
+  ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
+  layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
+  datP(k, v) { if (k === 'material') matF = v; D.p = { ...D.p, [k]: v }; veBang(); },
+  loc(x) { kindF = x; veBang(); },
+  mau(id) { const cu = tpl(D.tpl).kind; D.tpl = id; const kd = tpl(id).kind; if (D.p.frameSides == null && (kd === 'swing' || kd === 'fix')) D.p = { ...D.p, frameSides: 4 }; if (kd === 'furn' && cu !== 'furn') for (const k of ['fW', 'fH', 'fD', 'fX', 'fY', 'fZ']) delete D.p[k]; veBang(); },
+  datZ(vao) { const c = calc(D); D.p = { ...D.p, fZ: vao && c.F ? -c.F.D : 0 }; veBang(); },
+  xoay(k) { const p = { ...DEF, ...D.p }; D.p = k === 'frame' ? { ...D.p, frameFace: p.frameDepth, frameDepth: p.frameFace } : { ...D.p, leafFace: p.leafDepth, leafDepth: p.leafFace }; veBang(); },
+  cong(t) { hetTuyen(); mTool = t; veDN(); }, hetTuyen() { hetTuyen(); veDN(); },
+  hoanTac() { if (mRoute) { mRoute.pts.pop(); if (!mRoute.pts.length) { D.p.routes = D.p.routes.filter(r => r !== mRoute); mRoute = null; } } else if (mTool.startsWith('r:') && D.p.routes?.length) D.p.routes.pop(); else D.p.items?.pop(); veDN(); },
+  xoaTB(i) { D.p.items.splice(i, 1); veDN(); }, xoaTuyen(i) { if (D.p.routes[i] === mRoute) mRoute = null; D.p.routes.splice(i, 1); veDN(); },
+  datLai() { D.pts = defPts(); veStage(); },
+  async anhGhep() { const c = await anhGhep(D); if (c) c.toBlob(b => guiFile(b, (D.code || 'thiet-ke') + '-anh-ghep.jpg'), 'image/jpeg', .9); },
+  doiTrang() { const ds = (CT.trang || []).map((p, i) => p.kind === 'mb' ? '' : `<div class="pg" onclick="TK.doiSang(${i})"><div class="im" style="${p.thumb ? 'background-image:url(' + p.thumb + ')' : ''}"></div><div class="nm">${esc(p.ten)}</div></div>`).join(''); moModal(`<h2>Đổi trang khảo sát <button class="ib x" onclick="dongModal()">✕</button></h2><div class="muted">Thiết kế giữ nguyên, chỉ lấy lại ảnh, rộng, cao và 4 góc.</div><div class="pages" style="margin-top:10px">${ds}</div>`); },
+  async doiSang(i) { dongModal(); layTuTrang(D, CT.trang[i]); await taiAnhTK(D); veBang(); },
+  nhanBan() { const n = JSON.parse(JSON.stringify(D)); n.id = null; n.code = ''; moTK(n); toast('Bản sao chưa lưu'); },
+  xoa() { if (!confirm('Xóa thiết kế ' + D.code + '?')) return; CT.tk = (CT.tk || []).filter(x => x.id !== D.id); CT.sua = Date.now(); luu(); dongModal(); dongTK(); },
+  cfg(k, v) { const cf = cauHinh(); cf[k] = Math.max(0, +v || (k === 'barLen' ? 6000 : 0)); luu(); moCT(CT.id); },
+  xuatVT, xuatKinh
+};
+})();
