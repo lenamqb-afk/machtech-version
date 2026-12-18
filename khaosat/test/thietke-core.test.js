@@ -49,4 +49,11 @@ t('điện nước: cút, lơi, tê, cút ren tự nhận theo điểm nối; đ
   const q = n => (c.acc.find(a => a.name === n) || {}).qty;
   assert.strictEqual(q('Cút ren trong PPR D20'), 2); assert.strictEqual(q('Tê PPR D20'), 1); assert.strictEqual(q('Van chặn PPR D20'), 1); assert.strictEqual(q('Lơi 45° PVC D60'), 1);
 });
+t('ống gió vuông, tròn: côn thu, chạc ba, diện tích tôn, miệng gió', () => {
+  const c = T.calc({ W: 4000, H: 3000, tpl: 'mep', p: { waste: 10, items: [{ t: 'mgc', x: 3500, y: 2650, s: '600x300' }], routes: [
+    { t: 'gv', d: '600x300', pts: [[0, 2650], [2000, 2650]] }, { t: 'gv', d: '400x250', pts: [[2000, 2650], [3500, 2650]] }, { t: 'gt', d: 200, pts: [[1000, 2650], [1000, 1800]] }] } });
+  const f = k => c.joints.find(j => j.key === k).fit, q = n => (c.acc.find(a => a.name.startsWith(n)) || {}).qty;
+  assert.strictEqual(f('gio@2000,2650'), 'giam'); assert.strictEqual(f('gio@1000,2650'), 'te');
+  assert.strictEqual(q('Ống gió vuông 600×300 · tôn mạ kẽm 0,75'), 4); assert.strictEqual(q('Chạc ba ống gió 600×300/D200'), 1); assert.strictEqual(q('Miệng gió cấp 600×300'), 1);
+});
 console.log(n + ' bài kiểm tra đạt');
