@@ -115,6 +115,8 @@ function elevSvg(d, c, o = {}) {
   for (const L of c.leaves) {
     if (L.kind === 'swing') { const hg = L.hinge, xh = hg === 'L' ? L.x : L.x + L.w, xo = hg === 'L' ? L.x + L.w : L.x; s += `<polyline points="${xo},${L.y} ${xh},${L.y + L.h / 2} ${xo},${L.y + L.h}" fill="none" stroke="#ff6f59" stroke-width="${sw * 1.2}" ${(d.p?.swing || 'in') === 'in' ? `stroke-dasharray="${sw * 6} ${sw * 4}"` : ''}/>`;
       const hx = hg === 'L' ? L.x + L.w - c.p.leafFace / 2 : L.x + c.p.leafFace / 2; s += `<rect x="${hx - sw * 3}" y="${L.y + L.h * .48}" width="${sw * 6}" height="${L.h * .07}" rx="${sw * 2}" fill="#ff6f59"/>`; }
+    if (L.kind === 'awning') { s += `<polyline points="${L.x},${L.y + L.h} ${L.x + L.w / 2},${L.y} ${L.x + L.w},${L.y + L.h}" fill="none" stroke="#ff6f59" stroke-width="${sw * 1.2}"/>`;
+      s += `<rect x="${L.x + L.w / 2 - L.w * .06}" y="${L.y + L.h - c.p.leafFace / 2 - sw * 3}" width="${L.w * .12}" height="${sw * 6}" rx="${sw * 2}" fill="#ff6f59"/>`; }
     if (L.kind === 'slide') { const cy = L.y + L.h * .56, a = Math.min(L.w * .2, M * .06), cx = L.x + L.w / 2, dir = L.dir === 'L' ? -1 : 1; s += `<path d="M${cx - a} ${cy}H${cx + a}M${cx + dir * a - dir * a * .4} ${cy - a * .32}L${cx + dir * a} ${cy}L${cx + dir * a - dir * a * .4} ${cy + a * .32}" stroke="#ff6f59" stroke-width="${sw * 1.3}" fill="none"/>`; }
     if (!o.mini) s += `<text x="${L.x + L.w / 2}" y="${L.y + L.h * .2}" font-size="${M / 40}" font-family="Arial" text-anchor="middle" fill="${ink}">${L.no}</text>`;
   }
@@ -177,7 +179,8 @@ function veGhep(ctx, d, c, pts, Wp, Hp, sc = 1) {
   const poly = (x, y, w, h) => { const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => m(a / c.W, b / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
   for (const f of c.fills) { if (f.k === 'open') continue; poly(f.x, f.y, f.w, f.h); ctx.fillStyle = f.k === 'pano' ? 'rgba(150,160,156,.75)' : 'rgba(143,201,232,.4)'; ctx.fill(); }
   for (const b of c.bars) { const q = daGiacThanh(b, c).map(([a, bb]) => m(a / c.W, bb / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = b.kind === 'frame' ? '#e8ecea' : b.kind === 'bead' ? '#c4d8e2' : '#f4f6f5'; ctx.fill(); ctx.strokeStyle = '#1d2b28'; ctx.lineWidth = 1.2 * sc; ctx.stroke(); }
-  for (const L of c.leaves) { if (L.kind !== 'swing') continue; const xh = L.hinge === 'L' ? L.x : L.x + L.w, xo = L.hinge === 'L' ? L.x + L.w : L.x, A = m(xo / c.W, L.y / c.H), B = m(xh / c.W, (L.y + L.h / 2) / c.H), C = m(xo / c.W, (L.y + L.h) / c.H);
+  for (const L of c.leaves) { if (L.kind === 'awning') { const A = m(L.x / c.W, (L.y + L.h) / c.H), B = m((L.x + L.w / 2) / c.W, L.y / c.H), C = m((L.x + L.w) / c.W, (L.y + L.h) / c.H); ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.strokeStyle = '#ff6f59'; ctx.lineWidth = 3 * sc; ctx.stroke(); continue; }
+    if (L.kind !== 'swing') continue; const xh = L.hinge === 'L' ? L.x : L.x + L.w, xo = L.hinge === 'L' ? L.x + L.w : L.x, A = m(xo / c.W, L.y / c.H), B = m(xh / c.W, (L.y + L.h / 2) / c.H), C = m(xo / c.W, (L.y + L.h) / c.H);
     ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.strokeStyle = '#ff6f59'; ctx.lineWidth = 3 * sc; ctx.setLineDash((d.p?.swing || 'in') === 'in' ? [12 * sc, 8 * sc] : []); ctx.stroke(); ctx.setLineDash([]); }
   ctx.restore();
 }
@@ -257,15 +260,16 @@ function bangMau() {
   let h = '';
   if (k === 'cua') {
     h += '<div class="tkChips">' + ['Sắt hộp', 'Nhôm', 'Gỗ'].map(m => `<button class="${matF === m ? 'act' : ''}" onclick="TK.datP('material','${m}')">${m}</button>`).join('') + '</div>';
-    h += '<div class="tkChips">' + [['all', 'Tất cả'], ['swing', 'Mở quay'], ['slide', 'Lùa'], ['fix', 'Fix'], ['combo', 'Khung chung']].map(([x, l]) => `<button class="${kindF === x ? 'act' : ''}" onclick="TK.loc('${x}')">${l}</button>`).join('') + '</div>';
+    h += '<div class="tkChips">' + [['all', 'Tất cả'], ['swing', 'Mở quay'], ['awning', 'Mở hất'], ['slide', 'Lùa'], ['fix', 'Fix'], ['combo', 'Khung chung']].map(([x, l]) => `<button class="${kindF === x ? 'act' : ''}" onclick="TK.loc('${x}')">${l}</button>`).join('') + '</div>';
     h += '<div class="tkChips">' + FACES.map(([x, l]) => chip('face', x, l)).join('') + '</div>';
   } else h += '<div class="tkChips">' + Object.keys(FIN).map(x => `<button class="${p.fin === x ? 'act' : ''}" onclick="TK.datP('fin','${x}')"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:${FIN[x]}"></i>${x}</button>`).join('') + '</div>'
     + (k === 'nt' ? '<div class="tkChips">' + ['MDF chống ẩm phủ melamine', 'MFC phủ melamine', 'Plywood phủ laminate', 'Gỗ tự nhiên'].map(x => chip('vanLoai', x, x)).join('') + '</div><div class="tkChips">' + [15, 17, 18, 25].map(x => chip('vanDay', x, 'Ván ' + x + ' mm')).join('') + [3, 5, 8].map(x => chip('vanHau', x, 'Hậu ' + x)).join('') + '</div>' : '');
   h += '<div class="tkLib">' + LIB.filter(x => k === 'nt' ? x.kind === 'furn' : x.kind !== 'furn' && x.kind !== 'mep' && (kindF === 'all' || x.kind === kindF)).map(x => {
-    const dd = { W: x.kind === 'slide' ? (x.n >= 4 ? 3000 : x.n === 3 ? 2400 : 1800) : x.kind === 'combo' ? 2640 : x.kind === 'furn' ? 2600 : (x.n === 4 ? 2600 : x.n === 2 ? 1600 : 900), H: x.kind === 'combo' ? 2400 : x.kind === 'furn' ? 2600 : 2100, tpl: x.id, p: { ...D.p, frameSides: x.kind === 'swing' || x.kind === 'fix' ? 4 : 3, fW: 0, fH: 0, fX: 0, fY: -1, fZ: 0 } };
+    const dd = { W: x.kind === 'slide' ? (x.n >= 4 ? 3000 : x.n === 3 ? 2400 : 1800) : x.kind === 'combo' ? 2640 : x.kind === 'furn' ? 2600 : x.kind === 'awning' ? (x.n === 2 ? 1600 : 900) : (x.n === 4 ? 2600 : x.n === 2 ? 1600 : 900), H: x.kind === 'combo' ? 2400 : x.kind === 'furn' ? 2600 : x.kind === 'awning' ? (x.fix ? 1600 : 800) : 2100, tpl: x.id, p: { ...D.p, frameSides: x.kind === 'swing' || x.kind === 'fix' ? 4 : 3, fW: 0, fH: 0, fX: 0, fY: -1, fZ: 0 } };
     return `<button class="${D.tpl === x.id ? 'act' : ''}" onclick="TK.mau('${x.id}')">${elevSvg(dd, calc(dd), { mini: 1 })}${x.name}</button>`; }).join('') + '</div>';
   let dir = '';
   if (t.kind === 'swing' || t.kind === 'combo') { dir += `<label class="f">Hướng mở${t.kind === 'combo' ? ' cửa đi' : ''} · đứng ngoài nhìn vào</label>`; if (t.kind === 'combo' || t.n === 1) dir += `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Bản lề</span>${chip('hinge', 'L', 'Trái')}${chip('hinge', 'R', 'Phải')}</div>`; else dir += '<div class="muted">Bản lề hai bên.</div>'; dir += `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Chiều mở</span>${chip('swing', 'in', 'Vào trong')}${chip('swing', 'out', 'Ra ngoài')}</div>`; }
+  if (t.kind === 'awning') dir += `<div class="muted" style="margin:6px 0">Mở hất ra ngoài, bản lề chữ A hai cạnh đứng, tay nắm ở cạnh dưới. Ký hiệu chữ V ngược: đỉnh ở cạnh có bản lề (trên).</div>`;
   if (t.kind === 'slide' && !t.meet) dir += `<label class="f">Hướng lùa</label><div class="tkChips">${chip('slideDir', 'L', 'Về trái')}${chip('slideDir', 'R', 'Về phải')}</div>`;
   if (t.kind === 'combo') dir += `<label class="f">Khung chung</label><div class="tkChips"><span class="muted" style="align-self:center;width:62px">Cửa đi</span>${chip('doorSide', 'L', 'Bên trái')}${chip('doorSide', 'R', 'Bên phải')}</div>${t.part === 'win2' ? `<div class="tkChips"><span class="muted" style="align-self:center;width:62px">Sổ lùa</span>${chip('slideDir', 'L', 'Về trái')}${chip('slideDir', 'R', 'Về phải')}</div>` : ''}
    <div class="tk2"><div><label class="f">Rộng ô đi</label><input type="number" id="tp_doorW" value="${p.doorW}"></div><div><label class="f">Cao ô ${t.part === 'fix' ? 'fix' : 'cửa sổ'}</label><input type="number" id="tp_winH" value="${p.winH}"></div></div><label class="chk"><input type="checkbox" id="tp_mullionIncl" ${+p.mullionIncl ? 'checked' : ''}> Rộng ô đi đã gồm trụ chung</label>`;
@@ -283,12 +287,12 @@ function bangMau() {
   return h;
 }
 const PARAMS = [['color', 'Màu', ''], ['frameSides', 'Khung bao', [[3, '3 cạnh'], [4, '4 cạnh']], 'nocombo'], ['frameJoint', 'Góc khung bao', [[90, 'Thẳng 90°'], [45, 'Ghép 45°']], 'nocombo'], ['frameFace', 'Khung: mặt', 'n'], ['frameDepth', 'Khung: sâu', 'n'], ['leafFace', 'Cánh: mặt', 'n'], ['leafDepth', 'Cánh: sâu', 'n'], ['leafJoint', 'Góc cánh', [[45, 'Ghép 45°'], [90, 'Thẳng 90°']]],
-  ['overlap', 'Chồng mí', 'n', 'slide'], ['hDeduct', 'Trừ cao theo ray', 'n', 'slide'], ['sideGap', 'Khe biên', 'n', 'slide'], ['midGap', 'Khe giữa', 'n', 'slide'], ['gapSide', 'Hở 2 bên', 'n', 'swing'], ['gapTop', 'Hở trên', 'n', 'swing'], ['gapBottom', 'Hở dưới', 'n', 'swing'], ['gapMid', 'Khe giữa cánh', 'n', 'swing'],
+  ['overlap', 'Chồng mí', 'n', 'slide'], ['hDeduct', 'Trừ cao theo ray', 'n', 'slide'], ['sideGap', 'Khe biên', 'n', 'slide'], ['midGap', 'Khe giữa', 'n', 'slide'], ['gapSide', 'Hở 2 bên', 'n', 'swing'], ['gapTop', 'Hở trên', 'n', 'swing'], ['gapBottom', 'Hở dưới', 'n', 'swing'], ['gapMid', 'Khe giữa cánh', 'n', 'swingMid'], ['hatH', 'Cao ô hất (đến đố ngang)', 'n', 'hatfix'],
   ['rows', 'Số hàng ô', 'n', 'chiao'], ['cols', 'Số cột ô', 'n', 'chiao'], ['divW', 'Thanh chia: mặt', 'n', 'chiao'], ['divD', 'Thanh chia: sâu', 'n', 'chiao'], ['nanW', 'Nan: mặt', 'n', 'nan'], ['nanD', 'Nan: sâu', 'n', 'nan'], ['nanGap', 'Khe nan tối đa', 'n', 'nan'], ['panoThk', 'Dày pano', 'n', 'pano'],
   ['glassType', 'Loại kính', ''], ['glassColor', 'Màu kính', ''], ['glassThk', 'Dày kính', 'n'], ['glassGap', 'Hở kính mỗi mép', 'n'], ['beadW', 'Nẹp: rộng', 'n'], ['beadD', 'Nẹp: sâu', 'n'], ['beadFaces', 'Số mặt nẹp', 'n'], ['beadJoint', 'Góc nẹp', [[45, 'Ghép 45°'], [90, 'Thẳng 90°']]]];
 function thongSo() {
   const t = tpl(D.tpl), p = { ...DEF, ...D.p }, k = t.kind;
-  const show = g => !g || (g === 'slide' ? (k === 'slide' || (k === 'combo' && t.part === 'win2')) : g === 'swing' ? (k === 'swing' || k === 'combo') : g === 'nocombo' ? k !== 'combo' : p.face === g);
+  const show = g => !g || (g === 'slide' ? (k === 'slide' || (k === 'combo' && t.part === 'win2')) : g === 'swing' ? (k === 'swing' || k === 'combo' || k === 'awning') : g === 'swingMid' ? (k === 'swing' || k === 'combo') : g === 'hatfix' ? (k === 'awning' && !!t.fix) : g === 'nocombo' ? k !== 'combo' : p.face === g);
   return PARAMS.filter(x => show(x[3])).map(([key, l, ty]) => Array.isArray(ty) ? `<div><label class="f">${l}</label><select id="tp_${key}">${ty.map(([v, n]) => `<option value="${v}" ${String(p[key]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : `<div><label class="f">${l}</label><input type="${ty === 'n' ? 'number' : 'text'}" id="tp_${key}" value="${esc(p[key])}"></div>`).join('');
 }
 function ganNhap() {
@@ -498,6 +502,7 @@ async function pdfTK() {
   else { const P = project([d], DB.cfg.tk || {}); const g = {}; c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; });
     const info = [['Mẫu', c.t.name], ['Kích thước tổng', `${fmt(d.W)} × ${fmt(d.H)}`], ...c.dims.map(x => [(x.zone ? x.zone + ' – ' : '') + 'Cánh', `${x.n} × (${fmt(x.leafW, 1)} × ${fmt(x.leafH, 1)})`]), ['Khung bao', `${c.sides} cạnh, ${c.t.kind === 'combo' ? 90 : p.frameJoint}°, ${p.frameFace} × ${p.frameDepth}`], ['Khung cánh', `${p.leafJoint}°, ${p.leafFace} × ${p.leafDepth}`], ['Vật liệu', `${p.material} · ${p.color}`]];
     if (c.t.kind === 'slide' || c.t.part === 'win2') info.push(['Ray · chồng mí', `${c.t.tracks || 2} ray · chồng ${p.overlap} · trừ cao ${p.hDeduct} · khe biên ${p.sideGap} · khe giữa ${p.midGap}`]);
+    if (c.t.kind === 'awning') info.push(['Kiểu mở', 'Mở hất ra ngoài, bản lề chữ A'], ['Khe hở cánh', `2 bên ${p.gapSide} · trên ${p.gapTop} · dưới ${p.gapBottom}`]);
     if (c.t.kind === 'swing' || c.t.kind === 'combo') info.push(['Khe hở cánh', `2 bên ${p.gapSide} · trên ${p.gapTop} · dưới ${p.gapBottom} · giữa ${p.gapMid}`], ['Hướng mở (ngoài nhìn vào)', `${c.t.n > 1 && c.t.kind === 'swing' ? 'bản lề hai bên' : 'bản lề ' + (p.hinge === 'L' ? 'trái' : 'phải')}, ${p.swing === 'in' ? 'mở vào trong' : 'mở ra ngoài'}`]);
     if (c.combo) info.push(['Khung chung', `cửa đi ${p.doorSide === 'L' ? 'trái' : 'phải'}, ô đi ${fmt(c.combo.D)}${c.combo.incl ? ' (gồm trụ)' : ''}, ô bên ${fmt(c.combo.rest)} × ${fmt(c.combo.Hw)}, bệ ${fmt(c.combo.sill)}`]);
     if (c.glass.length) info.push(['Kính', `${p.glassType}, ${p.glassColor}, ${p.glassThk} mm, hở ${p.glassGap} mỗi mép`]);
@@ -988,7 +993,7 @@ window.TK = {
   layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
   datP(k, v) { if (k === 'material') matF = v; D.p = { ...D.p, [k]: v }; veBang(); },
   loc(x) { kindF = x; veBang(); },
-  mau(id) { const cu = tpl(D.tpl).kind; D.tpl = id; const kd = tpl(id).kind; if (D.p.frameSides == null && (kd === 'swing' || kd === 'fix')) D.p = { ...D.p, frameSides: 4 }; if (kd === 'furn' && cu !== 'furn') for (const k of ['fW', 'fH', 'fD', 'fX', 'fY', 'fZ']) delete D.p[k]; veBang(); },
+  mau(id) { const cu = tpl(D.tpl).kind; D.tpl = id; const kd = tpl(id).kind; if (D.p.frameSides == null && (kd === 'swing' || kd === 'fix' || kd === 'awning')) D.p = { ...D.p, frameSides: 4 }; if (kd === 'furn' && cu !== 'furn') for (const k of ['fW', 'fH', 'fD', 'fX', 'fY', 'fZ']) delete D.p[k]; veBang(); },
   datZ(vao) { const c = calc(D); D.p = { ...D.p, fZ: vao && c.F ? -c.F.D : 0 }; veBang(); },
   xoay(k) { const p = { ...DEF, ...D.p }; D.p = k === 'frame' ? { ...D.p, frameFace: p.frameDepth, frameDepth: p.frameFace } : { ...D.p, leafFace: p.leafDepth, leafDepth: p.leafFace }; veBang(); },
   cong(t) { hetTuyen(); mTool = t; veDN(); }, hetTuyen() { hetTuyen(); veDN(); },

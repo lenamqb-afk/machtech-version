@@ -6,6 +6,10 @@ const LIB=[
  {id:'quay1',name:'Mở quay 1 cánh',kind:'swing',n:1},
  {id:'quay2',name:'Mở quay 2 cánh',kind:'swing',n:2},
  {id:'quay4',name:'Mở quay 4 cánh',kind:'swing',n:4},
+ {id:'hat1',name:'Cửa sổ mở hất 1 cánh',kind:'awning',n:1},
+ {id:'hat2',name:'Cửa sổ mở hất 2 cánh',kind:'awning',n:2},
+ {id:'hat_fix',name:'Mở hất trên + fix dưới',kind:'awning',n:1,fix:1},
+ {id:'hat2_fix',name:'Hất 2 cánh trên + fix dưới',kind:'awning',n:2,fix:1},
  {id:'lua2',name:'Lùa 2 ray 2 cánh',kind:'slide',n:2,tracks:2,meet:false},
  {id:'lua4',name:'Lùa 2 ray 4 cánh',kind:'slide',n:4,tracks:2,meet:true},
  {id:'lua3x3',name:'Lùa 3 ray 3 cánh',kind:'slide',n:3,tracks:3,meet:false},
@@ -33,7 +37,7 @@ const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
  overlap:60,hDeduct:20,sideGap:0,midGap:0,slideDir:'R',
  gapSide:3,gapTop:3,gapBottom:5,gapMid:3,
  hinge:'R',swing:'in',
- doorW:827,mullionIncl:1,doorSide:'L',winH:1385,
+ doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,
  fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
 const tpl=id=>LIB.find(t=>t.id===id)||LIB[4];
 const num=v=>{const x=+v;return isFinite(x)?x:0};
@@ -106,6 +110,21 @@ function calc(d){
    for(let i=0;i<n;i++) leafAt({x:R.x+num(p.gapSide)+i*(lw+num(p.gapMid)),y:R.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:hinges[i],kind:'swing',zone},zone);
    out.dims.push({zone,leafW:lw,leafH:lh,n});
    acc('Bản lề',3*n,'cái',{note:'mặc định 3/cánh'});acc('Khóa tay nắm',1,'bộ');if(n>=2)acc('Chốt cánh',2*(n/2),'cái');
+   return;
+  }
+  if(kind==='awning'){
+   // cửa sổ mở hất: bản lề chữ A hai cạnh đứng, mở ra ngoài, tay nắm cạnh dưới
+   let RR=R;
+   if(t.fix){const hh=Math.min(Math.max(num(p.hatH),200),R.h-200-ff);RR={x:R.x,y:R.y,w:R.w,h:hh};
+    fbar('Đố ngang',R.w,90,90,'giữa',R.x,R.y+hh,R.w,ff);fillCell({x:R.x,y:R.y+hh+ff,w:R.w,h:R.h-hh-ff},'Ô fix',null,0)}
+   const cw=(RR.w-(n-1)*ff)/n;
+   for(let i=1;i<n;i++) fbar('Đố đứng',RR.h,90,90,'giữa',RR.x+i*cw+(i-1)*ff,RR.y,ff,RR.h);
+   const gs=num(p.gapSide),lw=cw-2*gs,lh=RR.h-num(p.gapTop)-num(p.gapBottom);
+   for(let i=0;i<n;i++) leafAt({x:RR.x+i*(cw+ff)+gs,y:RR.y+num(p.gapTop),w:lw,h:lh,z:0,hinge:'T',kind:'awning',zone:t.fix?'Ô hất':zone},t.fix?'Ô hất':zone);
+   out.dims.push({zone:t.fix?'Ô hất':zone,leafW:lw,leafH:lh,n});
+   const inch=lh<=300?8:lh<=380?10:lh<=460?12:lh<=560?14:lh<=660?16:lh<=760?18:lh<=900?20:22;
+   acc(`Bản lề chữ A ${inch}" (cửa hất)`,n,'cặp',{note:'2 cái/cánh, chọn theo cao cánh'});acc('Tay nắm cửa sổ',n,'cái');acc(lw>700?'Khóa đa điểm cửa sổ':'Chốt cửa sổ',n,lw>700?'bộ':'cái');
+   if(lh>1200||lw>1400) out.warn.push('Cánh hất lớn: kiểm tra tải bản lề chữ A, nên chia cánh nhỏ hơn');
    return;
   }
   // slide
@@ -416,11 +435,11 @@ function project(doors,opt={}){
 
 // Danh sách tem: mỗi chi tiết một tem, đánh số liên tục trong mã cửa
 // số tem (bộ 1) của từng chi tiết theo đúng thứ tự in tem
-const THU_TU={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
+const THU_TU={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Đố ngang':2,'Đố đứng':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
 function soTem(c){const ix=c.parts.map((q,i)=>i).sort((a,b)=>(THU_TU[c.parts[a].name]??9)-(THU_TU[c.parts[b].name]??9)||(+c.parts[a].leaf||0)-(+c.parts[b].leaf||0)||a-b),no=[];ix.forEach((i,k)=>no[i]=k+1);return no}
 function labels(d,c,prj){
  const sets=Math.max(1,num(d.sets)||1), out=[];let no=0;
- const order={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
+ const order={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Đố ngang':2,'Đố đứng':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
  const ps=[...c.parts].map((q,i)=>[q,i]).sort((a,b)=>(order[a[0].name]??9)-(order[b[0].name]??9)||(+a[0].leaf||0)-(+b[0].leaf||0)||a[1]-b[1]).map(x=>x[0]);
  for(let s=1;s<=sets;s++) for(const q of ps){no++;out.push({prj:prj||'',code:d.code||'',loc:d.loc||'',no,total:c.parts.length*sets,set:sets>1?`${s}/${sets}`:'',
   name:q.name+(q.zone?' · '+q.zone:''),leaf:q.leaf?'Cánh '+q.leaf:'Khung',edge:q.edge,len:q.len,prof:q.prof,ang:`${q.a1}° / ${q.a2}°`,mat:c.p.material,color:c.p.color})}
