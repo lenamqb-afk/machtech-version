@@ -51,7 +51,7 @@ function calc(d){
  const fprof=`${ff} × ${fd}`, lprof=`${lf} × ${ld}`, bw=num(p.beadW), bd=num(p.beadD), bprof=`${bw} × ${bd}`;
  // Một thanh: phần cắt + hình học (x,y,w,h trên mặt đứng; z = độ lệch theo chiều sâu, d = sâu)
  const bar=(o)=>{out.parts.push({name:o.name,zone:o.zone||'',group:o.group,prof:o.prof,len:r1(o.len),a1:o.a1,a2:o.a2,leaf:o.leaf||null,edge:o.edge||''});
-  out.bars.push({x:o.x,y:o.y,w:o.w,h:o.h,d:o.d,z:o.z||0,kind:o.kind,leaf:o.leaf||null,edge:o.edge})};
+  out.bars.push({x:o.x,y:o.y,w:o.w,h:o.h,d:o.d,z:o.z||0,kind:o.kind,leaf:o.leaf||null,edge:o.edge,name:o.name,len:r1(o.len),a1:o.a1,a2:o.a2,prof:o.prof,pi:out.parts.length-1})};
  const acc=(name,qty,unit,extra={})=>{if(qty>0)out.acc.push({name,qty,unit,...extra})};
  const fbar=(name,len,a1,a2,edge,x,y,w,h)=>bar({name,group:'hop',prof:fprof,len,a1,a2,edge,x,y,w,h,d:fd,z:0,kind:'frame'});
 
@@ -65,7 +65,7 @@ function calc(d){
     bar({name:'Nẹp ngang',zone,group:'nep',prof:bprof,len:hl,a1:bj,a2:bj,leaf,edge:'trên'+tag,x:c.x,y:c.y,w:c.w,h:bw,d:bd,z:fz,kind:'bead'});
     bar({name:'Nẹp ngang',zone,group:'nep',prof:bprof,len:hl,a1:bj,a2:bj,leaf,edge:'dưới'+tag,x:c.x,y:c.y+c.h-bw,w:c.w,h:bw,d:bd,z:fz,kind:'bead'});}};
   const glass=(c)=>{out.glass.push({type:p.glassType,color:p.glassColor,thk:num(p.glassThk),w:r1(c.w-2*g),h:r1(c.h-2*g),qty:1,leaf,zone});
-   out.fills.push({k:'glass',x:c.x,y:c.y,w:c.w,h:c.h,z,leaf})};
+   out.fills.push({k:'glass',x:c.x,y:c.y,w:c.w,h:c.h,z,leaf,gw:r1(c.w-2*g),gh:r1(c.h-2*g)})};
   if(cell.w<=0||cell.h<=0){out.warn.push('Ô kính âm, kiểm tra kích thước');return}
   if(p.face==='nan'){
    const nw=num(p.nanW), gap=Math.max(10,num(p.nanGap)), k=Math.max(1,Math.round((cell.w-gap)/(nw+gap)));
@@ -415,10 +415,13 @@ function project(doors,opt={}){
 }
 
 // Danh sách tem: mỗi chi tiết một tem, đánh số liên tục trong mã cửa
+// số tem (bộ 1) của từng chi tiết theo đúng thứ tự in tem
+const THU_TU={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
+function soTem(c){const ix=c.parts.map((q,i)=>i).sort((a,b)=>(THU_TU[c.parts[a].name]??9)-(THU_TU[c.parts[b].name]??9)||(+c.parts[a].leaf||0)-(+c.parts[b].leaf||0)||a-b),no=[];ix.forEach((i,k)=>no[i]=k+1);return no}
 function labels(d,c,prj){
  const sets=Math.max(1,num(d.sets)||1), out=[];let no=0;
  const order={'Bao đứng':0,'Bao ngang':1,'Trụ giữa':2,'Cánh đứng':3,'Cánh ngang':4,'Thanh chia đứng':5,'Thanh chia ngang':6,'Nan đứng':7,'Nẹp đứng':8,'Nẹp ngang':9};
- const ps=[...c.parts].sort((a,b)=>(order[a.name]??9)-(order[b.name]??9)||(+a.leaf||0)-(+b.leaf||0));
+ const ps=[...c.parts].map((q,i)=>[q,i]).sort((a,b)=>(order[a[0].name]??9)-(order[b[0].name]??9)||(+a[0].leaf||0)-(+b[0].leaf||0)||a[1]-b[1]).map(x=>x[0]);
  for(let s=1;s<=sets;s++) for(const q of ps){no++;out.push({prj:prj||'',code:d.code||'',loc:d.loc||'',no,total:c.parts.length*sets,set:sets>1?`${s}/${sets}`:'',
   name:q.name+(q.zone?' · '+q.zone:''),leaf:q.leaf?'Cánh '+q.leaf:'Khung',edge:q.edge,len:q.len,prof:q.prof,ang:`${q.a1}° / ${q.a2}°`,mat:c.p.material,color:c.p.color})}
  return out;
@@ -457,6 +460,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

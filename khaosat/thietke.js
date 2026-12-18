@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { calc, pack, project, labels, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
+const { calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
 const KTEN = { cua: 'cửa', nt: 'nội thất', dn: 'điện nước' };
@@ -24,6 +24,7 @@ css.textContent = `
 .tkLib{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.tkLib button{background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:6px;font-size:12px;cursor:pointer;line-height:1.25}
 .tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
 .tk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#tk3Lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#tk3Lab span{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#ffd84d;color:#111;border:1.5px solid #222;font:700 11px/19px Arial;text-align:center}#tk3Lab span.k{background:#e0f2fb}
 .tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkElev svg{width:100%;max-height:420px;display:block}
 .dnWrap{display:flex;gap:8px;align-items:stretch;margin-top:10px}.dnWrap .tkElev{flex:1;margin:0;min-width:0;display:flex;align-items:center}.dnWrap .tkElev svg{max-height:72vh}
 .dnBar{width:46px;flex:none;display:flex;flex-direction:column;gap:5px;max-height:72vh;min-height:300px;overflow-y:auto;background:var(--card2);border-radius:12px;padding:5px}.dnBar button{width:36px;min-height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink,#fff);font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;flex:none}.dnBar button.act{background:var(--acc);border-color:var(--acc);color:#111}.dnBar hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}.dnBar .dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 9px Arial;font-style:normal}.dnBar .ln{display:block;width:24px;height:4px;border-radius:2px}.dnBar small{font-size:9px;line-height:1;margin-top:2px}
@@ -35,9 +36,9 @@ css.textContent = `
 .tkTbl{width:100%;border-collapse:collapse;font-size:13px}.tkTbl td,.tkTbl th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.tkTbl th{color:var(--muted);font-weight:500}.tkTbl .n{text-align:right;white-space:nowrap}
 .tkTbl input{width:76px;padding:6px;text-align:right;font-size:15px}
 .tkCards{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}.tkCards div{flex:1 1 140px;background:var(--card2);border-radius:12px;padding:10px 12px;border-top:3px solid var(--acc)}.tkCards b{display:block;font-size:24px}.tkCards span{font-size:12px;color:var(--muted)}
-#tk3{position:fixed;inset:0;z-index:20;background:linear-gradient(#2a3543,#141a21);display:none}#tk3.on{display:block}#tk3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tk3{position:fixed;inset:0;z-index:20;background:linear-gradient(#f7fafb,#dfe7ea);display:none}#tk3.on{display:block}#tk3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #tk3 .bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;gap:6px;flex-wrap:wrap;background:linear-gradient(#000a,#0000);z-index:2}#tk3 .bar .btn{padding:7px 10px;font-size:13px}#tk3 .bar .btn.act{background:var(--acc);color:#111}
-#tk3 .leg{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:12px;color:#c9d4de;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:2}#tk3 .leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#tk3 .leg{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:12px;color:#2a3238;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:2}#tk3 .leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #tkSheet{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111;font:13px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:text}
 #tkSheet .pg{width:794px;height:1123px;padding:40px 44px;overflow:hidden;position:relative;background:#fff;border:0;border-radius:0;cursor:default}#tkSheet .auto{width:794px;padding:40px 44px;background:#fff}
 #tkSheet h1{font-size:22px;margin:0 0 4px}#tkSheet h2{font-size:16px;margin:12px 0 6px}#tkSheet table{width:100%;border-collapse:collapse;font-size:12px}#tkSheet th,#tkSheet td{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left;color:#111}
@@ -46,7 +47,7 @@ document.head.appendChild(css);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
  <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
-<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div class="leg" id="tk3Leg"></div></div>
+<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div class="leg" id="tk3Leg"></div></div>
 <div id="tkSheet" aria-hidden="true"></div><input type="file" id="tkFile" accept="image/*" hidden>`);
 
 // ---------------------------------------------------------------- gắn vào màn công trình
@@ -480,7 +481,7 @@ async function pdfTK() {
   if (!(await luuTK())) return; const d = D, c = calc(d), p = c.p, sets = +d.sets || 1, ten = `ban-ve-${slug(d.code)}-${slug(CT.ten)}.pdf`;
   toast('Đang dựng bản vẽ…', 8000);
   const el = await svgPng(elevSvg(d, c, { ink: '#111' })), comp = await anhGhep(d, 1600).catch(() => null), compU = comp ? comp.toDataURL('image/jpeg', .88) : null;
-  const a3 = await chup3D(d, 0).catch(() => null), x3 = c.mep ? null : await chup3D(d, 1);
+  const a3 = await chup3D(d, 0).catch(() => null), x3 = c.mep ? null : await chup3D(d, 1, !c.furn);
   const tong = c.mep ? 3 : 4;
   const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Mã: <b>${esc(d.code)}</b>${d.loc ? ' · Vị trí: <b>' + esc(d.loc) + '</b>' : ''} · ${sets} bộ · Đơn vị mm · ${new Date().toLocaleDateString('vi-VN')}</p>`;
   const ft = n => `<div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
@@ -502,7 +503,7 @@ async function pdfTK() {
     if (c.glass.length) info.push(['Kính', `${p.glassType}, ${p.glassColor}, ${p.glassThk} mm, hở ${p.glassGap} mỗi mép`]);
     pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG')}<img src="${el}" style="max-height:620px">${tb(info)}${ft(1)}</div>`,
       `<div class="pg">${hd('2 · PHỐI CẢNH')}${compU ? `<img src="${compU}" style="max-height:470px">` : '<p>Chưa có ảnh.</p>'}<h2>Mô hình 3D · ${esc(p.material)} ${esc(p.color)}</h2>${a3 ? `<img src="${a3}" style="max-height:${compU ? 380 : 720}px">` : ''}${ft(2)}</div>`,
-      `<div class="pg">${hd('3 · TÁCH RỜI')}${x3 ? `<img src="${x3}" style="max-height:700px">` : ''}<table style="margin-top:8px"><tr><th>Màu</th><th>Nhóm</th><th>Số lượng / bộ</th></tr>${Object.entries(g).map(([k, v]) => `<tr><td><span style="display:inline-block;width:14px;height:14px;background:${GCOL[k]};border-radius:3px"></span></td><td>${GTEN[k] || k}</td><td>${v}</td></tr>`).join('')}</table>${ft(3)}</div>`,
+      `<div class="auto">${hd('3 · TÁCH RỜI · ĐÁNH SỐ CHI TIẾT')}${x3 ? `<img src="${x3}" style="max-height:640px">` : ''}${bangTachRoi(c)}${ft(3)}</div>`,
       `<div class="pg">${hd('4 · SẢN XUẤT')}${bangCat(c)}<p>Tổng ${c.count} chi tiết/bộ, ${c.count * sets} tem. Thanh ghép 45° đo theo cạnh ngoài dài nhất.</p><h2>Vật tư cho ${sets} bộ (cây ${P.L} mm, mạch cưa ${P.k} mm)</h2><table><tr><th>Quy cách</th><th>Số đoạn</th><th>Dài thực (m)</th><th>Số cây</th></tr>${P.mats.map(m => `<tr><td>${esc(tenNhom(m))}</td><td>${m.count}</td><td>${fmt(m.total / 1000, 2)}</td><td><b>${m.nBars}</b></td></tr>`).join('')}</table>${P.acc.length ? `<h2>Phụ kiện</h2><table>${P.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${esc(a.unit)}</td><td>${a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || '')}</td></tr>`).join('')}</table>` : ''}<p style="margin-top:10px"><b>Lưu ý:</b> xác nhận số đo, vật liệu và phụ kiện tại công trình trước khi cắt.</p>${ft(4)}</div>`]; }
   await taoPDF(pages, ten);
 }
@@ -517,7 +518,30 @@ async function init3D() {
   V3.scene.add(new THREE.HemisphereLight(0xffffff, 0x88908d, .9)); const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(1, 1.4, 2); V3.scene.add(dl);
   V3.ctl = new THREE.OrbitControls(V3.cam, V3.r.domElement); V3.ctl.addEventListener('change', ve3); V3.ok = true; return true;
 }
-function ve3() { if (V3.ok) V3.r.render(V3.scene, V3.cam); }
+
+// thanh có đầu cắt 45° (ghép góc) hoặc 90° (cắt vuông): lăng trụ hình thang, cạnh ngoài dài nhất
+function thanhVat(b, color, kind, off, W, H, c, so) {
+  const dung = b.h >= b.w, t = dung ? b.w : b.h, L = dung ? b.h : b.w, e = String(b.edge || '').split(' ')[0];
+  let s = dung ? (e === 'trái' ? -1 : e === 'phải' ? 1 : 0) : (e === 'trên' ? 1 : e === 'dưới' ? -1 : 0);
+  if (!s) { const Lf = b.leaf ? c.leaves.find(x => x.no === b.leaf) : null, cx = Lf ? Lf.x + Lf.w / 2 : W / 2, cy = Lf ? Lf.y + Lf.h / 2 : H / 2; s = dung ? (b.x + b.w / 2 < cx ? -1 : 1) : (b.y + b.h / 2 < cy ? 1 : -1); }
+  const c1 = +b.a1 === 45 ? t : 0, c2 = +b.a2 === 45 ? t : 0, h2 = t / 2, l2 = L / 2;
+  const P = dung ? [[s * h2, l2], [s * h2, -l2], [-s * h2, -l2 + c2], [-s * h2, l2 - c1]] : [[-l2, s * h2], [l2, s * h2], [l2 - c2, -s * h2], [-l2 + c1, -s * h2]];
+  const sh = new THREE.Shape(); P.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(1, b.d), bevelEnabled: false }); geo.translate(0, 0, -Math.max(1, b.d) / 2);
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: .25 }), mesh = new THREE.Mesh(geo, m);
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: .5 })));
+  const base = new THREE.Vector3(b.x + b.w / 2 - W / 2, H / 2 - (b.y + b.h / 2), b.z); mesh.position.copy(base);
+  V3.items.push({ mesh, base, off, kind, mat: m, col: color, nhan: { so, ten: `${b.name} ${fmt(b.len, 1)} · ${b.a1}°/${b.a2}°` } }); V3.grp.add(mesh);
+}
+// nhãn số chi tiết khi tách rời: đổi toạ độ 3D sang màn hình
+function diemNhan(w, h) { const out = []; if (!V3.items) return out; for (const it of V3.items) { if (!it.nhan) continue; const p = it.mesh.position.clone().project(V3.cam); if (p.z > 1) continue; out.push({ x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h, ...it.nhan }); } return out; }
+// bảng chi tiết khớp số trên hình tách rời và số tem
+function bangTachRoi(c) { const so = soTem(c), rows = c.parts.map((q, i) => [so[i], q]).sort((a, b) => a[0] - b[0]); let nk = 0;
+  const gl = c.fills.filter(f => f.k === 'glass').map(f => `<tr><td><b>K${++nk}</b></td><td>Kính ${esc(c.p.glassType || '')} ${fmt(+c.p.glassThk, 1)} mm</td><td>${f.leaf ? 'Cánh ' + f.leaf : 'Khung'}</td><td></td><td></td><td><b>${fmt(f.gw, 1)} × ${fmt(f.gh, 1)}</b></td><td></td></tr>`).join('');
+  return `<table style="margin-top:8px;font-size:11px"><tr><th>Số</th><th>Chi tiết</th><th>Thuộc</th><th>Vị trí</th><th>Quy cách</th><th>Dài</th><th>Góc cắt</th></tr>${rows.map(([n, q]) => `<tr><td><b>${n}</b></td><td>${esc(q.name)}${q.zone ? ' · ' + esc(q.zone) : ''}</td><td>${q.leaf ? 'Cánh ' + q.leaf : 'Khung'}</td><td>${esc(q.edge || '')}</td><td>${esc(q.prof)}</td><td><b>${fmt(q.len, 1)}</b></td><td>${q.a1}° / ${q.a2}°</td></tr>`).join('')}${gl}</table><p>Số trên hình trùng số tem dán thanh. Đầu 45° ghép góc, đo theo cạnh ngoài dài nhất; đầu 90° cắt vuông.</p>`; }
+function veNhan3() { const el = $('tk3Lab'); if (!el) return; if (!V3.nhan || (V3.t || 0) < .5 || V3.c?.mep || V3.c?.furn) { el.innerHTML = ''; return; } const b = $('tk3Box');
+  el.innerHTML = diemNhan(b.clientWidth, b.clientHeight).map(n => `<span style="left:${n.x}px;top:${n.y}px" class="${String(n.so)[0] === 'K' ? 'k' : ''}">${n.so}</span>`).join(''); }
+function ve3() { if (V3.ok) { V3.r.render(V3.scene, V3.cam); veNhan3(); } }
 function co3(w, h) { V3.r.setSize(w, h, false); V3.cam.aspect = w / h; V3.cam.updateProjectionMatrix(); }
 const matCol = c => { const s = (c.p.color || '').toLowerCase(); return s.includes('trắng') ? '#e9ecea' : s.includes('ghi') || s.includes('bạc') ? '#8f9693' : s.includes('nâu') || s.includes('gỗ') || c.p.material === 'Gỗ' ? '#7a5233' : '#2b2f2e'; };
 function dung3D(d) {
@@ -535,15 +559,18 @@ function dung3D(d) {
         if (f.type === 'door' && f.hinge) mk(f.hinge === 'L' ? f.x + f.w - 50 : f.x + 30, f.y + f.h * .45, b.z + b.d + 18, 16, Math.min(200, f.h * .12), 25, 0x2a2a2a, 'front', o);
         if (f.type === 'drawer') mk(f.x + f.w * .35, f.y + f.h - Math.min(55, f.h * .3), b.z + b.d + 18, f.w * .3, 14, 25, 0x2a2a2a, 'front', o); } } }
   else { const mc = matCol(c), lc = {}; c.leaves.forEach(L => lc[L.no] = L);
-    const add = (x, y, w, h, dep, z, kind, leaf, glassK) => { const L = leaf ? lc[leaf] : null, ys = H - y - h, isG = kind === 'glass' || kind === 'pano'; let off = new THREE.Vector3(); const bx = x + w / 2 - W / 2, by = H / 2 - (y + h / 2);
+    const so = soTem(c); let nk = 0;
+    const add = (x, y, w, h, dep, z, kind, leaf, glassK, bar) => { const L = leaf ? lc[leaf] : null, ys = H - y - h, isG = kind === 'glass' || kind === 'pano'; let off = new THREE.Vector3(); const bx = x + w / 2 - W / 2, by = H / 2 - (y + h / 2);
       if (kind === 'frame') { const v = new THREE.Vector3(bx, by, 0); if (v.length() > 1) v.normalize(); off.copy(v.multiplyScalar(M * .08)); }
       else { const cx = L ? L.x + L.w / 2 - W / 2 : 0, cy = L ? H / 2 - (L.y + L.h / 2) : 0, v = new THREE.Vector3(bx - cx, by - cy, 0); if (v.length() > 1) v.normalize(); const zl = { leaf: 1, div: 1.7, nan: 1.7, bead: 2.4, glass: 3.4, pano: 3.4 }[kind] || 1, s = L ? (kind === 'leaf' ? L.w * .18 : L.w * .09) : 60; off.set(v.x * s, v.y * s, M * .32 * zl + (L?.track || 0) * 150); }
-      mk(x, ys, z - dep / 2, w, h, dep, isG ? (kind === 'glass' ? 0x9fd3ef : 0x9aa5a1) : mc, kind, off, kind === 'glass' ? .45 : 0, !isG); };
-    for (const b of c.bars) add(b.x, b.y, b.w, b.h, b.d, b.z, b.kind, b.leaf);
-    for (const f of c.fills) if (f.k !== 'open') add(f.x + 4, f.y + 4, f.w - 8, f.h - 8, f.k === 'glass' ? +c.p.glassThk : +c.p.panoThk * 4, f.z, f.k, f.leaf); }
+      if (bar) { thanhVat(bar, mc, kind, off, W, H, c, so[bar.pi]); return; }
+      mk(x, ys, z - dep / 2, w, h, dep, isG ? (kind === 'glass' ? 0x9fd3ef : 0x9aa5a1) : mc, kind, off, kind === 'glass' ? .45 : 0, !isG);
+      if (glassK) V3.items[V3.items.length - 1].nhan = { so: glassK.so, ten: glassK.ten }; };
+    for (const b of c.bars) add(b.x, b.y, b.w, b.h, b.d, b.z, b.kind, b.leaf, null, b);
+    for (const f of c.fills) if (f.k !== 'open') add(f.x + 4, f.y + 4, f.w - 8, f.h - 8, f.k === 'glass' ? +c.p.glassThk : +c.p.panoThk * 4, f.z, f.k, f.leaf, f.k === 'glass' ? { so: 'K' + (++nk), ten: `Kính ${fmt(f.gw, 1)} × ${fmt(f.gh, 1)}` } : null); }
   V3.scene.add(V3.grp); ap3();
   const g = {}; if (!c.furn) { c.bars.forEach(b => g[b.kind] = (g[b.kind] || 0) + 1); c.fills.forEach(f => { if (f.k !== 'open') g[f.k] = (g[f.k] || 0) + 1; }); }
-  $('tk3Leg').innerHTML = c.furn ? c.dims.map(x => `<span><i style="background:${FIN[c.p.fin]}"></i>${esc(x.label)} ${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}</span>`).join('') : Object.entries(g).map(([k, v]) => `<span><i style="background:${GCOL[k]}"></i>${GTEN[k] || k}: ${v}</span>`).join('');
+  $('tk3Leg').innerHTML = c.furn ? c.dims.map(x => `<span><i style="background:${FIN[c.p.fin]}"></i>${esc(x.label)} ${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}</span>`).join('') : Object.entries(g).map(([k, v]) => `<span>${GTEN[k] || k}: ${v}</span>`).join('') + '<span>· Tách rời: số trên thanh = số tem, K = tấm kính</span>';
 }
 
 // 3D điện nước, ống gió: ống đúng đường kính, cút uốn cong có đầu nong, tê, côn thu, van, cút ren, măng sông, bích ống gió, miệng gió
@@ -634,17 +661,23 @@ function dung3DMep(c, mk) {
   const g = {}; c.routes.forEach(r => { g[r.ten] = g[r.ten] || { col: MEPR[r.t].col, L: 0 }; g[r.ten].L += r.len; });
   $('tk3Leg').innerHTML = Object.entries(g).map(([n, x]) => `<span><i style="background:${x.col}"></i>${esc(n)}: ${fmt(x.L / 1000, 2)} m</span>`).join('') + ((c.joints || []).filter(j => j.fit !== 'none').length ? `<span>Phụ kiện nối: ${(c.joints || []).filter(j => j.fit !== 'none').length}</span>` : '');
 }
-function ap3() { const t = V3.t || 0; for (const it of V3.items || []) { it.mesh.position.copy(it.base).addScaledVector(it.off, t); if (!V3.c.furn && it.kind !== 'glass' && it.kind !== 'pano') it.mat.color.set(t > .5 ? GCOL[it.kind] || it.col : it.col); } ve3(); }
+function ap3() { const t = V3.t || 0; for (const it of V3.items || []) { it.mesh.position.copy(it.base).addScaledVector(it.off, t); if (!V3.c.furn && !V3.c.mep && it.kind !== 'glass' && it.kind !== 'pano') it.mat.color.set(it.col); } ve3(); }
 // ống, thiết bị điện nước: canh khung theo phần đã vẽ, không theo cả bức tường
 function hopMep() { const b = new THREE.Box3(), tuong = new Set((V3.items || []).filter(i => i.kind === 'wall').map(i => i.mesh)); V3.grp.children.forEach(o => { if (!tuong.has(o)) b.expandByObject(o); }); if (b.isEmpty()) b.setFromObject(V3.grp); const s = b.getSize(new THREE.Vector3()), m = Math.max(s.x, s.y) * .15 + 150; b.expandByVector(new THREE.Vector3(m, m, 0)); return b; }
 function goc3() { if (!V3.grp || !V3.c?.ok) return; const M = Math.max(V3.c.W, V3.c.H), bx = V3.c.mep ? hopMep() : new THREE.Box3().setFromObject(V3.grp), ctr = bx.getCenter(new THREE.Vector3()), r = bx.getBoundingSphere(new THREE.Sphere()).radius, dir = (V3.t > .5 ? new THREE.Vector3(.85, .3, 1) : new THREE.Vector3(.45, .2, 1)).normalize(), fov = V3.cam.fov * Math.PI / 180, asp = Math.max(.5, Math.min(1, V3.cam.aspect));
   V3.cam.position.copy(ctr).addScaledVector(dir, r / Math.sin(fov / 2) / asp * .92); V3.ctl.target.copy(ctr); V3.cam.near = M / 100; V3.cam.far = M * 30; V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
-async function chup3D(d, x) { if (!(await init3D())) return null; dung3D(d); V3.t = x; ap3(); co3(1400 / V3.r.getPixelRatio(), 1000 / V3.r.getPixelRatio()); goc3(); const u = V3.r.domElement.toDataURL('image/png'); return u; }
+async function chup3D(d, x, nhan) { if (!(await init3D())) return null; dung3D(d); V3.t = x; ap3(); co3(1400 / V3.r.getPixelRatio(), 1000 / V3.r.getPixelRatio()); goc3();
+  if (!nhan) return V3.r.domElement.toDataURL('image/png');
+  const src = V3.r.domElement, cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(src, 0, 0);
+  const k = cv.width / 1400; g.font = `700 ${Math.round(17 * k)}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  diemNhan(cv.width, cv.height).forEach(n => { const r = (String(n.so).length > 2 ? 17 : 14) * k; g.beginPath(); g.arc(n.x, n.y, r, 0, 7); g.fillStyle = String(n.so)[0] === 'K' ? '#e0f2fb' : '#ffd84d'; g.fill(); g.lineWidth = 2 * k; g.strokeStyle = '#222'; g.stroke(); g.fillStyle = '#111'; g.fillText(n.so, n.x, n.y + k); });
+  return cv.toDataURL('image/jpeg', .92); }
 async function mo3D() {
-  if (!(await init3D())) return; $('tk3').classList.add('on'); $('tk3X').style.display = kindOf(D) === 'dn' ? 'none' : ''; const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; nut3(); ap3(); goc3();
+  if (!(await init3D())) return; $('tk3').classList.add('on'); $('tk3X').style.display = kindOf(D) === 'dn' ? 'none' : ''; const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; V3.dich = 0; if (V3.nhan == null) V3.nhan = true; nut3(); ap3(); goc3();
 }
+function nhan3D() { V3.nhan = !V3.nhan; if (V3.nhan && !V3.dich) no3D(1); else { nut3(); ve3(); } }
 function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
-function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); }
+function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); $('tk3N').classList.toggle('act', !!V3.nhan); $('tk3N').style.display = V3.c && !V3.c.mep && !V3.c.furn ? '' : 'none'; }
 addEventListener('resize', () => { if ($('tk3').classList.contains('on')) { const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); ve3(); } });
 
 // ---------------------------------------------------------------- tem QR
@@ -943,7 +976,7 @@ window.TK = {
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
-  mo3D, dong3D() { $('tk3').classList.remove('on'); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
+  nhan3D, mo3D, dong3D() { $('tk3').classList.remove('on'); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
   gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
   ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
   layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
