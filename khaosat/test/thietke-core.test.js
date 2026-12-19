@@ -102,4 +102,11 @@ t('vân gỗ: cánh giữ vân dọc theo khổ 2440, quay vân từng chi tiế
   const c2 = T.calc({ ...d, p: { ...d.p, vanXoay: { ['Cánh|' + p0.w + '|' + p0.h]: 1 } } }); assert.strictEqual(c2.panels.find(x => x.name === 'Cánh' && x.w === p0.w && x.h === p0.h).gr, 'w');
   assert.ok(T.calc({ ...d, p: { ...d.p, fin: 'Trắng' } }).panels.every(x => !x.gr));
 });
+t('tủ lavabo treo + tủ gương: chậu khoang giữa, cánh gương, bỏ tủ gương khi cao 0', () => {
+  const c = T.calc({ W: 1200, H: 2700, tpl: 'lavabo' });
+  assert.ok(c.acc.some(a => a.name === 'Chậu lavabo + vòi')); assert.strictEqual(c.acc.find(a => a.name === 'Cánh gương').qty, 3);
+  assert.strictEqual(c.boxes.find(b => b.role === 'body').y, 350);
+  const c0 = T.calc({ W: 1200, H: 2700, tpl: 'lavabo', p: { gH: 0, tb: { 1: '' } } });
+  assert.strictEqual(c0.boxes.filter(b => b.role === 'body').length, 1); assert.ok(!c0.acc.some(a => /Chậu/.test(a.name)));
+});
 console.log(n + ' bài kiểm tra đạt');
