@@ -109,4 +109,9 @@ t('tủ lavabo treo + tủ gương: chậu khoang giữa, cánh gương, bỏ t�
   const c0 = T.calc({ W: 1200, H: 2700, tpl: 'lavabo', p: { gH: 0, tb: { 1: '' } } });
   assert.strictEqual(c0.boxes.filter(b => b.role === 'body').length, 1); assert.ok(!c0.acc.some(a => /Chậu/.test(a.name)));
 });
+t('tủ lavabo nhựa: hậu nhựa 8, bản lề inox', () => {
+  const c = T.calc({ W: 1000, H: 2700, tpl: 'lavabo', p: { vanLoai: 'Nhựa PVC Picomat', vanDay: 18 } });
+  assert.ok(c.panels.some(x => x.name === 'Hậu' && x.mat === 'Nhựa PVC' && x.t === 8)); assert.ok(c.panels.some(x => x.mat === 'Nhựa PVC Picomat' && x.t === 18));
+  assert.ok(c.acc.some(a => a.name === 'Bản lề giảm chấn inox 304'));
+});
 console.log(n + ' bài kiểm tra đạt');

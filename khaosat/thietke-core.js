@@ -438,10 +438,10 @@ function bocVan(out,p){
  const add=(name,w,h,qty,o={})=>{w=R(w);h=R(h);if(w<=0||h<=0||qty<=0)return;
   // chi tiết lớn hơn khổ tấm → chia đều thành nhiều mảnh ghép nối
   if(!((w<=LW&&h<=LH)||(w<=LH&&h<=LW))){let best=null;for(const [A,B] of [[LW,LH],[LH,LW]]){const n=Math.ceil(w/A),m=Math.ceil(h/B);if(!best||n*m<best.n*best.m)best={n,m}}
-   const ow=o.band&&w>0?o.band/(2*w+2*h):0; return add(name+' (ghép '+best.n*best.m+')',w/best.n,h/best.m,qty*best.n*best.m,{...o,band:o.band?R(o.band/(best.n*best.m)):0})}const t=o.t||T, mat=o.hau?'HDF':(o.mat||loai);
+   const ow=o.band&&w>0?o.band/(2*w+2*h):0; return add(name+' (ghép '+best.n*best.m+')',w/best.n,h/best.m,qty*best.n*best.m,{...o,band:o.band?R(o.band/(best.n*best.m)):0})}const nhua=/^Nhựa/.test(loai), t=o.hau&&nhua?Math.max(o.t||0,8):(o.t||T), mat=o.hau?(nhua?'Nhựa PVC':'HDF'):(o.mat||loai);
   let gr=o.hau||!coVan?'':(o.gr||'w'); if(gr&&VX[name+'|'+w+'|'+h])gr=gr==='w'?'h':'w';
   const vs=Array(qty).fill(o.vt||o.khoi||''), k=[name,w,h,t,mat,o.band||0,o.khoi||'',gr].join('|'), e=P.find(x=>x.k===k); if(e){e.qty+=qty;e.vts.push(...vs)} else P.push({k,name,w,h,t,mat,mau:o.hau?'trắng':mau,qty,band:o.band||0,khoi:o.khoi||'',gr,vts:vs})};
- const pk={};const phu=(n,q,u='cái',o={})=>{if(q>0)pk[n]=pk[n]?{...pk[n],qty:pk[n].qty+q}:{name:n,qty:q,unit:u,grp:'ntpk',...o}};
+ const pk={};const phu=(n,q,u='cái',o={})=>{if(/^Nhựa/.test(loai)&&n==='Bản lề giảm chấn')n='Bản lề giảm chấn inox 304';if(q>0)pk[n]=pk[n]?{...pk[n],qty:pk[n].qty+q}:{name:n,qty:q,unit:u,grp:'ntpk',...o}};
  const TEN={body:'Thùng',kick:'Chân',shelf:'Kệ treo',panel:'Tấm CNC'};
  const sub=out.t&&out.t.sub, KH=p.kh||{};
  const tenKhoi=(b,ib)=>b.fk?(sub==='bep'?(b.fk==='U'?'Tủ trên':'Tủ dưới'):sub==='lavabo'?(b.fk==='U'?'Tủ gương':'Tủ lavabo'):(b.fk==='U'?'Tủ áo trên':'Tủ áo')):(TEN[b.role]||b.role)+' '+(ib+1);
