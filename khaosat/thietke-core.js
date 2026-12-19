@@ -50,7 +50,7 @@ const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
  gapSide:3,gapTop:3,gapBottom:5,gapMid:3,
  hinge:'R',swing:'in',
  doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,foldSide:'L',leafRatio:62,pivotOff:200,
- fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',drawerBays:'',lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
+ fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',drawerBays:'',mat:null,tb:null,lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
 const tpl=id=>LIB.find(t=>t.id===id)||LIB[4];
 const num=v=>{const x=+v;return isFinite(x)?x:0};
 const r1=x=>Math.round(x*10)/10;
@@ -232,6 +232,21 @@ function calc(d){
  return out;
 }
 
+// Mặt từng khoang. Mã: canh (tự 1/2 cánh), c1, c2, n1/n2/n3 (cánh lật ngang 1/2/3 tầng), kinh (cánh kính), nk (ngăn kéo), mo (ô mở), treo (cánh + thanh treo), hut (máy hút mùi)
+const MAT={canh:'Cánh',c1:'1 cánh',c2:'2 cánh',n1:'Cánh lật',n2:'2 cánh ngang',n3:'3 cánh ngang',kinh:'Cánh kính',nk:'Ngăn kéo',mo:'Ô mở',treo:'Thanh treo',hut:'Máy hút mùi'};
+function matKhoang(sub,fk,n,p){const a=((p.mat||{})[fk]||[]).slice(0,n), NK=fk==='L'?nkBays(sub,n,p.drawerBays):[];
+ return Array.from({length:n},(_,i)=>MAT[a[i]]?a[i]:NK.includes(i)?'nk':sub==='tuao'?'c1':'canh')}
+function matBay(b,code,x,y,w,h,i,p,sub){const hg=i%2?'R':'L', nd=w=>Math.max(w>520?2:1,Math.ceil(w/600)), dr=(n,dh)=>{for(let k=0;k<n;k++)b.fronts.push({type:'drawer',x,y:y+k*dh,w,h:dh})};
+ const dd=(n,o={})=>{const dw=w/n;for(let k=0;k<n;k++)b.fronts.push({type:'door',x:x+k*dw,y,w:dw,h,hinge:n===1?hg:(k%2?'R':'L'),...o})};
+ if(code==='nk'){const n=Math.max(1,Math.round(num(p.drawers))||2); if(sub==='tuao'){const dh=200;dr(n,dh);b.fronts.push({type:'door',x,y:y+n*dh,w,h:h-n*dh,hinge:hg})} else dr(n,h/n); return}
+ if(code==='mo'){b.fronts.push({type:'open',x,y,w,h});return}
+ if(code==='hut'){b.fronts.push({type:'hood',x,y,w,h});return}
+ if(code==='c1')return dd(1); if(code==='c2')return dd(2);
+ if(/^n[123]$/.test(code)){const n=+code[1], dh=h/n;for(let k=0;k<n;k++)b.fronts.push({type:'door',x,y:y+k*dh,w,h:dh,hinge:'T',lift:1});return}
+ if(code==='kinh')return dd(nd(w),{glass:1});
+ if(code==='treo'){dd(nd(w));b.fronts.push({type:'rail',x,y:y+h-280,w,h:0});return}
+ dd(nd(w));
+}
 // Chia bề rộng khoang: "600 600 900" hoặc "600, *, *" (* hay 0 = tự chia phần còn lại). Trống = chia đều n khoang.
 function chiaKhoang(fw,n,spec,warn,ten){
  const a=String(spec||'').trim().split(/[\s,;x×+]+/).filter(Boolean);
@@ -259,24 +274,21 @@ function calcFurn(d,t,p,W,H){
   case 'tuao':{const fh=num(p.fH)>0?Math.min(num(p.fH),H):H, D=num(p.fD)||600, y0=yAuto(0), kick=80;
    const topH=num(p.topH)>=0?num(p.topH):(fh>2300?Math.round(fh*.18):0), bays0=Math.max(1,Math.round(num(p.bays))||Math.round(fw/550)||1), BW=chiaKhoang(fw,bays0,p.bayW,out.warn,'Tủ áo'), bays=BW.length, BX=xKhoang(X,BW);
    box({role:'kick',x:X+40,y:y0,z:Z,w:fw-80,h:kick,d:D-60});
-   const mh=fh-kick-topH, my=y0+kick, m=box({role:'body',x:X,y:my,z:Z,w:fw,h:mh,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:2});
+   const mh=fh-kick-topH, my=y0+kick, m=box({role:'body',x:X,y:my,z:Z,w:fw,h:mh,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',fk:'L',shelves:2});
    if(p.doorType==='lua') doors(m,X,my,fw,mh,Math.max(2,num(p.slide)||2),'slide');
-   else { const NK=nkBays('tuao',bays,p.drawerBays); for(let i=0;i<bays;i++){const bx=BX[i], bw=BW[i], dr=NK.includes(i)?Math.max(0,Math.round(num(p.drawers))):0, dh=200;
-    for(let k=0;k<dr;k++) m.fronts.push({type:'drawer',x:bx,y:my+k*dh,w:bw,h:dh});
-    m.fronts.push({type:'door',x:bx,y:my+dr*dh,w:bw,h:mh-dr*dh,hinge:i%2?'R':'L'})} }
-   if(topH>0){const tb=box({role:'body',x:X,y:my+mh,z:Z,w:fw,h:topH,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:0});for(let i=0;i<bays;i++) doors(tb,BX[i],my+mh,BW[i],topH,1,'door',i%2?'R':'L')}
+   else { const MK=matKhoang('tuao','L',bays,p); for(let i=0;i<bays;i++) matBay(m,MK[i],BX[i],my,BW[i],mh,i,p,'tuao'); }
+   if(topH>0){const tb=box({role:'body',x:X,y:my+mh,z:Z,w:fw,h:topH,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',fk:'U',shelves:0}), MU=((p.mat||{}).U||[]); for(let i=0;i<bays;i++) matBay(tb,MAT[MU[i]]?MU[i]:'c1',BX[i],my+mh,BW[i],topH,i,p,'tuao')}
    if(y0+fh>H+1) out.warn.push('Tủ cao hơn ô tham chiếu');
    out.dims.push({label:'Tủ áo',w:fw,h:fh,d:D,n:bays,note:`${bays} khoang${p.bayW?' ('+BW.map(Math.round).join(' + ')+')':''}${topH?', tủ trên cao '+topH:''}${p.doorType==='lua'?', cánh lùa':''}`});out.F={W:fw,H:fh,D,X,Y:y0,Z};break}
   case 'bep':{const D=num(p.fD)||580, kick=100, lh=num(p.lowH)||810, upY=num(p.upY)||1450, upH=Math.min(num(p.upH)||700,H-upY), upD=350;
    const mods0=Math.max(1,Math.round(num(p.bays))||Math.round(fw/600)||1), LW=chiaKhoang(fw,mods0,p.bayW,out.warn,'Tủ dưới'), mods=LW.length, LX=xKhoang(X,LW);
    const UW=String(p.upBayW||'').trim()?chiaKhoang(fw,mods,p.upBayW,out.warn,'Tủ trên'):LW, UX=xKhoang(X,UW);
    box({role:'kick',x:X,y:0,z:Z,w:fw,h:kick,d:D-50});
-   const lb=box({role:'body',x:X,y:kick,z:Z,w:fw,h:lh-kick,d:D,bays:mods,bayW:String(p.bayW||'').trim()?LW:null,ws:LW,bk:'bayW',shelves:1});
+   const lb=box({role:'body',x:X,y:kick,z:Z,w:fw,h:lh-kick,d:D,bays:mods,bayW:String(p.bayW||'').trim()?LW:null,ws:LW,bk:'bayW',fk:'L',shelves:1});
    box({role:'counter',x:X,y:lh,z:Z,w:fw,h:30,d:D+30});
-   const NK=nkBays('bep',mods,p.drawerBays); for(let i=0;i<mods;i++){const bx=LX[i],mw=LW[i],n=Math.round(num(p.drawers));
-    if(NK.includes(i)&&n>0){const dh=(lh-kick)/n;for(let k=0;k<n;k++) lb.fronts.push({type:'drawer',x:bx,y:kick+k*dh,w:mw,h:dh})}
-    else doors(lb,bx,kick,mw,lh-kick,Math.max(mw>520?2:1,Math.ceil(mw/600)),'door',i%2?'R':'L')}
-   if(upH>100){const ub=box({role:'body',x:X,y:upY,z:Z,w:fw,h:upH,d:upD,bays:UW.length,bayW:String(p.bayW||'').trim()||String(p.upBayW||'').trim()?UW:null,ws:UW,bk:'upBayW',shelves:1});for(let i=0;i<UW.length;i++) doors(ub,UX[i],upY,UW[i],upH,Math.max(UW[i]>520?2:1,Math.ceil(UW[i]/600)),'door',i%2?'R':'L')}
+   const ML=matKhoang('bep','L',mods,p); for(let i=0;i<mods;i++) matBay(lb,ML[i],LX[i],kick,LW[i],lh-kick,i,p,'bep');
+   const TB=(p.tb||{}); for(let i=0;i<mods;i++) if(TB[i]==='chau'||TB[i]==='bep') out.dev=(out.dev||[]).concat({t:TB[i],x:LX[i],w:LW[i],y:lh+30});
+   if(upH>100){const ub=box({role:'body',x:X,y:upY,z:Z,w:fw,h:upH,d:upD,bays:UW.length,bayW:String(p.bayW||'').trim()||String(p.upBayW||'').trim()?UW:null,ws:UW,bk:'upBayW',fk:'U',shelves:1}), MU=matKhoang('bep','U',UW.length,p); for(let i=0;i<UW.length;i++) matBay(ub,MU[i],UX[i],upY,UW[i],upH,i,p,'bep')}
    if(upY+(num(p.upH)||700)>H) out.warn.push('Tủ trên vượt chiều cao, đã cắt bớt');
    out.dims.push({label:'Tủ dưới',w:fw,h:lh+30,d:D,n:mods,note:'mặt đá 30, chân 100'+(p.bayW?'; khoang dưới '+LW.map(Math.round).join(' + '):'')},{label:'Tủ trên',w:fw,h:upH,d:upD,n:UW.length,note:'đáy cách sàn '+upY+(String(p.upBayW||'').trim()?'; khoang trên '+UW.map(Math.round).join(' + '):'')});
    out.F={W:fw,H:upY+upH,D,X,Y:0,Z};break}
@@ -416,13 +428,17 @@ function bocVan(out,p){
   if(b.role==='slat'){const k=R(b.w)+'×'+R(b.d)+'|'+R(b.h), e=lam.find(x=>x.k===k); if(e)e.qty++; else lam.push({k,name:'Thanh lam',w:R(b.w),d:R(b.d),len:R(b.h),qty:1,mau})}
   let lua=0;
   for(const f of b.fronts){
-   if(f.type==='door'||f.type==='slide'){add(f.type==='slide'?'Cánh lùa':'Cánh',f.w-3,f.h-3,1,{band:R(2*(f.w-3)+2*(f.h-3)),khoi});phu('Tay nắm',1);
-    if(f.type==='door')phu('Bản lề giảm chấn',f.h<=900?2:f.h<=1600?3:4);else lua=1}
+   if(f.type==='door'&&f.glass){phu('Cánh khung nhôm kính',1,'cánh',{size:`${R(f.w-3)} × ${R(f.h-3)}`});phu('Tay nắm',1);phu('Bản lề giảm chấn',f.h<=900?2:f.h<=1600?3:4);continue}
+   if(f.type==='door'||f.type==='slide'){add(f.type==='slide'?'Cánh lùa':f.lift?'Cánh lật':'Cánh',f.w-3,f.h-3,1,{band:R(2*(f.w-3)+2*(f.h-3)),khoi});phu('Tay nắm',1);
+    if(f.type==='door'){const hd=f.lift?f.w:f.h;phu('Bản lề giảm chấn',hd<=900?2:hd<=1600?3:4);if(f.lift)phu('Tay nâng cánh lật',2,'cái')}else lua=1}
+   if(f.type==='rail')phu('Thanh treo quần áo',Math.round(f.w)/1000,'m');
+   if(f.type==='hood')phu('Máy hút mùi',1,'cái',{size:R(f.w)+' mm'});
    if(f.type==='drawer'){const ih=Math.max(60,f.h-60), iw=Math.max(100,f.w-2*T-26), dd=Math.max(200,Math.floor((b.d-60)/50)*50);
     add('Mặt hộc kéo',f.w-3,f.h-3,1,{band:R(2*(f.w-3)+2*(f.h-3)),khoi}); add('Hông hộc',dd,ih,2,{band:dd,khoi}); add('Đầu hộc',iw-2*T,ih,2,{band:R(iw-2*T),khoi});
     add('Đáy hộc',iw,dd,1,{t:TB,hau:1,khoi}); phu('Tay nắm',1); phu('Ray hộc kéo '+dd+' mm',1,'bộ')}}
   if(lua) phu('Bộ ray cửa lùa tủ',1,'bộ',{size:R(b.w)+' mm'});
  });
+ (out.dev||[]).forEach(d=>phu(d.t==='chau'?'Chậu rửa + vòi':'Bếp nấu âm',1,'bộ'));
  const band=P.reduce((s,x)=>s+x.band*x.qty,0); if(band) phu('Nẹp chỉ cạnh '+mau,Math.ceil(band*1.1/100)/10,'m',{note:'đã cộng hao hụt 10%'});
  Object.values(pk).forEach(a=>acc.push(a));
 }
@@ -540,6 +556,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={nkBays,calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={MAT,matKhoang,nkBays,calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

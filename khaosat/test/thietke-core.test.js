@@ -71,4 +71,12 @@ t('ngăn kéo chuyển sang khoang khác, bỏ hẳn', () => {
   assert.deepStrictEqual([...new Set(dr({ bayW: '865 350 * * *', drawerBays: '3' }))], [1215]);
   assert.strictEqual(dr({ drawerBays: '-' }).length, 0);
 });
+t('mặt khoang: cánh ngang, kính, hút mùi, chậu rửa, thanh treo', () => {
+  const c = T.calc({ W: 3953, H: 2710, tpl: 'bep', p: { bayW: '865 350 * * *', mat: { U: ['n2', 'kinh', 'hut'] }, tb: { 2: 'bep', 4: 'chau' } } });
+  const ub = c.boxes.filter(b => b.role === 'body')[1];
+  assert.strictEqual(ub.fronts.filter(f => f.lift).length, 2); assert.ok(ub.fronts.some(f => f.glass)); assert.ok(ub.fronts.some(f => f.type === 'hood'));
+  ['Tay nâng cánh lật', 'Cánh khung nhôm kính', 'Máy hút mùi', 'Chậu rửa + vòi', 'Bếp nấu âm'].forEach(n => assert.ok(c.acc.some(a => a.name === n), n));
+  assert.ok(c.panels.some(x => x.name === 'Cánh lật'));
+  const ta = T.calc({ W: 2400, H: 2600, tpl: 'tuao', p: { mat: { L: ['treo'] } } }); assert.ok(ta.acc.some(a => a.name === 'Thanh treo quần áo'));
+});
 console.log(n + ' bài kiểm tra đạt');
