@@ -86,4 +86,11 @@ t('khe cánh trên/dưới/giữa, cánh trùm, hút mùi âm', () => {
   assert.ok(ub.fronts.some(f => f.type === 'hoodin')); assert.ok(c.acc.some(a => a.name === 'Máy hút mùi âm tủ'));
   assert.ok(c.panels.some(x => x.name === 'Cánh' && x.h === 718 || x.w === 718));
 });
+t('hút mùi âm chọn 1 cánh / 2 cánh / cánh lật, chọn cỡ máy theo lòng khoang', () => {
+  const f = m => T.calc({ W: 1800, H: 2710, tpl: 'bep', p: { bayW: '937 863', mat: { U: [m] } } });
+  const ub = c => c.boxes.filter(b => b.role === 'body')[1].fronts.filter(x => x.x < 900);
+  assert.strictEqual(ub(f('hutam2')).filter(x => x.type === 'door').length, 2); assert.strictEqual(ub(f('hutam1')).filter(x => x.type === 'door').length, 1);
+  assert.ok(ub(f('hutam')).some(x => x.lift)); assert.ok(/loại 900/.test(f('hutam2').acc.find(a => a.name === 'Máy hút mùi âm tủ').size) === false);
+  assert.ok(/loại 700/.test(f('hutam2').acc.find(a => a.name === 'Máy hút mùi âm tủ').size));
+});
 console.log(n + ' bài kiểm tra đạt');

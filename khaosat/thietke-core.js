@@ -240,7 +240,7 @@ function apKhe(out,p){for(const b of out.boxes){if(b.role!=='body')continue;cons
   const gt=Math.abs(f.y+f.h-(b.y+b.h))<e?K.t:K.g/2, gb=Math.abs(f.y-b.y)<e?K.b:K.g/2, gl=K.g/2, gr=K.g/2;
   f.lx=f.x+gl;f.ly=f.y+gb;f.lw=f.w-gl-gr;f.lh=f.h-gt-gb}}}
 // Mặt từng khoang. Mã: canh (tự 1/2 cánh), c1, c2, n1/n2/n3 (cánh lật ngang 1/2/3 tầng), kinh (cánh kính), nk (ngăn kéo), mo (ô mở), treo (cánh + thanh treo), hut (máy hút mùi)
-const MAT={canh:'Cánh',c1:'1 cánh',c2:'2 cánh',n1:'Cánh lật',n2:'2 cánh ngang',n3:'3 cánh ngang',kinh:'Cánh kính',nk:'Ngăn kéo',mo:'Ô mở',treo:'Thanh treo',hut:'Máy hút mùi',hutam:'Hút mùi âm'};
+const MAT={canh:'Cánh',c1:'1 cánh',c2:'2 cánh',n1:'Cánh lật',n2:'2 cánh ngang',n3:'3 cánh ngang',kinh:'Cánh kính',nk:'Ngăn kéo',mo:'Ô mở',treo:'Thanh treo',hut:'Máy hút mùi',hutam:'Hút mùi âm · cánh lật',hutam1:'Hút mùi âm · 1 cánh',hutam2:'Hút mùi âm · 2 cánh'};
 function matKhoang(sub,fk,n,p){const a=((p.mat||{})[fk]||[]).slice(0,n), NK=fk==='L'?nkBays(sub,n,p.drawerBays):[];
  return Array.from({length:n},(_,i)=>MAT[a[i]]?a[i]:NK.includes(i)?'nk':sub==='tuao'?'c1':'canh')}
 function matBay(b,code,x,y,w,h,i,p,sub){const hg=i%2?'R':'L', nd=w=>Math.max(w>520?2:1,Math.ceil(w/600)), dr=(n,dh)=>{for(let k=0;k<n;k++)b.fronts.push({type:'drawer',x,y:y+k*dh,w,h:dh})};
@@ -248,7 +248,9 @@ function matBay(b,code,x,y,w,h,i,p,sub){const hg=i%2?'R':'L', nd=w=>Math.max(w>5
  if(code==='nk'){const n=Math.max(1,Math.round(num(p.drawers))||2); if(sub==='tuao'){const dh=200;dr(n,dh);b.fronts.push({type:'door',x,y:y+n*dh,w,h:h-n*dh,hinge:hg})} else dr(n,h/n); return}
  if(code==='mo'){b.fronts.push({type:'open',x,y,w,h});return}
  if(code==='hut'){b.fronts.push({type:'hood',x,y,w,h});return}
- if(code==='hutam'){const sh=Math.min(150,h*.3);b.fronts.push({type:'hoodin',x,y,w,h:sh},{type:'door',x,y:y+sh,w,h:h-sh,hinge:'T',lift:1});return}
+ if(/^hutam[12]?$/.test(code)){const sh=Math.min(50,h*.2), yd=y+sh, hd=h-sh; b.fronts.push({type:'hoodin',x,y,w,h:sh});
+  if(code==='hutam')b.fronts.push({type:'door',x,y:yd,w,h:hd,hinge:'T',lift:1}); else {const n=code==='hutam2'?2:1, dw=w/n;for(let k=0;k<n;k++)b.fronts.push({type:'door',x:x+k*dw,y:yd,w:dw,h:hd,hinge:n===1?hg:(k%2?'R':'L')})}
+  return}
  if(code==='c1')return dd(1); if(code==='c2')return dd(2);
  if(/^n[123]$/.test(code)){const n=+code[1], dh=h/n;for(let k=0;k<n;k++)b.fronts.push({type:'door',x,y:y+k*dh,w,h:dh,hinge:'T',lift:1});return}
  if(code==='kinh')return dd(nd(w),{glass:1});
@@ -442,7 +444,7 @@ function bocVan(out,p){
     if(f.type==='door'){const hd=f.lift?f.w:f.h;phu('Bản lề giảm chấn',hd<=900?2:hd<=1600?3:4);if(f.lift)phu('Tay nâng cánh lật',2,'cái')}else lua=1}
    if(f.type==='rail')phu('Thanh treo quần áo',Math.round(f.w)/1000,'m');
    if(f.type==='hood')phu('Máy hút mùi',1,'cái',{size:R(f.w)+' mm'});
-   if(f.type==='hoodin')phu('Máy hút mùi âm tủ',1,'cái',{size:R(f.w)+' mm'});
+   if(f.type==='hoodin'){const iw=f.w-2*T, m=[900,700,600].find(v=>v<=iw-20); phu('Máy hút mùi âm tủ',1,'cái',{size:m?'loại '+m+' mm (lòng khoang '+R(iw)+')':'khoang hẹp'}); if(!m) out.warn.push('Khoang hút mùi âm hẹp: lòng '+R(iw)+' mm, máy 600 cần lòng ≥ 620');}
    if(f.type==='drawer'){const ih=Math.max(60,f.h-60), iw=Math.max(100,f.w-2*T-26), dd=Math.max(200,Math.floor((b.d-60)/50)*50);
     add('Mặt hộc kéo',QW,QH,1,{band:R(2*QW+2*QH),khoi}); add('Hông hộc',dd,ih,2,{band:dd,khoi}); add('Đầu hộc',iw-2*T,ih,2,{band:R(iw-2*T),khoi});
     add('Đáy hộc',iw,dd,1,{t:TB,hau:1,khoi}); phu('Tay nắm',1); phu('Ray hộc kéo '+dd+' mm',1,'bộ')}}
