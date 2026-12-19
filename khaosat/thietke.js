@@ -242,6 +242,7 @@ function veStage() {
   if (!IMGT) { st.style.display = 'none'; return; } st.style.display = '';
   const maxW = st.clientWidth || innerWidth, maxH = innerHeight * .55, k = Math.min(maxW / IMGT.naturalWidth, maxH / IMGT.naturalHeight), w = IMGT.naturalWidth * k, h = IMGT.naturalHeight * k, r = devicePixelRatio || 1;
   cvT.width = w * r; cvT.height = h * r; cvT.style.width = w + 'px'; cvT.style.height = h + 'px'; gT.setTransform(r, 0, 0, r, 0, 0); gT.drawImage(IMGT, 0, 0, w, h);
+  if (D.sv) for (const o of (CT.tk || [])) { if (o.id === D.id || o.sv !== D.sv || kindOf(o) !== kindOf(D)) continue; try { const co = calc(o); if (co.ok) { gT.save(); gT.globalAlpha = .45; veGhep(gT, o, co, o.pts, w, h, 1); gT.restore(); } } catch (e) {} }
   const c = calc(D);
   if (c.ok) veGhep(gT, D, c, D.pts, w, h, 1);
   else { const P = D.pts.map(p => [p[0] * w, p[1] * h]); gT.beginPath(); [P[0], P[1], P[3], P[2]].forEach((p, i) => i ? gT.lineTo(...p) : gT.moveTo(...p)); gT.closePath(); gT.setLineDash([8, 6]); gT.strokeStyle = '#ffd400'; gT.lineWidth = 2; gT.stroke(); gT.setLineDash([]); }
@@ -498,6 +499,7 @@ function menuTK() {
     '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>' +
     (k === 'cua' ? '<button onclick="dongModal();TK.tem(0)">🏷 Tem nhiệt 40 × 60</button><button onclick="dongModal();TK.tem(1)">🏷 Tem A4 · 27 tem 64 × 30</button>' : '') +
     (IMGT ? '<button onclick="dongModal();TK.docLai()">🔍 Đọc lại số ghi trên ảnh</button><button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
+    (k === 'nt' && D.sv ? '<button onclick="dongModal();TK.themDo()">➕ Thêm đồ khác vào ảnh này</button>' : '') +
     '<button onclick="dongModal();TK.doiTrang()">🔁 Đổi trang khảo sát</button>' +
     (D.id ? '<button onclick="dongModal();TK.nhanBan()">⎘ Nhân bản</button><button onclick="TK.xoa()" style="color:var(--bad)">🗑 Xóa thiết kế</button>' : '') + '</div>');
 }
@@ -1037,6 +1039,9 @@ window.TK = {
     if (pg) { const r = layTuTrang(d, pg); const gc = apGhiChu(d, pg.tkGhiChu); if (gc.length) msg += (msg ? ' · ' : '') + 'theo ghi chú: ' + gc.join(', '); if ((!r.ng || !r.dc) && !msg) msg = 'Trang chưa đủ nét đo ngang và đứng: nhập rộng, cao bằng tay'; }
     await moTK(d); if (msg) toast(msg, 6000);
   },
+  async themDo() { if (!(await luuTK())) return; const c = calc(D), F = c.ok && c.F ? c.F : null, P = D.p || {};
+    const d = { id: null, code: '', loc: D.loc || '', sets: 1, W: D.W, H: D.H, sv: D.sv, tpl: 'ketv', pts: JSON.parse(JSON.stringify(D.pts)), p: { fin: P.fin || 'Gỗ sồi', ...(P.vanLoai ? { vanLoai: P.vanLoai } : {}), ...(P.vanDay ? { vanDay: P.vanDay } : {}), fX: F ? Math.round(F.X + F.W) : 0 } };
+    if (+D.W && d.p.fX >= +D.W - 200) d.p.fX = 0; await moTK(d); toast('Đồ thứ 2 trên cùng ảnh: chọn mẫu, rộng và "Cách mép trái". Đồ cũ hiện mờ trên ảnh.', 7000); },
   anhMoi(k) { const f = $('tkFile'); f.dataset.k = k; f.click(); },
   async docLai() { const pg = trangCua(D); if (!pg || !IMGT) { toast('Thiết kế này chưa có ảnh'); return; } toast('Đang đọc kích thước trên ảnh…', 20000);
     try { const daCo = (pg.segs || []).some(s => s.val > 0), r = await docVaoTrang(pg, IMGT); pg.tkDaDoc = 1; luu();
