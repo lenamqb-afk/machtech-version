@@ -16,7 +16,7 @@ html = html
   // Android không biết đuôi .dxf -> bộ chọn file lọc mất file; cho chọn mọi file
   .replace(/fCad\.accept = '[^']*'/, "fCad.accept = ''");
 fs.writeFileSync(path.join(out, 'index.html'), html);
-for (const f of ['khaosat-core.js', 'icon-180.png', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(src, f), path.join(out, f));
+for (const f of ['khaosat-core.js', 'thietke-core.js', 'thietke.js', 'icon-180.png', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(src, f), path.join(out, f));
 require('esbuild').buildSync({
   entryPoints: [path.join(__dirname, '..', 'src', 'native.js')], bundle: true, format: 'iife', minify: true,
   target: ['chrome90'], outfile: path.join(out, 'native.js'), logLevel: 'warning'
