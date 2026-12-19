@@ -256,24 +256,24 @@ function calcFurn(d,t,p,W,H){
   case 'tuao':{const fh=num(p.fH)>0?Math.min(num(p.fH),H):H, D=num(p.fD)||600, y0=yAuto(0), kick=80;
    const topH=num(p.topH)>=0?num(p.topH):(fh>2300?Math.round(fh*.18):0), bays0=Math.max(1,Math.round(num(p.bays))||Math.round(fw/550)||1), BW=chiaKhoang(fw,bays0,p.bayW,out.warn,'Tủ áo'), bays=BW.length, BX=xKhoang(X,BW);
    box({role:'kick',x:X+40,y:y0,z:Z,w:fw-80,h:kick,d:D-60});
-   const mh=fh-kick-topH, my=y0+kick, m=box({role:'body',x:X,y:my,z:Z,w:fw,h:mh,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,shelves:2});
+   const mh=fh-kick-topH, my=y0+kick, m=box({role:'body',x:X,y:my,z:Z,w:fw,h:mh,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:2});
    if(p.doorType==='lua') doors(m,X,my,fw,mh,Math.max(2,num(p.slide)||2),'slide');
    else for(let i=0;i<bays;i++){const bx=BX[i], bw=BW[i], dr=i===Math.floor((bays-1)/2)?Math.max(0,Math.round(num(p.drawers))):0, dh=200;
     for(let k=0;k<dr;k++) m.fronts.push({type:'drawer',x:bx,y:my+k*dh,w:bw,h:dh});
     m.fronts.push({type:'door',x:bx,y:my+dr*dh,w:bw,h:mh-dr*dh,hinge:i%2?'R':'L'})}
-   if(topH>0){const tb=box({role:'body',x:X,y:my+mh,z:Z,w:fw,h:topH,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,shelves:0});for(let i=0;i<bays;i++) doors(tb,BX[i],my+mh,BW[i],topH,1,'door',i%2?'R':'L')}
+   if(topH>0){const tb=box({role:'body',x:X,y:my+mh,z:Z,w:fw,h:topH,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:0});for(let i=0;i<bays;i++) doors(tb,BX[i],my+mh,BW[i],topH,1,'door',i%2?'R':'L')}
    if(y0+fh>H+1) out.warn.push('Tủ cao hơn ô tham chiếu');
    out.dims.push({label:'Tủ áo',w:fw,h:fh,d:D,n:bays,note:`${bays} khoang${p.bayW?' ('+BW.map(Math.round).join(' + ')+')':''}${topH?', tủ trên cao '+topH:''}${p.doorType==='lua'?', cánh lùa':''}`});out.F={W:fw,H:fh,D,X,Y:y0,Z};break}
   case 'bep':{const D=num(p.fD)||580, kick=100, lh=num(p.lowH)||810, upY=num(p.upY)||1450, upH=Math.min(num(p.upH)||700,H-upY), upD=350;
    const mods0=Math.max(1,Math.round(num(p.bays))||Math.round(fw/600)||1), LW=chiaKhoang(fw,mods0,p.bayW,out.warn,'Tủ dưới'), mods=LW.length, LX=xKhoang(X,LW);
    const UW=String(p.upBayW||'').trim()?chiaKhoang(fw,mods,p.upBayW,out.warn,'Tủ trên'):LW, UX=xKhoang(X,UW);
    box({role:'kick',x:X,y:0,z:Z,w:fw,h:kick,d:D-50});
-   const lb=box({role:'body',x:X,y:kick,z:Z,w:fw,h:lh-kick,d:D,bays:mods,bayW:String(p.bayW||'').trim()?LW:null,shelves:1});
+   const lb=box({role:'body',x:X,y:kick,z:Z,w:fw,h:lh-kick,d:D,bays:mods,bayW:String(p.bayW||'').trim()?LW:null,ws:LW,bk:'bayW',shelves:1});
    box({role:'counter',x:X,y:lh,z:Z,w:fw,h:30,d:D+30});
    for(let i=0;i<mods;i++){const bx=LX[i],mw=LW[i],n=Math.round(num(p.drawers));
     if(i===0&&n>0){const dh=(lh-kick)/n;for(let k=0;k<n;k++) lb.fronts.push({type:'drawer',x:bx,y:kick+k*dh,w:mw,h:dh})}
     else doors(lb,bx,kick,mw,lh-kick,Math.max(mw>520?2:1,Math.ceil(mw/600)),'door',i%2?'R':'L')}
-   if(upH>100){const ub=box({role:'body',x:X,y:upY,z:Z,w:fw,h:upH,d:upD,bays:UW.length,bayW:String(p.bayW||'').trim()||String(p.upBayW||'').trim()?UW:null,shelves:1});for(let i=0;i<UW.length;i++) doors(ub,UX[i],upY,UW[i],upH,Math.max(UW[i]>520?2:1,Math.ceil(UW[i]/600)),'door',i%2?'R':'L')}
+   if(upH>100){const ub=box({role:'body',x:X,y:upY,z:Z,w:fw,h:upH,d:upD,bays:UW.length,bayW:String(p.bayW||'').trim()||String(p.upBayW||'').trim()?UW:null,ws:UW,bk:'upBayW',shelves:1});for(let i=0;i<UW.length;i++) doors(ub,UX[i],upY,UW[i],upH,Math.max(UW[i]>520?2:1,Math.ceil(UW[i]/600)),'door',i%2?'R':'L')}
    if(upY+(num(p.upH)||700)>H) out.warn.push('Tủ trên vượt chiều cao, đã cắt bớt');
    out.dims.push({label:'Tủ dưới',w:fw,h:lh+30,d:D,n:mods,note:'mặt đá 30, chân 100'+(p.bayW?'; khoang dưới '+LW.map(Math.round).join(' + '):'')},{label:'Tủ trên',w:fw,h:upH,d:upD,n:UW.length,note:'đáy cách sàn '+upY+(String(p.upBayW||'').trim()?'; khoang trên '+UW.map(Math.round).join(' + '):'')});
    out.F={W:fw,H:upY+upH,D,X,Y:0,Z};break}

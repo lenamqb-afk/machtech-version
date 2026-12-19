@@ -26,7 +26,7 @@ css.textContent = `
 .tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
 .tk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 #tk3Lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#tk3Lab span{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#ffd84d;color:#111;border:1.5px solid #222;font:700 11px/19px Arial;text-align:center}#tk3Lab span.k{background:#e0f2fb}
-.tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkElev svg{width:100%;max-height:420px;display:block}
+.tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkKT{cursor:pointer}.tkElev svg{width:100%;max-height:420px;display:block}
 .dnWrap{display:flex;gap:8px;align-items:stretch;margin-top:10px}.dnWrap .tkElev{flex:1;margin:0;min-width:0;display:flex;align-items:center}.dnWrap .tkElev svg{max-height:72vh}
 .dnBar{width:46px;flex:none;display:flex;flex-direction:column;gap:5px;max-height:72vh;min-height:300px;overflow-y:auto;background:var(--card2);border-radius:12px;padding:5px}.dnBar button{width:36px;min-height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink,#fff);font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;flex:none}.dnBar button.act{background:var(--acc);border-color:var(--acc);color:#111}.dnBar hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}.dnBar .dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 9px Arial;font-style:normal}.dnBar .ln{display:block;width:24px;height:4px;border-radius:2px}.dnBar small{font-size:9px;line-height:1;margin-top:2px}
 .tkBig{display:flex;flex-wrap:wrap;gap:14px}.tkBig div{font-size:12px;color:var(--muted)}.tkBig b{display:block;font-size:20px;color:var(--fg)}
@@ -150,13 +150,16 @@ function furnSvg(d, c, o = {}) {
       if (f.type === 'slide') s += `<path d="M${x + w / 2 - Math.min(w * .18, M * .05)} ${y + h / 2}H${x + w / 2 + Math.min(w * .18, M * .05)}" stroke="#ff6f59" stroke-width="${sw * 1.3}"/>`;
     }
   }
-  if (!o.mini) { const fs = M / 40, gap = fs * 1.6;
-    for (const b of c.boxes) { if (b.role !== 'body' || !b.bayW || b.bayW.length < 2 || c.boxes.some(q => q !== b && q.role === 'body' && Math.abs(q.y - (b.y + b.h)) < 1 && q.x < b.x + b.w && q.x + q.w > b.x)) continue;
+  if (!o.mini) { const fs = M / 32, gap = fs * 1.6;
+    for (const b of c.boxes) { if (b.role !== 'body' || !b.ws || b.ws.length < 2 || c.boxes.some(q => q !== b && q.role === 'body' && Math.abs(q.y - (b.y + b.h)) < 1 && q.x < b.x + b.w && q.x + q.w > b.x)) continue;
       const top = c.boxes.some(q => q.role === 'counter' && Math.abs(q.y - (b.y + b.h)) < 1) ? b.y + b.h + 30 : b.y + b.h, yl = Y(top, 0) - gap * .5; let x = b.x;
       s += `<g font-family="Arial" font-size="${fs}" fill="#d9534f" text-anchor="middle"><line x1="${b.x}" y1="${yl}" x2="${b.x + b.w}" y2="${yl}" stroke="#d9534f" stroke-width="${sw * .6}"/>`;
-      b.bayW.forEach((w, i) => { s += `<line x1="${x}" y1="${yl - fs * .4}" x2="${x}" y2="${yl + fs * .4}" stroke="#d9534f" stroke-width="${sw * .6}"/><text x="${x + w / 2}" y="${yl - fs * .3}">${fmt(w)}</text>`; x += w; });
+      b.ws.forEach((w, i) => { s += `<line x1="${x}" y1="${yl - fs * .4}" x2="${x}" y2="${yl + fs * .4}" stroke="#d9534f" stroke-width="${sw * .6}"/><g class="tkKT" onclick="TK.suaKT('${b.bk}',${i})"><rect x="${x + w / 2 - Math.min(fs * 2.4, w / 2 - fs * .15)}" y="${yl - fs * 1.35}" width="${Math.min(fs * 4.8, w - fs * .3)}" height="${fs * 1.5}" rx="${fs * .3}" fill="#fdecea" stroke="#d9534f" stroke-width="${sw * .4}"/><text x="${x + w / 2}" y="${yl - fs * .3}">${fmt(w)}</text></g>`; x += w; });
       s += `<line x1="${x}" y1="${yl - fs * .4}" x2="${x}" y2="${yl + fs * .4}" stroke="#d9534f" stroke-width="${sw * .6}"/></g>`; } }
-  if (!o.mini && c.F) s += kichThuoc(W, H, pad, sw, ink, M, c.F);
+  if (!o.mini && c.F) { s += kichThuoc(W, H, pad, sw, ink, M, c.F); const fs = M / 27, y1 = H + pad * .75;
+    s += `<rect class="tkKT" onclick="TK.suaKT('fW')" x="${c.F.X + c.F.W / 2 - fs * 2.2}" y="${y1 + fs * .1}" width="${fs * 4.4}" height="${fs * 1.4}" fill="#d9534f" fill-opacity=".12" stroke="#d9534f" stroke-width="${sw * .4}" rx="${fs * .3}"/>`;
+    if (c.t.sub !== 'bep') s += `<rect class="tkKT" onclick="TK.suaKT('fH')" x="${W + pad * .7 + fs * .2}" y="${H - c.F.Y - c.F.H / 2 - fs * 2.2}" width="${fs * 1.4}" height="${fs * 4.4}" fill="#d9534f" fill-opacity=".12" stroke="#d9534f" stroke-width="${sw * .4}" rx="${fs * .3}"/>`;
+    s += `<text x="${c.F.X}" y="${-pad * .45}" font-family="Arial" font-size="${fs * .7}" fill="#d9534f">Chạm vào số trong khung đỏ để sửa kích thước</text>`; }
   return s + '</svg>';
 }
 function mepSvg(d, c, o = {}) {
@@ -1020,6 +1023,23 @@ window.TK = {
   gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
   ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
   layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
+  suaKT(key, i) { const c = calc(D); if (!c.ok) return;
+    const bay = key === 'bayW' || key === 'upBayW', b = bay ? c.boxes.find(q => q.bk === key) : null, cur = bay ? b.ws[i] : key === 'fW' ? c.F.W : c.F.H;
+    const ten = bay ? (c.t.sub === 'bep' ? (key === 'upBayW' ? 'Tủ trên' : 'Tủ dưới') : 'Tủ') + ' · khoang ' + (i + 1) : key === 'fW' ? 'Rộng đồ' : 'Cao đồ';
+    moModal(`<h2>${ten} <button class="ib x" onclick="dongModal()">✕</button></h2><label class="f">Kích thước (mm)</label><input type="number" inputmode="numeric" id="tkKTv" value="${Math.round(cur)}" style="font-size:22px">`
+      + (bay ? `<div class="muted" style="margin:6px 0">Khoang chưa nhập số sẽ tự chia phần còn lại. Tổng rộng tủ giữ nguyên ${fmt(c.F.W)}.</div>` : '')
+      + `<div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.datKT('${key}',${bay ? i : -1})">Đồng ý</button>${bay ? `<button class="btn sm" onclick="TK.datKT('${key}',-2)">Chia đều</button>` : ''}</div>`);
+    setTimeout(() => { const el = $('tkKTv'); if (el) { el.focus(); el.select(); el.onkeydown = e => { if (e.key === 'Enter') TK.datKT(key, bay ? i : -1); }; } }, 50); },
+  datKT(key, i) { const v = Math.round(toNum($('tkKTv') ? $('tkKTv').value : '')); dongModal();
+    if (i === -2) { D.p = { ...D.p, [key]: '' }; if (key === 'bayW' && !String(D.p.upBayW || '').trim()) D.p.upBayW = ''; veBang(); return; }
+    if (!(v > 0)) return;
+    if (i < 0) { D.p = { ...D.p, [key]: v }; veBang(); return; }
+    const c = calc(D), b = c.boxes.find(q => q.bk === key), n = b.ws.length;
+    let src = String(D.p[key] || '').trim(); if (!src && key === 'upBayW') src = String(D.p.bayW || '').trim();
+    let a = src ? src.split(/[\s,;x×+]+/).filter(Boolean) : []; a = a.slice(0, n); while (a.length < n) a.push('*');
+    a = a.map(x => (+x > 0 ? String(Math.round(+x)) : '*')); a[i] = String(v);
+    if (!a.some(x => x === '*')) { const j = i === n - 1 ? n - 2 : n - 1; if (j >= 0) a[j] = '*'; }
+    D.p = { ...D.p, [key]: a.join(' ') }; veBang(); },
   datP(k, v) { if (k === 'material') matF = v; D.p = { ...D.p, [k]: v }; veBang(); },
   loc(x) { kindF = x; veBang(); },
   mau(id) { const cu = tpl(D.tpl).kind; D.tpl = id; const kd = tpl(id).kind; if (D.p.frameSides == null && ['swing', 'fix', 'awning', 'tilt', 'hopper'].includes(kd)) D.p = { ...D.p, frameSides: 4 }; if (kd === 'furn' && cu !== 'furn') for (const k of ['fW', 'fH', 'fD', 'fX', 'fY', 'fZ']) delete D.p[k]; veBang(); },
