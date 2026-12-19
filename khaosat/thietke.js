@@ -257,6 +257,11 @@ function dongTK() {
   if (IMGT) { URL.revokeObjectURL(IMGT.src); IMGT = null; } D = null; moCT(CT.id);
 }
 function the(t, h) { return `<div class="card"><h2>${t}</h2>${h}</div>`; }
+// Danh sách rộng khoang hiện tại dạng chữ ('600' hoặc '*'), đủ số khoang đang vẽ
+function khoangArr(key, n) { const c = calc(D), b = c.boxes.find(q => q.bk === key); n = n || (b ? b.ws.length : 1);
+  let src = String(D.p[key] || '').trim(); if (!src && key === 'upBayW') src = String(D.p.bayW || '').trim();
+  let a = src ? src.split(/[\s,;x×+]+/).filter(Boolean) : []; a = a.slice(0, n); while (a.length < n) a.push('*');
+  return a.map(x => (+x > 0 ? String(Math.round(+x)) : '*')); }
 function veBang() {
   const k = kindOf(D), pg = trangCua(D), L = soDoTrang(pg);
   let h = '';
@@ -324,7 +329,8 @@ function ganNhap() {
     else if (id === 'tk_code' || id === 'tk_loc') D[id.slice(3)] = el.value.trim();
     else if (id === 'tk_sets') D.sets = Math.max(1, parseInt(el.value) || 1);
     else if (id === 'tk_waste') D.p.waste = el.value === '' ? 10 : Math.max(0, +el.value || 0);
-    else if (id.startsWith('tp_')) { const key = id.slice(3), def = DEF[key]; let v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value; if (el.type !== 'checkbox' && typeof def === 'number') { const n = toNum(v); v = n === '' ? def : n; } D.p = { ...D.p, [key]: v }; }
+    else if (id.startsWith('tp_')) { const key = id.slice(3), def = DEF[key]; let v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value; if (el.type !== 'checkbox' && typeof def === 'number') { const n = toNum(v); v = n === '' ? def : n; } D.p = { ...D.p, [key]: v };
+      if (key === 'bays' && +v > 0) ['bayW', 'upBayW'].forEach(kk => { if (String(D.p[kk] || '').trim()) { const a = khoangArr(kk, Math.round(+v)); if (!a.some(x => x === '*')) a[a.length - 1] = '*'; D.p[kk] = a.join(' '); const f = $('tp_' + kk); if (f) f.value = D.p[kk]; } }); }
     else return;
     veKQ();
   }));
@@ -1028,18 +1034,20 @@ window.TK = {
     const ten = bay ? (c.t.sub === 'bep' ? (key === 'upBayW' ? 'Tủ trên' : 'Tủ dưới') : 'Tủ') + ' · khoang ' + (i + 1) : key === 'fW' ? 'Rộng đồ' : 'Cao đồ';
     moModal(`<h2>${ten} <button class="ib x" onclick="dongModal()">✕</button></h2><label class="f">Kích thước (mm)</label><input type="number" inputmode="numeric" id="tkKTv" value="${Math.round(cur)}" style="font-size:22px">`
       + (bay ? `<div class="muted" style="margin:6px 0">Khoang chưa nhập số sẽ tự chia phần còn lại. Tổng rộng tủ giữ nguyên ${fmt(c.F.W)}.</div>` : '')
-      + `<div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.datKT('${key}',${bay ? i : -1})">Đồng ý</button>${bay ? `<button class="btn sm" onclick="TK.datKT('${key}',-2)">Chia đều</button>` : ''}</div>`);
+      + `<div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.datKT('${key}',${bay ? i : -1})">Đồng ý</button>${bay ? `<button class="btn sm" onclick="TK.datKT('${key}',-2)">Chia đều</button>` : ''}</div>`
+      + (bay ? `<div class="row" style="margin-top:8px"><button class="btn sm" onclick="TK.soKhoang('${key}',${i},1)">➕ Thêm khoang bên phải</button><button class="btn sm bad" onclick="TK.soKhoang('${key}',${i},-1)">➖ Bỏ khoang này</button></div>` : ''));
     setTimeout(() => { const el = $('tkKTv'); if (el) { el.focus(); el.select(); el.onkeydown = e => { if (e.key === 'Enter') TK.datKT(key, bay ? i : -1); }; } }, 50); },
   datKT(key, i) { const v = Math.round(toNum($('tkKTv') ? $('tkKTv').value : '')); dongModal();
     if (i === -2) { D.p = { ...D.p, [key]: '' }; if (key === 'bayW' && !String(D.p.upBayW || '').trim()) D.p.upBayW = ''; veBang(); return; }
     if (!(v > 0)) return;
     if (i < 0) { D.p = { ...D.p, [key]: v }; veBang(); return; }
-    const c = calc(D), b = c.boxes.find(q => q.bk === key), n = b.ws.length;
-    let src = String(D.p[key] || '').trim(); if (!src && key === 'upBayW') src = String(D.p.bayW || '').trim();
-    let a = src ? src.split(/[\s,;x×+]+/).filter(Boolean) : []; a = a.slice(0, n); while (a.length < n) a.push('*');
-    a = a.map(x => (+x > 0 ? String(Math.round(+x)) : '*')); a[i] = String(v);
-    if (!a.some(x => x === '*')) { const j = i === n - 1 ? n - 2 : n - 1; if (j >= 0) a[j] = '*'; }
+    const a = khoangArr(key); a[i] = String(v);
+    if (!a.some(x => x === '*')) { const j = i === a.length - 1 ? a.length - 2 : a.length - 1; if (j >= 0) a[j] = '*'; }
     D.p = { ...D.p, [key]: a.join(' ') }; veBang(); },
+  soKhoang(key, i, d) { dongModal(); const a = khoangArr(key);
+    if (d > 0) a.splice(i + 1, 0, '*'); else { if (a.length <= 1) { toast('Tủ phải còn ít nhất 1 khoang'); return; } a.splice(i, 1); if (!a.some(x => x === '*')) a[a.length - 1] = '*'; }
+    D.p = { ...D.p, [key]: a.join(' ') }; if (key === 'bayW') { D.p.bays = a.length; if (!String(D.p.upBayW || '').trim()) D.p.upBayW = ''; } veBang();
+    toast(d > 0 ? 'Đã thêm khoang ' + (i + 2) + ', các khoang chưa nhập số tự chia lại' : 'Đã bớt khoang ' + (i + 1)); },
   datP(k, v) { if (k === 'material') matF = v; D.p = { ...D.p, [k]: v }; veBang(); },
   loc(x) { kindF = x; veBang(); },
   mau(id) { const cu = tpl(D.tpl).kind; D.tpl = id; const kd = tpl(id).kind; if (D.p.frameSides == null && ['swing', 'fix', 'awning', 'tilt', 'hopper'].includes(kd)) D.p = { ...D.p, frameSides: 4 }; if (kd === 'furn' && cu !== 'furn') for (const k of ['fW', 'fH', 'fD', 'fX', 'fY', 'fZ']) delete D.p[k]; veBang(); },
