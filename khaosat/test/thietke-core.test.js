@@ -56,4 +56,13 @@ t('ống gió vuông, tròn: côn thu, chạc ba, diện tích tôn, miệng gi�
   assert.strictEqual(f('gio@2000,2650'), 'giam'); assert.strictEqual(f('gio@1000,2650'), 'te');
   assert.strictEqual(q('Ống gió vuông 600×300 · tôn mạ kẽm 0,75'), 4); assert.strictEqual(q('Chạc ba ống gió 600×300/D200'), 1); assert.strictEqual(q('Miệng gió cấp 600×300'), 1);
 });
+t('tủ bếp: chỉnh rộng từng khoang, * tự chia, tủ trên riêng', () => {
+  const c = T.calc({ W: 3953, H: 2710, tpl: 'bep', p: { bayW: '450 900 * * *', upBayW: '900 900 *' } });
+  const lb = c.boxes.find(b => b.role === 'body'), ub = c.boxes.filter(b => b.role === 'body')[1];
+  assert.deepStrictEqual(lb.bayW.map(Math.round), [450, 900, 868, 868, 868]); assert.deepStrictEqual(ub.bayW.map(Math.round), [900, 900, 2153]);
+  assert.strictEqual(lb.fronts.filter(f => f.type === 'drawer').length, 2); assert.ok(lb.fronts.every(f => f.x >= 0 && f.x + f.w <= 3953 + 0.01));
+  const c2 = T.calc({ W: 3953, H: 2710, tpl: 'bep', p: { bayW: '600 600' } });
+  assert.ok(c2.warn.some(w => /khoang cuối thành 3353/.test(w)));
+  const eq = T.calc({ W: 3953, H: 2710, tpl: 'bep' }); assert.strictEqual(eq.boxes.find(b => b.role === 'body').bayW, null);
+});
 console.log(n + ' bài kiểm tra đạt');

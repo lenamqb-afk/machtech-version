@@ -150,6 +150,12 @@ function furnSvg(d, c, o = {}) {
       if (f.type === 'slide') s += `<path d="M${x + w / 2 - Math.min(w * .18, M * .05)} ${y + h / 2}H${x + w / 2 + Math.min(w * .18, M * .05)}" stroke="#ff6f59" stroke-width="${sw * 1.3}"/>`;
     }
   }
+  if (!o.mini) { const fs = M / 40, gap = fs * 1.6;
+    for (const b of c.boxes) { if (b.role !== 'body' || !b.bayW || b.bayW.length < 2 || c.boxes.some(q => q !== b && q.role === 'body' && Math.abs(q.y - (b.y + b.h)) < 1 && q.x < b.x + b.w && q.x + q.w > b.x)) continue;
+      const top = c.boxes.some(q => q.role === 'counter' && Math.abs(q.y - (b.y + b.h)) < 1) ? b.y + b.h + 30 : b.y + b.h, yl = Y(top, 0) - gap * .5; let x = b.x;
+      s += `<g font-family="Arial" font-size="${fs}" fill="#d9534f" text-anchor="middle"><line x1="${b.x}" y1="${yl}" x2="${b.x + b.w}" y2="${yl}" stroke="#d9534f" stroke-width="${sw * .6}"/>`;
+      b.bayW.forEach((w, i) => { s += `<line x1="${x}" y1="${yl - fs * .4}" x2="${x}" y2="${yl + fs * .4}" stroke="#d9534f" stroke-width="${sw * .6}"/><text x="${x + w / 2}" y="${yl - fs * .3}">${fmt(w)}</text>`; x += w; });
+      s += `<line x1="${x}" y1="${yl - fs * .4}" x2="${x}" y2="${yl + fs * .4}" stroke="#d9534f" stroke-width="${sw * .6}"/></g>`; } }
   if (!o.mini && c.F) s += kichThuoc(W, H, pad, sw, ink, M, c.F);
   return s + '</svg>';
 }
@@ -287,8 +293,9 @@ function bangMau() {
    <div class="tk2"><div><label class="f">Rộng ô đi</label><input type="number" id="tp_doorW" value="${p.doorW}"></div><div><label class="f">Cao ô ${t.part === 'fix' ? 'fix' : 'cửa sổ'}</label><input type="number" id="tp_winH" value="${p.winH}"></div></div><label class="chk"><input type="checkbox" id="tp_mullionIncl" ${+p.mullionIncl ? 'checked' : ''}> Rộng ô đi đã gồm trụ chung</label>`;
   if (t.kind === 'furn') { const inp = (key, l, ph) => `<div><label class="f">${l}</label><input type="number" id="tp_${key}" value="${(key === 'fY' || key === 'topH') ? (+p[key] >= 0 ? p[key] : '') : (+p[key] ? p[key] : '')}" placeholder="${ph}"></div>`;
     dir += '<label class="f">Bố trí trong ô</label><div class="tk2">' + inp('fW', 'Rộng đồ', '= rộng ô') + (t.sub === 'bep' ? '' : inp('fH', 'Cao đồ', t.sub === 'ketv' ? '450' : '= cao ô')) + inp('fD', t.sub.startsWith('vach') ? 'Dày' : 'Sâu', { tuao: '600', bep: '580', ketv: '400', kesach: '300', vachlam: '40', vachcnc: '18' }[t.sub]) + inp('fX', 'Cách mép trái', '0') + (t.sub === 'bep' ? '' : inp('fY', 'Cách sàn', t.sub === 'ketv' ? '200' : '0')) + inp('fZ', 'Nhô ra (+) / lùi (−)', '0');
-    if (t.sub === 'tuao') dir += inp('bays', 'Số khoang', 'tự chia') + inp('topH', 'Tủ trên cao', 'tự tính') + inp('drawers', 'Ngăn kéo', '2');
-    if (t.sub === 'bep') dir += inp('bays', 'Số module', 'tự chia') + inp('drawers', 'Ngăn kéo', '2') + inp('lowH', 'Cao tủ dưới', '810') + inp('upY', 'Đáy tủ trên', '1450') + inp('upH', 'Cao tủ trên', '700');
+    const inpT = (key, l, ph) => `<div style="grid-column:1/-1"><label class="f">${l}</label><input type="text" inputmode="text" id="tp_${key}" value="${esc(p[key] || '')}" placeholder="${ph}"></div>`;
+    if (t.sub === 'tuao') dir += inp('bays', 'Số khoang', 'tự chia') + inp('topH', 'Tủ trên cao', 'tự tính') + inp('drawers', 'Ngăn kéo', '2') + inpT('bayW', 'Rộng từng khoang (mm, trái → phải)', 'VD: 900 600 * *   (* = tự chia, trống = chia đều)');
+    if (t.sub === 'bep') dir += inp('bays', 'Số module', 'tự chia') + inp('drawers', 'Ngăn kéo', '2') + inp('lowH', 'Cao tủ dưới', '810') + inp('upY', 'Đáy tủ trên', '1450') + inp('upH', 'Cao tủ trên', '700') + inpT('bayW', 'Rộng từng khoang tủ dưới (mm, trái → phải)', 'VD: 450 900 600 * *   (* = tự chia, trống = chia đều)') + inpT('upBayW', 'Rộng từng khoang tủ trên', 'trống = giống tủ dưới');
     if (t.sub === 'kesach') dir += inp('kRows', 'Số tầng', 'tự chia') + inp('kCols', 'Số cột', 'tự chia') + inp('doorRows', 'Tầng có cánh', '0');
     if (t.sub === 'vachlam') dir += inp('slatW', 'Bản lam', '40') + inp('slatGap', 'Khe lam', '40');
     if (t.sub === 'vachcnc') dir += inp('cncHole', 'Cỡ lỗ', '80');
