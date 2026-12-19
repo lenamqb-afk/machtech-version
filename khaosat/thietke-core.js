@@ -38,6 +38,7 @@ const LIB=[
  {id:'vachcnc',name:'Vách CNC',kind:'furn',sub:'vachcnc'},
  {id:'mep',name:'Điện nước',kind:'mep'}
 ];
+const VANGO=['Gỗ sồi','Óc chó'];
 const FIN={'Gỗ sồi':'#c79f6e','Óc chó':'#6e4b33','Trắng':'#efeeea','Xám':'#8b9090','Đen':'#2c2d2d'};
 const FACES=[['kinh','Khung cánh kính'],['chiao','Chia ô kính'],['nan','Nan'],['pano','Pano đặc']];
 const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
@@ -50,7 +51,7 @@ const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
  gapSide:3,gapTop:3,gapBottom:5,gapMid:3,
  hinge:'R',swing:'in',
  doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,foldSide:'L',leafRatio:62,pivotOff:200,
- fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',drawerBays:'',mat:null,tb:null,khe:null,kh:null,lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
+ fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',drawerBays:'',mat:null,tb:null,khe:null,kh:null,vanGo:'',vanXoay:null,lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
 const tpl=id=>LIB.find(t=>t.id===id)||LIB[4];
 const num=v=>{const x=+v;return isFinite(x)?x:0};
 const r1=x=>Math.round(x*10)/10;
@@ -419,11 +420,13 @@ function bocVan(out,p){
  const T=num(p.vanDay)||17, TB=num(p.vanHau)||5, loai=p.vanLoai||'MDF chống ẩm phủ melamine', mau=p.fin||'Gỗ sồi', R=x=>Math.round(x);
  const P=out.panels=[], lam=out.lam=[], acc=out.acc;
  const LW=(num(p.tamW)||1220)-30, LH=(num(p.tamH)||2440)-30;
+ const coVan=p.vanGo==='co'||(p.vanGo!=='khong'&&VANGO.includes(mau)), VX=p.vanXoay||{};
  const add=(name,w,h,qty,o={})=>{w=R(w);h=R(h);if(w<=0||h<=0||qty<=0)return;
   // chi tiết lớn hơn khổ tấm → chia đều thành nhiều mảnh ghép nối
   if(!((w<=LW&&h<=LH)||(w<=LH&&h<=LW))){let best=null;for(const [A,B] of [[LW,LH],[LH,LW]]){const n=Math.ceil(w/A),m=Math.ceil(h/B);if(!best||n*m<best.n*best.m)best={n,m}}
    const ow=o.band&&w>0?o.band/(2*w+2*h):0; return add(name+' (ghép '+best.n*best.m+')',w/best.n,h/best.m,qty*best.n*best.m,{...o,band:o.band?R(o.band/(best.n*best.m)):0})}const t=o.t||T, mat=o.hau?'HDF':(o.mat||loai);
-  const k=[name,w,h,t,mat,o.band||0,o.khoi||''].join('|'), e=P.find(x=>x.k===k); if(e)e.qty+=qty; else P.push({k,name,w,h,t,mat,mau:o.hau?'trắng':mau,qty,band:o.band||0,khoi:o.khoi||''})};
+  let gr=o.hau||!coVan?'':(o.gr||'w'); if(gr&&VX[name+'|'+w+'|'+h])gr=gr==='w'?'h':'w';
+  const k=[name,w,h,t,mat,o.band||0,o.khoi||'',gr].join('|'), e=P.find(x=>x.k===k); if(e)e.qty+=qty; else P.push({k,name,w,h,t,mat,mau:o.hau?'trắng':mau,qty,band:o.band||0,khoi:o.khoi||'',gr})};
  const pk={};const phu=(n,q,u='cái',o={})=>{if(q>0)pk[n]=pk[n]?{...pk[n],qty:pk[n].qty+q}:{name:n,qty:q,unit:u,grp:'ntpk',...o}};
  const TEN={body:'Thùng',kick:'Chân',shelf:'Kệ treo',panel:'Tấm CNC'};
  out.boxes.forEach((b,ib)=>{const khoi=(TEN[b.role]||b.role)+' '+(ib+1);
@@ -440,13 +443,13 @@ function bocVan(out,p){
   let lua=0;
   for(const f of b.fronts){const QW=f.lw??f.w-3, QH=f.lh??f.h-3;
    if(f.type==='door'&&f.glass){phu('Cánh khung nhôm kính',1,'cánh',{size:`${R(QW)} × ${R(QH)}`});phu('Tay nắm',1);phu('Bản lề giảm chấn',f.h<=900?2:f.h<=1600?3:4);continue}
-   if(f.type==='door'||f.type==='slide'){add(f.type==='slide'?'Cánh lùa':f.lift?'Cánh lật':'Cánh',QW,QH,1,{band:R(2*QW+2*QH),khoi});phu('Tay nắm',1);
+   if(f.type==='door'||f.type==='slide'){add(f.type==='slide'?'Cánh lùa':f.lift?'Cánh lật':'Cánh',QW,QH,1,{band:R(2*QW+2*QH),khoi,gr:f.lift?'w':'h'});phu('Tay nắm',1);
     if(f.type==='door'){const hd=f.lift?f.w:f.h;phu('Bản lề giảm chấn',hd<=900?2:hd<=1600?3:4);if(f.lift)phu('Tay nâng cánh lật',2,'cái')}else lua=1}
    if(f.type==='rail')phu('Thanh treo quần áo',Math.round(f.w)/1000,'m');
    if(f.type==='hood')phu('Máy hút mùi',1,'cái',{size:R(f.w)+' mm'});
    if(f.type==='hoodin'){const iw=f.w-2*T, m=[900,700,600].find(v=>v<=iw-20); phu('Máy hút mùi âm tủ',1,'cái',{size:m?'loại '+m+' mm (lòng khoang '+R(iw)+')':'khoang hẹp'}); if(!m) out.warn.push('Khoang hút mùi âm hẹp: lòng '+R(iw)+' mm, máy 600 cần lòng ≥ 620');}
    if(f.type==='drawer'){const ih=Math.max(60,f.h-60), iw=Math.max(100,f.w-2*T-26), dd=Math.max(200,Math.floor((b.d-60)/50)*50);
-    add('Mặt hộc kéo',QW,QH,1,{band:R(2*QW+2*QH),khoi}); add('Hông hộc',dd,ih,2,{band:dd,khoi}); add('Đầu hộc',iw-2*T,ih,2,{band:R(iw-2*T),khoi});
+    add('Mặt hộc kéo',QW,QH,1,{band:R(2*QW+2*QH),khoi,gr:'w'}); add('Hông hộc',dd,ih,2,{band:dd,khoi}); add('Đầu hộc',iw-2*T,ih,2,{band:R(iw-2*T),khoi});
     add('Đáy hộc',iw,dd,1,{t:TB,hau:1,khoi}); phu('Tay nắm',1); phu('Ray hộc kéo '+dd+' mm',1,'bộ')}}
   if(lua) phu('Bộ ray cửa lùa tủ',1,'bộ',{size:R(b.w)+' mm'});
  });
@@ -466,10 +469,11 @@ function xepTam(items,SW=1220,SH=2440,k=4,vien=10){
   s.free=out.filter((a,i)=>!out.some((b,j)=>j!==i&&a.x>=b.x&&a.y>=b.y&&a.x+a.w<=b.x+b.w&&a.y+a.h<=b.y+b.h&&(j<i||a.x!==b.x||a.y!==b.y||a.w!==b.w||a.h!==b.h)))};
  for(const it of list){
   const fits=(w,h)=>w<=UW&&h<=UH; if(!fits(it.w,it.h)&&!fits(it.h,it.w)){qua.push(it);continue}
+  let rots=it.gr==='h'?[0]:it.gr==='w'?[1]:[0,1], nguoc=0; if(!rots.some(r=>r?fits(it.h,it.w):fits(it.w,it.h))){rots=[0,1];nguoc=1}
   let best=null;
-  for(const s of sheets)for(const f of s.free)for(const rot of [0,1]){const w=(rot?it.h:it.w)+k,h=(rot?it.w:it.h)+k;if(w<=f.w&&h<=f.h){const sc=Math.min(f.w-w,f.h-h),sc2=Math.max(f.w-w,f.h-h);if(!best||sc<best.sc||(sc===best.sc&&sc2<best.sc2))best={s,x:f.x,y:f.y,w,h,rot,sc,sc2}}}
-  if(!best){const s=moi();for(const rot of [0,1]){const w=(rot?it.h:it.w)+k,h=(rot?it.w:it.h)+k;if(w<=UW+k&&h<=UH+k){best={s,x:0,y:0,w,h,rot};break}}}
-  best.s.used.push({x:best.x+vien,y:best.y+vien,w:best.w-k,h:best.h-k,rot:best.rot,name:it.name,code:it.code||'',khoi:it.khoi||''}); dat(best.s,{x:best.x,y:best.y,w:best.w,h:best.h});
+  for(const s of sheets)for(const f of s.free)for(const rot of rots){const w=(rot?it.h:it.w)+k,h=(rot?it.w:it.h)+k;if(w<=f.w&&h<=f.h){const sc=Math.min(f.w-w,f.h-h),sc2=Math.max(f.w-w,f.h-h);if(!best||sc<best.sc||(sc===best.sc&&sc2<best.sc2))best={s,x:f.x,y:f.y,w,h,rot,sc,sc2}}}
+  if(!best){const s=moi();for(const rot of rots){const w=(rot?it.h:it.w)+k,h=(rot?it.w:it.h)+k;if(w<=UW+k&&h<=UH+k){best={s,x:0,y:0,w,h,rot};break}}}
+  best.s.used.push({x:best.x+vien,y:best.y+vien,w:best.w-k,h:best.h-k,rot:best.rot,name:it.name,code:it.code||'',khoi:it.khoi||'',gr:it.gr?1:0,nguoc}); dat(best.s,{x:best.x,y:best.y,w:best.w,h:best.h});
  }
  sheets.forEach(s=>{s.fill=s.used.reduce((a,u)=>a+u.w*u.h,0)/(SW*SH);delete s.free});
  return{sheets,qua,SW,SH};
@@ -507,7 +511,7 @@ function project(doors,opt={}){
    G.qty+=sets; G.area+=gl.w*gl.h/1e6*sets; G.by[d.code||'?']=(G.by[d.code||'?']||0)+sets;
   }
   for(const x of (c.panels||[])){const key=[x.mat,x.t,x.mau].join('|');const G=van[key]||(van[key]={key,mat:x.mat,t:x.t,mau:x.mau,items:[],qty:0,area:0,band:0});
-   G.items.push({name:x.name,w:x.w,h:x.h,qty:x.qty*sets,code:d.code||'?',khoi:x.khoi});G.qty+=x.qty*sets;G.area+=x.w*x.h/1e6*x.qty*sets;G.band+=x.band*x.qty*sets}
+   G.items.push({name:x.name,w:x.w,h:x.h,qty:x.qty*sets,code:d.code||'?',khoi:x.khoi,gr:x.gr||''});G.qty+=x.qty*sets;G.area+=x.w*x.h/1e6*x.qty*sets;G.band+=x.band*x.qty*sets}
   for(const x of (c.lam||[])){const key=[x.w,x.d,x.len,x.mau].join('|');const G=lam[key]||(lam[key]={...x,qty:0,by:{}});G.qty+=x.qty*sets;G.by[d.code||'?']=(G.by[d.code||'?']||0)+x.qty*sets}
   for(const a of c.acc){
    const key=a.name+'|'+(a.len||'')+'|'+(a.size||'');
@@ -568,6 +572,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={KHE,kheCua,MAT,matKhoang,nkBays,calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={VANGO,KHE,kheCua,MAT,matKhoang,nkBays,calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

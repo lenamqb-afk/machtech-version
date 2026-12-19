@@ -93,4 +93,13 @@ t('hút mùi âm chọn 1 cánh / 2 cánh / cánh lật, chọn cỡ máy theo l
   assert.ok(ub(f('hutam')).some(x => x.lift)); assert.ok(/loại 900/.test(f('hutam2').acc.find(a => a.name === 'Máy hút mùi âm tủ').size) === false);
   assert.ok(/loại 700/.test(f('hutam2').acc.find(a => a.name === 'Máy hút mùi âm tủ').size));
 });
+t('vân gỗ: cánh giữ vân dọc theo khổ 2440, quay vân từng chi tiết, màu trơn xoay tự do', () => {
+  const d = { code: 'B1', W: 3953, H: 2710, tpl: 'bep', p: { bayW: '865 350 * * *' } };
+  const P = T.project([d]), v = P.van.find(x => x.t === 17), canh = v.xep.sheets.flatMap(s => s.used).filter(u => u.name === 'Cánh');
+  assert.ok(canh.length > 0 && canh.every(u => u.rot === 0 && !u.nguoc));
+  const hong = v.xep.sheets.flatMap(s => s.used).filter(u => u.name === 'Hông'); assert.ok(hong.every(u => u.rot === 1));
+  const c = T.calc(d), p0 = c.panels.find(x => x.name === 'Cánh'); assert.strictEqual(p0.gr, 'h');
+  const c2 = T.calc({ ...d, p: { ...d.p, vanXoay: { ['Cánh|' + p0.w + '|' + p0.h]: 1 } } }); assert.strictEqual(c2.panels.find(x => x.name === 'Cánh' && x.w === p0.w && x.h === p0.h).gr, 'w');
+  assert.ok(T.calc({ ...d, p: { ...d.p, fin: 'Trắng' } }).panels.every(x => !x.gr));
+});
 console.log(n + ' bài kiểm tra đạt');
