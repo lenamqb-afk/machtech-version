@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
+const { nkBays, calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const nhomMo = k => k === 'tilt' || k === 'pivot' ? 'swing' : k === 'hopper' ? 'awning' : k;
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
@@ -1035,6 +1035,7 @@ window.TK = {
     moModal(`<h2>${ten} <button class="ib x" onclick="dongModal()">✕</button></h2><label class="f">Kích thước (mm)</label><input type="number" inputmode="numeric" id="tkKTv" value="${Math.round(cur)}" style="font-size:22px">`
       + (bay ? `<div class="muted" style="margin:6px 0">Khoang chưa nhập số sẽ tự chia phần còn lại. Tổng rộng tủ giữ nguyên ${fmt(c.F.W)}.</div>` : '')
       + `<div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.datKT('${key}',${bay ? i : -1})">Đồng ý</button>${bay ? `<button class="btn sm" onclick="TK.datKT('${key}',-2)">Chia đều</button>` : ''}</div>`
+      + (bay && key === 'bayW' ? (() => { const NK = nkBays(c.t.sub, b.ws.length, D.p.drawerBays), co = NK.includes(i); return `<label class="f" style="margin-top:10px">Mặt khoang ${i + 1}</label><div class="tkChips"><button class="${co ? '' : 'act'}" onclick="TK.datNK(${i},0)">🚪 Cánh</button><button class="${co ? 'act' : ''}" onclick="TK.datNK(${i},1)">🗄 Ngăn kéo</button></div>`; })() : '')
       + (bay ? `<div class="row" style="margin-top:8px"><button class="btn sm" onclick="TK.soKhoang('${key}',${i},1)">➕ Thêm khoang bên phải</button><button class="btn sm bad" onclick="TK.soKhoang('${key}',${i},-1)">➖ Bỏ khoang này</button></div>` : ''));
     setTimeout(() => { const el = $('tkKTv'); if (el) { el.focus(); el.select(); el.onkeydown = e => { if (e.key === 'Enter') TK.datKT(key, bay ? i : -1); }; } }, 50); },
   datKT(key, i) { const v = Math.round(toNum($('tkKTv') ? $('tkKTv').value : '')); dongModal();
@@ -1044,8 +1045,11 @@ window.TK = {
     const a = khoangArr(key); a[i] = String(v);
     if (!a.some(x => x === '*')) { const j = i === a.length - 1 ? a.length - 2 : a.length - 1; if (j >= 0) a[j] = '*'; }
     D.p = { ...D.p, [key]: a.join(' ') }; veBang(); },
+  datNK(i, on) { dongModal(); const c = calc(D), b = c.boxes.find(q => q.bk === 'bayW'); if (!b) return; let NK = nkBays(c.t.sub, b.ws.length, D.p.drawerBays).filter(x => x !== i); if (on) NK.push(i);
+    if (on && !(+D.p.drawers > 0)) D.p.drawers = 2; D.p = { ...D.p, drawerBays: NK.length ? NK.sort((x, y) => x - y).map(x => x + 1).join(' ') : '-' }; veBang(); toast(on ? 'Khoang ' + (i + 1) + ': ngăn kéo' : 'Khoang ' + (i + 1) + ': cánh'); },
   soKhoang(key, i, d) { dongModal(); const a = khoangArr(key);
     if (d > 0) a.splice(i + 1, 0, '*'); else { if (a.length <= 1) { toast('Tủ phải còn ít nhất 1 khoang'); return; } a.splice(i, 1); if (!a.some(x => x === '*')) a[a.length - 1] = '*'; }
+    if (key === 'bayW') { const c0 = calc(D), b0 = c0.boxes.find(q => q.bk === 'bayW'); if (b0) { const NK = nkBays(c0.t.sub, b0.ws.length, D.p.drawerBays).filter(x => d > 0 || x !== i).map(x => x > i ? x + (d > 0 ? 1 : -1) : x); D.p.drawerBays = NK.length ? NK.map(x => x + 1).join(' ') : '-'; } }
     D.p = { ...D.p, [key]: a.join(' ') }; if (key === 'bayW') { D.p.bays = a.length; if (!String(D.p.upBayW || '').trim()) D.p.upBayW = ''; } veBang();
     toast(d > 0 ? 'Đã thêm khoang ' + (i + 2) + ', các khoang chưa nhập số tự chia lại' : 'Đã bớt khoang ' + (i + 1)); },
   datP(k, v) { if (k === 'material') matF = v; D.p = { ...D.p, [k]: v }; veBang(); },

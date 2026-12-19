@@ -50,7 +50,7 @@ const DEF={material:'Sắt hộp',color:'Sơn tĩnh điện đen',
  gapSide:3,gapTop:3,gapBottom:5,gapMid:3,
  hinge:'R',swing:'in',
  doorW:827,mullionIncl:1,doorSide:'L',winH:1385,hatH:600,foldSide:'L',leafRatio:62,pivotOff:200,
- fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
+ fin:'Gỗ sồi',vanLoai:'MDF chống ẩm phủ melamine',vanDay:17,vanHau:5,fW:0,fH:0,fD:0,fX:0,fY:-1,fZ:0,bays:0,doorType:'mo',slide:2,drawers:2,topH:-1,bayW:'',upBayW:'',drawerBays:'',lowH:810,upY:1450,upH:700,kRows:0,kCols:0,doorRows:0,slatW:40,slatGap:40,slatD:40,cncHole:80};
 const tpl=id=>LIB.find(t=>t.id===id)||LIB[4];
 const num=v=>{const x=+v;return isFinite(x)?x:0};
 const r1=x=>Math.round(x*10)/10;
@@ -242,6 +242,9 @@ function chiaKhoang(fw,n,spec,warn,ten){
  if(v[v.length-1]<150)warn.push(`${ten}: khoang cuối quá hẹp`);
  return v;
 }
+// Khoang có ngăn kéo (đánh số từ 0). drawerBays: '' = mặc định (bếp: khoang 1, tủ áo: khoang giữa), '-' = không có, '1 3' = khoang 1 và 3
+function nkBays(sub,n,spec){const s=String(spec??'').trim();if(s==='')return sub==='tuao'?[Math.floor((n-1)/2)]:[0];if(s==='-')return[];
+ return [...new Set(s.split(/[\s,;]+/).map(x=>Math.round(+x)-1).filter(x=>x>=0&&x<n))]}
 const xKhoang=(X,bw)=>{let x=X;return bw.map(w=>{const r=x;x+=w;return r})};
 
 // ===== Nội thất: khối hộp + mặt (cánh, ngăn kéo, ô mở). x từ mép trái ô tham chiếu, y từ sàn, z từ mặt tường ra ngoài (mm)
@@ -258,9 +261,9 @@ function calcFurn(d,t,p,W,H){
    box({role:'kick',x:X+40,y:y0,z:Z,w:fw-80,h:kick,d:D-60});
    const mh=fh-kick-topH, my=y0+kick, m=box({role:'body',x:X,y:my,z:Z,w:fw,h:mh,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:2});
    if(p.doorType==='lua') doors(m,X,my,fw,mh,Math.max(2,num(p.slide)||2),'slide');
-   else for(let i=0;i<bays;i++){const bx=BX[i], bw=BW[i], dr=i===Math.floor((bays-1)/2)?Math.max(0,Math.round(num(p.drawers))):0, dh=200;
+   else { const NK=nkBays('tuao',bays,p.drawerBays); for(let i=0;i<bays;i++){const bx=BX[i], bw=BW[i], dr=NK.includes(i)?Math.max(0,Math.round(num(p.drawers))):0, dh=200;
     for(let k=0;k<dr;k++) m.fronts.push({type:'drawer',x:bx,y:my+k*dh,w:bw,h:dh});
-    m.fronts.push({type:'door',x:bx,y:my+dr*dh,w:bw,h:mh-dr*dh,hinge:i%2?'R':'L'})}
+    m.fronts.push({type:'door',x:bx,y:my+dr*dh,w:bw,h:mh-dr*dh,hinge:i%2?'R':'L'})} }
    if(topH>0){const tb=box({role:'body',x:X,y:my+mh,z:Z,w:fw,h:topH,d:D,bays,bayW:String(p.bayW||'').trim()?BW:null,ws:BW,bk:'bayW',shelves:0});for(let i=0;i<bays;i++) doors(tb,BX[i],my+mh,BW[i],topH,1,'door',i%2?'R':'L')}
    if(y0+fh>H+1) out.warn.push('Tủ cao hơn ô tham chiếu');
    out.dims.push({label:'Tủ áo',w:fw,h:fh,d:D,n:bays,note:`${bays} khoang${p.bayW?' ('+BW.map(Math.round).join(' + ')+')':''}${topH?', tủ trên cao '+topH:''}${p.doorType==='lua'?', cánh lùa':''}`});out.F={W:fw,H:fh,D,X,Y:y0,Z};break}
@@ -270,8 +273,8 @@ function calcFurn(d,t,p,W,H){
    box({role:'kick',x:X,y:0,z:Z,w:fw,h:kick,d:D-50});
    const lb=box({role:'body',x:X,y:kick,z:Z,w:fw,h:lh-kick,d:D,bays:mods,bayW:String(p.bayW||'').trim()?LW:null,ws:LW,bk:'bayW',shelves:1});
    box({role:'counter',x:X,y:lh,z:Z,w:fw,h:30,d:D+30});
-   for(let i=0;i<mods;i++){const bx=LX[i],mw=LW[i],n=Math.round(num(p.drawers));
-    if(i===0&&n>0){const dh=(lh-kick)/n;for(let k=0;k<n;k++) lb.fronts.push({type:'drawer',x:bx,y:kick+k*dh,w:mw,h:dh})}
+   const NK=nkBays('bep',mods,p.drawerBays); for(let i=0;i<mods;i++){const bx=LX[i],mw=LW[i],n=Math.round(num(p.drawers));
+    if(NK.includes(i)&&n>0){const dh=(lh-kick)/n;for(let k=0;k<n;k++) lb.fronts.push({type:'drawer',x:bx,y:kick+k*dh,w:mw,h:dh})}
     else doors(lb,bx,kick,mw,lh-kick,Math.max(mw>520?2:1,Math.ceil(mw/600)),'door',i%2?'R':'L')}
    if(upH>100){const ub=box({role:'body',x:X,y:upY,z:Z,w:fw,h:upH,d:upD,bays:UW.length,bayW:String(p.bayW||'').trim()||String(p.upBayW||'').trim()?UW:null,ws:UW,bk:'upBayW',shelves:1});for(let i=0;i<UW.length;i++) doors(ub,UX[i],upY,UW[i],upH,Math.max(UW[i]>520?2:1,Math.ceil(UW[i]/600)),'door',i%2?'R':'L')}
    if(upY+(num(p.upH)||700)>H) out.warn.push('Tủ trên vượt chiều cao, đã cắt bớt');
@@ -537,6 +540,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={nkBays,calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

@@ -65,4 +65,10 @@ t('tủ bếp: chỉnh rộng từng khoang, * tự chia, tủ trên riêng', ()
   assert.ok(c2.warn.some(w => /khoang cuối thành 3353/.test(w)));
   const eq = T.calc({ W: 3953, H: 2710, tpl: 'bep' }); assert.strictEqual(eq.boxes.find(b => b.role === 'body').bayW, null);
 });
+t('ngăn kéo chuyển sang khoang khác, bỏ hẳn', () => {
+  const dr = p => T.calc({ W: 3953, H: 2710, tpl: 'bep', p }).boxes.find(b => b.role === 'body').fronts.filter(f => f.type === 'drawer').map(f => Math.round(f.x));
+  assert.deepStrictEqual([...new Set(dr({ bayW: '865 350 * * *' }))], [0]);
+  assert.deepStrictEqual([...new Set(dr({ bayW: '865 350 * * *', drawerBays: '3' }))], [1215]);
+  assert.strictEqual(dr({ drawerBays: '-' }).length, 0);
+});
 console.log(n + ' bài kiểm tra đạt');
