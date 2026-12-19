@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { MAT, matKhoang, nkBays, calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
+const { KHE, kheCua, MAT, matKhoang, nkBays, calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const nhomMo = k => k === 'tilt' || k === 'pivot' ? 'swing' : k === 'hopper' ? 'awning' : k;
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
@@ -141,10 +141,11 @@ function furnSvg(d, c, o = {}) {
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="${ink}" stroke-opacity=".5" stroke-width="${sw}" stroke-dasharray="${sw * 6} ${sw * 4}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
   for (const b of [...c.boxes].sort((a, b) => a.z + a.d - (b.z + b.d))) {
     s += `<rect x="${b.x}" y="${Y(b.y, b.h)}" width="${b.w}" height="${b.h}" fill="${boxCol(b, col)}" stroke="${ink}" stroke-width="${sw}"/>`;
-    for (const f of b.fronts) { const g = Math.max(3, sw * .8), x = f.x + g, y = Y(f.y, f.h) + g, w = f.w - 2 * g, h = f.h - 2 * g;
+    for (const f of b.fronts) { const v = sw * .45, g = Math.max(3, sw * .8), L = f.lw != null, x = L ? f.lx + v : f.x + g, y = L ? Y(f.ly, f.lh) + v : Y(f.y, f.h) + g, w = L ? f.lw - 2 * v : f.w - 2 * g, h = L ? f.lh - 2 * v : f.h - 2 * g;
       if (f.type === 'open') { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity=".28"/>`; continue; }
       if (f.type === 'cnc') { const hs = f.hole || 80, st = hs * 1.7; let q = ''; for (let yy = y + st / 2; yy < y + h - hs / 2; yy += st) for (let xx = x + st / 2; xx < x + w - hs / 2; xx += st) q += `M${xx} ${yy - hs / 2}L${xx + hs / 2} ${yy}L${xx} ${yy + hs / 2}L${xx - hs / 2} ${yy}Z`; s += `<path d="${q}" fill="#000" fill-opacity=".55"/>`; continue; }
       if (f.type === 'rail') { s += `<line x1="${f.x + 40}" y1="${Y(f.y, 0)}" x2="${f.x + f.w - 40}" y2="${Y(f.y, 0)}" stroke="${ink}" stroke-opacity=".45" stroke-width="${sw * 1.2}" stroke-dasharray="${sw * 3} ${sw * 3}"/>`; continue; }
+      if (f.type === 'hoodin') { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#c9ccd1" stroke="${ink}" stroke-width="${sw * .6}"/><rect x="${x + w * .1}" y="${y + h * .55}" width="${w * .8}" height="${h * .18}" rx="${h * .08}" fill="#6b7280"/><text x="${x + w / 2}" y="${y + h * .42}" font-family="Arial" font-size="${Math.min(h * .4, M / 50)}" text-anchor="middle" fill="${ink}">Hút mùi âm</text>`; continue; }
       if (f.type === 'hood') { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/><path d="M${x + w * .3} ${y}H${x + w * .7}V${y + h * .55}L${x + w * .95} ${y + h}H${x + w * .05}L${x + w * .3} ${y + h * .55}Z" fill="#c9ccd1" stroke="${ink}" stroke-width="${sw * .7}"/><text x="${x + w / 2}" y="${y + h * .85}" font-family="Arial" font-size="${Math.min(w / 7, M / 45)}" text-anchor="middle" fill="${ink}">Hút mùi</text>`; continue; }
       s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f.glass ? '#cfe6f2' : col}" stroke="${ink}" stroke-width="${sw * .7}"/>`;
       if (f.glass) { const k = Math.min(w, h) * .12; s += `<rect x="${x + k * .5}" y="${y + k * .5}" width="${w - k}" height="${h - k}" fill="none" stroke="${ink}" stroke-opacity=".5" stroke-width="${sw * .5}"/><path d="M${x + w * .2} ${y + h * .35}L${x + w * .45} ${y + h * .15}M${x + w * .2} ${y + h * .55}L${x + w * .65} ${y + h * .2}" stroke="#fff" stroke-width="${sw * 1.2}"/>`; }
@@ -155,6 +156,7 @@ function furnSvg(d, c, o = {}) {
     }
   }
   if (!o.mini) { for (const b of c.boxes) if (b.role === 'body' && b.ws && b.fk) { let x = b.x; b.ws.forEach((w, i) => { s += `<rect class="tkKT" onclick="TK.suaKT('${b.bk}',${i},'${b.fk}')" x="${x}" y="${Y(b.y, b.h)}" width="${w}" height="${b.h}" fill="#000" fill-opacity="0"/>`; x += w; }); }
+    for (const b of c.boxes) if (b.role === 'body' && b.ws && b.fk) { const kh = ((c.p.kh || {})[b.fk]) || []; let x = b.x; b.ws.forEach((w, i) => { const t = kh[i]; if (t) { const fz = Math.min(M / 34, w / Math.max(3, t.length * .62)), tw = t.length * fz * .62 + fz; s += `<g pointer-events="none"><rect x="${x + w / 2 - tw / 2}" y="${Y(b.y + b.h / 2, 0) - fz * .9}" width="${tw}" height="${fz * 1.4}" rx="${fz * .3}" fill="#fff" fill-opacity=".9" stroke="#2563eb" stroke-width="${sw * .5}"/><text x="${x + w / 2}" y="${Y(b.y + b.h / 2, 0) + fz * .2}" font-family="Arial" font-weight="700" font-size="${fz}" text-anchor="middle" fill="#2563eb">${esc(t)}</text></g>`; } x += w; }); }
     for (const d of c.dev || []) { const cx = d.x + d.w / 2, yb = Y(d.y, 0);
       if (d.t === 'chau') s += `<path d="M${cx - 30} ${yb}V${yb - 130}Q${cx - 30} ${yb - 170} ${cx + 20} ${yb - 170}H${cx + 80}V${yb - 135}" fill="none" stroke="#6b7280" stroke-width="${sw * 3}" stroke-linecap="round"/><rect x="${d.x + d.w * .15}" y="${yb - 14}" width="${d.w * .7}" height="14" fill="#9aa3ad"/>`;
       else s += `<rect x="${d.x + d.w * .12}" y="${yb - 22}" width="${d.w * .76}" height="22" rx="6" fill="#222"/>`; } }
@@ -1044,9 +1046,12 @@ window.TK = {
       + (bay ? `<div class="muted" style="margin:6px 0">Khoang chưa nhập số sẽ tự chia phần còn lại. Tổng rộng tủ giữ nguyên ${fmt(c.F.W)}.</div>` : '')
       + `<div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.datKT('${key}',${bay ? i : -1})">Đồng ý</button>${bay ? `<button class="btn sm" onclick="TK.datKT('${key}',-2)">Chia đều</button>` : ''}</div>`
       + (bay && fk ? (() => { const bx = c.boxes.find(q => q.fk === fk), cur = matKhoang(c.t.sub, fk, bx.ws.length, D.p)[i], sub = c.t.sub;
-        const ds = sub === 'bep' ? (fk === 'L' ? ['canh', 'c1', 'c2', 'n2', 'nk', 'mo'] : ['canh', 'c1', 'c2', 'n1', 'n2', 'kinh', 'mo', 'hut']) : (fk === 'L' ? ['c1', 'c2', 'treo', 'nk', 'n2', 'mo'] : ['c1', 'c2', 'n1', 'mo']);
+        const ds = sub === 'bep' ? (fk === 'L' ? ['canh', 'c1', 'c2', 'n2', 'nk', 'mo'] : ['canh', 'c1', 'c2', 'n1', 'n2', 'kinh', 'mo', 'hut', 'hutam']) : (fk === 'L' ? ['c1', 'c2', 'treo', 'nk', 'n2', 'mo'] : ['c1', 'c2', 'n1', 'mo']);
         let h = `<label class="f" style="margin-top:10px">Mặt khoang ${i + 1}</label><div class="tkChips">` + ds.map(m => `<button class="${cur === m ? 'act' : ''}" onclick="TK.datMat('${fk}',${i},'${m}')">${MAT[m]}</button>`).join('') + '</div>';
         if (sub === 'bep' && fk === 'L') { const tb = (D.p.tb || {})[i] || ''; h += `<label class="f">Trên mặt đá</label><div class="tkChips">` + [['', 'Không'], ['chau', 'Chậu rửa'], ['bep', 'Bếp nấu']].map(([v, l]) => `<button class="${tb === v ? 'act' : ''}" onclick="TK.datTB(${i},'${v}')">${l}</button>`).join('') + '</div>'; }
+        const kh = (((D.p.kh || {})[fk]) || [])[i] || '', K = kheCua(D.p, fk), tu = c.t.sub === 'bep' ? (fk === 'U' ? 'tủ trên' : 'tủ dưới') : (fk === 'U' ? 'tủ trên' : 'tủ');
+        h += `<label class="f">Ký hiệu ghi trên khoang</label><div class="row"><input type="text" id="tkKH" value="${esc(kh)}" placeholder="VD: T1, Lò vi sóng, Gia vị" style="flex:1"><button class="btn sm" onclick="TK.datKH('${fk}',${i})">Ghi</button></div>`;
+        h += `<label class="f">Khe cánh ${tu} (mm, số âm = cánh trùm ra ngoài)</label><div class="tk2" style="grid-template-columns:1fr 1fr 1fr"><div><label class="f">Hở trên</label><input type="number" id="tkKt" value="${K.t}"></div><div><label class="f">Hở dưới</label><input type="number" id="tkKb" value="${K.b}"></div><div><label class="f">Giữa cánh</label><input type="number" id="tkKg" value="${K.g}"></div></div><button class="btn sm" style="margin-top:6px" onclick="TK.datKhe('${fk}')">Áp dụng khe cho cả ${tu}</button>`;
         return h; })() : '')
       + (bay ? `<div class="row" style="margin-top:8px"><button class="btn sm" onclick="TK.soKhoang('${key}',${i},1)">➕ Thêm khoang bên phải</button><button class="btn sm bad" onclick="TK.soKhoang('${key}',${i},-1)">➖ Bỏ khoang này</button></div>` : ''));
     setTimeout(() => { const el = $('tkKTv'); if (el) { el.focus(); el.select(); el.onkeydown = e => { if (e.key === 'Enter') TK.datKT(key, bay ? i : -1); }; } }, 50); },
@@ -1059,11 +1064,13 @@ window.TK = {
     D.p = { ...D.p, [key]: a.join(' ') }; veBang(); },
   datMat(fk, i, m) { dongModal(); const c = calc(D), b = c.boxes.find(q => q.fk === fk); if (!b) return; const a = matKhoang(c.t.sub, fk, b.ws.length, D.p); a[i] = m;
     if (m === 'nk' && !(+D.p.drawers > 0)) D.p.drawers = 2; D.p = { ...D.p, mat: { ...(D.p.mat || {}), [fk]: a } }; veBang(); toast('Khoang ' + (i + 1) + ': ' + MAT[m]); },
+  datKH(fk, i) { const v = ($('tkKH') ? $('tkKH').value : '').trim().slice(0, 24); dongModal(); const kh = { ...(D.p.kh || {}) }, a = (kh[fk] || []).slice(); a[i] = v; kh[fk] = a; D.p = { ...D.p, kh }; veBang(); },
+  datKhe(fk) { const g = id => { const x = toNum($(id) ? $(id).value : ''); return x === '' ? '' : x; }; const k = { t: g('tkKt'), b: g('tkKb'), g: g('tkKg') }; dongModal(); D.p = { ...D.p, khe: { ...(D.p.khe || {}), [fk]: k } }; veBang(); toast('Đã đổi khe cánh'); },
   datTB(i, v) { dongModal(); const t = { ...(D.p.tb || {}) }; if (v) t[i] = v; else delete t[i]; D.p = { ...D.p, tb: t }; veBang(); },
   soKhoang(key, i, d) { dongModal(); const a = khoangArr(key);
     if (d > 0) a.splice(i + 1, 0, '*'); else { if (a.length <= 1) { toast('Tủ phải còn ít nhất 1 khoang'); return; } a.splice(i, 1); if (!a.some(x => x === '*')) a[a.length - 1] = '*'; }
     { const c0 = calc(D), sub = c0.t.sub, fks = key === 'upBayW' ? ['U'] : (sub === 'tuao' || !String(D.p.upBayW || '').trim()) ? ['L', 'U'] : ['L'], mt = { ...(D.p.mat || {}) };
-      fks.forEach(f => { const bx = c0.boxes.find(q => q.fk === f); if (!bx) return; const m = matKhoang(sub, f, bx.ws.length, D.p); if (d > 0) m.splice(i + 1, 0, sub === 'tuao' ? 'c1' : 'canh'); else m.splice(i, 1); mt[f] = m; });
+      fks.forEach(f => { const bx = c0.boxes.find(q => q.fk === f); if (!bx) return; const m = matKhoang(sub, f, bx.ws.length, D.p); if (d > 0) m.splice(i + 1, 0, sub === 'tuao' ? 'c1' : 'canh'); else m.splice(i, 1); mt[f] = m; }); const kh = { ...(D.p.kh || {}) }; fks.forEach(f => { if (!kh[f]) return; const k = kh[f].slice(); if (d > 0) k.splice(i + 1, 0, ''); else k.splice(i, 1); kh[f] = k; }); D.p.kh = kh;
       D.p.mat = mt; if (fks.includes('L') && D.p.tb) { const t = {}; Object.keys(D.p.tb).forEach(k => { const j = +k; if (d < 0 && j === i) return; t[j > i ? j + (d > 0 ? 1 : -1) : j] = D.p.tb[k]; }); D.p.tb = t; } }
     if (key === 'bayW') { const c0 = calc(D), b0 = c0.boxes.find(q => q.bk === 'bayW'); if (b0) { const NK = nkBays(c0.t.sub, b0.ws.length, D.p.drawerBays).filter(x => d > 0 || x !== i).map(x => x > i ? x + (d > 0 ? 1 : -1) : x); D.p.drawerBays = NK.length ? NK.map(x => x + 1).join(' ') : '-'; } }
     D.p = { ...D.p, [key]: a.join(' ') }; if (key === 'bayW') { D.p.bays = a.length; if (!String(D.p.upBayW || '').trim()) D.p.upBayW = ''; } veBang();

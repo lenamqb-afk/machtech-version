@@ -79,4 +79,11 @@ t('mặt khoang: cánh ngang, kính, hút mùi, chậu rửa, thanh treo', () =>
   assert.ok(c.panels.some(x => x.name === 'Cánh lật'));
   const ta = T.calc({ W: 2400, H: 2600, tpl: 'tuao', p: { mat: { L: ['treo'] } } }); assert.ok(ta.acc.some(a => a.name === 'Thanh treo quần áo'));
 });
+t('khe cánh trên/dưới/giữa, cánh trùm, hút mùi âm', () => {
+  const c = T.calc({ W: 1200, H: 2710, tpl: 'bep', p: { bayW: '600 600', khe: { U: { t: 2, b: -20, g: 3 } }, mat: { U: ['c1', 'hutam'] } } });
+  const ub = c.boxes.filter(b => b.role === 'body')[1], d = ub.fronts.find(f => f.type === 'door' && !f.lift);
+  assert.strictEqual(Math.round(d.lh), 700 + 20 - 2); assert.strictEqual(d.lw, 597);
+  assert.ok(ub.fronts.some(f => f.type === 'hoodin')); assert.ok(c.acc.some(a => a.name === 'Máy hút mùi âm tủ'));
+  assert.ok(c.panels.some(x => x.name === 'Cánh' && x.h === 718 || x.w === 718));
+});
 console.log(n + ' bài kiểm tra đạt');
