@@ -61,7 +61,7 @@ window.moCT = function (id) {
   else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : dsHtml(TAB));
 };
 function thanhTab() {
-  return '<div class="seg tkTabs">' + [['ks', '📷 Khảo sát'], ['cua', '🚪 Cửa'], ['nt', '🛋 Nội thất'], ['dn', '💡 Điện nước'], ['vt', '📦 Vật tư']].map(([k, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${l}</button>`).join('') + '</div>';
+  return '<div class="seg tkTabs">' + [['ks', '📷 Khảo sát'], ['cua', '🚪 Cửa'], ['nt', '🛋 Nội thất'], ['dn', '💡 Điện nước'], ['vt', '📦 Vật tư']].map(([k, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${l}</button>`).join('') + '</div>' + ((CT && (CT.tk || []).length) ? '<div class="row" style="margin:-4px 0 12px"><button class="btn" style="flex:1" onclick="TK.moPC(1)">🎬 Phối cảnh 3D + quay video cả công trình</button></div>' : '');
 }
 function dsHtml(k) {
   const L = (CT.tk || []).filter(d => kindOf(d) === k);
@@ -733,14 +733,14 @@ function boPC() { if (!V3.pc) return; V3.scene.remove(V3.pc); V3.pc.traverse(o =
 function vanSan() { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) { const l = 150 + (i * 37 % 40); x.fillStyle = `rgb(${l + 40},${l},${l - 50})`; x.fillRect(0, i * 64, 512, 64); x.fillStyle = 'rgba(60,35,15,.25)'; x.fillRect(0, i * 64, 512, 2); x.fillRect((i * 173) % 512, i * 64, 2, 64);
     for (let k = 0; k < 40; k++) { x.strokeStyle = `rgba(80,50,20,${.05 + (k % 5) * .02})`; x.beginPath(); const y = i * 64 + 4 + (k * 13 % 58); x.moveTo(0, y); x.bezierCurveTo(170, y + (k % 7) - 3, 340, y - (k % 5) + 2, 512, y); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-async function moPC() {
-  if (!(await init3D())) return; $('tk3').classList.add('on'); ['tk3A', 'tk3X', 'tk3N'].forEach(i => $(i).style.display = 'none'); $('tk3V').style.display = '';
-  const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); boPC();
-  const L = [D, ...(D.sv ? (CT.tk || []).filter(o => o.id !== D.id && o.sv === D.sv) : [])], room = new THREE.Group(); let RW = 0, RH = 0, nf = 0; const leg = [], den = [];
+function chuTuong(txt) { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(30,40,38,.82)'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#fff'; x.font = '600 52px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt.slice(0, 40), 512, 66); return new THREE.CanvasTexture(c); }
+// dựng một phòng cho các thiết kế cùng một trang khảo sát, gốc phòng tại ox
+function dungPhong(L, ox, ten) {
+  const room = new THREE.Group(); let RW = 0, RH = 0; const leg = [], den = [];
   for (const d of L) { let c; try { c = calc(d); } catch (e) { continue; } if (!c.ok) continue; dung3D(d); const g = V3.grp; V3.scene.remove(g); V3.grp = null;
-    (V3.items || []).forEach(it => { if (it.kind === 'wall') it.mesh.visible = false; }); g.position.set(c.W / 2, c.H / 2, 0); room.add(g); RW = Math.max(RW, c.W); RH = Math.max(RH, c.H); leg.push(`${esc(d.code || '?')} ${esc(c.t.name)}`);
+    (V3.items || []).forEach(it => { if (it.kind === 'wall') it.mesh.visible = false; }); g.position.set(c.W / 2, c.H / 2, 0); room.add(g); RW = Math.max(RW, c.W); RH = Math.max(RH, c.H); leg.push(`${d.code || '?'} ${c.t.name}`);
     if (c.furn) for (const bx of c.boxes) if (bx.role === 'body' && bx.fk === 'U' && bx.y > 900) den.push({ x: bx.x, w: bx.w, y: bx.y, z: bx.z + bx.d }); }
-  if (!RW) { toast('Chưa có thiết kế hợp lệ để dựng phối cảnh'); return; }
+  if (!RW) return null;
   const CH = Math.max(RH, 2700), RD = Math.max(3600, RW * .9, (RW / 2 + 300) / Math.tan(Math.atan(Math.tan(27.5 * Math.PI / 180) * 16 / 9)) + 1100), m = 400, X0 = -m, X1 = RW + m, WC = new THREE.MeshStandardMaterial({ color: 0xeee9e1, roughness: .95 });
   const pl = (w, h, mat, pos, rot) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); me.position.set(...pos); if (rot) me.rotation.set(...rot); room.add(me); return me; };
   const ts = vanSan(); ts.repeat.set((X1 - X0) / 1600, RD / 1600);
@@ -749,26 +749,38 @@ async function moPC() {
   pl(RD, CH, WC, [X0, CH / 2, RD / 2 - 40], [0, Math.PI / 2, 0]); pl(RD, CH, WC, [X1, CH / 2, RD / 2 - 40], [0, -Math.PI / 2, 0]);
   pl(X1 - X0, RD, new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 1 }), [(X0 + X1) / 2, CH, RD / 2 - 40], [Math.PI / 2, 0, 0]);
   pl(X1 - X0, 80, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6 }), [(X0 + X1) / 2, 40, -38]);
+  if (ten) pl(Math.min(2400, RW * .7), Math.min(2400, RW * .7) / 8, new THREE.MeshBasicMaterial({ map: chuTuong(ten), transparent: true }), [RW / 2, CH - 230, -30]);
   room.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a66, .6)); const sun = new THREE.DirectionalLight(0xfff1dd, .35); sun.position.set(RW * .3, CH * 1.2, RD); room.add(sun);
-  const nx = Math.max(1, Math.min(3, Math.round((X1 - X0) / 1500))), nz = 2, warm = 0xffdcae;
+  const nx = 2, nz = 2, warm = 0xffdcae;
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = X0 + (X1 - X0) * (i + .5) / nx, z = RD * (k + .5) / nz * .8 + 200, lt = new THREE.PointLight(warm, .32, CH * 2.4, 2); lt.position.set(x, CH - 60, z); room.add(lt);
     const dl = new THREE.Mesh(new THREE.CircleGeometry(55, 24), new THREE.MeshBasicMaterial({ color: 0xfff3dc })); dl.position.set(x, CH - 2, z); dl.rotation.x = Math.PI / 2; room.add(dl); }
+  for (let i = den.length; i < 2; i++) { const lt = new THREE.PointLight(0xffe7c2, 0, 10, 2); lt.position.set(RW / 2, 100, 100); room.add(lt); }
   den.slice(0, 2).forEach(u => { const st = new THREE.Mesh(new THREE.BoxGeometry(u.w - 60, 8, 14), new THREE.MeshBasicMaterial({ color: 0xfff0d0 })); st.position.set(u.x + u.w / 2, u.y - 6, u.z - 40); room.add(st);
     const lt = new THREE.PointLight(0xffe7c2, .5, 1400, 2); lt.position.set(u.x + u.w / 2, u.y - 40, u.z - 60); room.add(lt); });
+  room.position.x = ox; return { room, RW, CH, RD, ox, leg, den: den.length, nd: nx * nz, ten }; }
+async function moPC(all) {
+  if (!(await init3D())) return; $('tk3').classList.add('on'); ['tk3A', 'tk3X', 'tk3N'].forEach(i => $(i).style.display = 'none'); $('tk3V').style.display = '';
+  const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); boPC();
+  let nhom = [];
+  if (all) { const tk = (CT.tk || []).slice(), da = new Set(); (CT.trang || []).forEach(pg => { const L = tk.filter(d => d.sv === pg.id); if (L.length) { nhom.push({ L, ten: pg.ten || 'Trang' }); L.forEach(d => da.add(d)); } }); tk.filter(d => !da.has(d)).forEach(d => nhom.push({ L: [d], ten: d.code || '' })); }
+  else nhom = [{ L: [D, ...(D.sv ? (CT.tk || []).filter(o => o.id !== D.id && o.sv === D.sv) : [])], ten: '' }];
+  nhom = nhom.slice(0, 10); const grp = new THREE.Group(), rooms = []; let ox = 0;
+  for (const n of nhom) { const r = dungPhong(n.L, ox, all ? n.ten : ''); if (!r) continue; grp.add(r.room); rooms.push(r); ox += r.RW + 800 + 1500; }
+  if (!rooms.length) { toast('Chưa có thiết kế hợp lệ để dựng phối cảnh'); return; }
   V3.scene.children.forEach(o => { if (o.isLight) o.visible = false; });
-  V3.pc = room; V3.scene.add(room); V3.pcBox = { RW, CH, RD, X0, X1 }; V3.c = { ok: 0 };
-  $('tk3Leg').innerHTML = leg.map(t => `<span>${t}</span>`).join('') + (den.length ? '<span>💡 LED dưới tủ trên</span>' : '') + `<span>💡 ${nx * nz} đèn âm trần</span>`;
+  V3.pc = grp; V3.scene.add(grp); V3.pcRooms = rooms; V3.pcI = -1; V3.pcBox = rooms[0]; V3.pcTen = all ? (CT.ten || 'cong-trinh') : (D.code || 'phong'); V3.c = { ok: 0 };
+  $('tk3Leg').innerHTML = rooms.map(r => `<span>${r.ten ? '<b>' + esc(r.ten) + ':</b> ' : ''}${r.leg.map(esc).join(', ')}</span>`).join('') + `<span>💡 đèn âm trần${rooms.some(r => r.den) ? ', LED dưới tủ trên' : ''}</span>` + (rooms.length > 1 ? `<span>🎬 ${rooms.length} phòng · video ${rooms.length * 6} giây</span>` : '');
   camPC(0); }
-function camPC(t) { const { RW, CH, RD } = V3.pcBox, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, hf = Math.atan(Math.tan(27.5 * Math.PI / 180) * V3.cam.aspect), fit = Math.min(RD - 150, (RW / 2 + 300) / Math.tan(hf) + 700), x = RW * (.38 + .24 * e), z = fit * (1 - .15 * Math.sin(Math.PI * t)), tx = RW * (.46 + .08 * e);
-  V3.cam.fov = 55; V3.cam.position.set(x, 1550, z); V3.ctl.target.set(tx, Math.min(1300, CH * .45), 0); V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
+function camPC(T) { T = Math.max(0, Math.min(1, T || 0)); const R = V3.pcRooms || [V3.pcBox], n = R.length, i = Math.min(n - 1, Math.floor(T * n)), t = n > 1 ? Math.min(1, T * n - i) : T, { RW, CH, RD, ox = 0 } = R[i], e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, hf = Math.atan(Math.tan(27.5 * Math.PI / 180) * V3.cam.aspect), fit = Math.min(RD - 150, (RW / 2 + 300) / Math.tan(hf) + 700), x = RW * (.38 + .24 * e), z = fit * (1 - .15 * Math.sin(Math.PI * t)), tx = RW * (.46 + .08 * e);
+  if (V3.pcI !== i) { R.forEach((r, j) => r.room.visible = j === i); V3.pcI = i; } V3.cam.fov = 55; V3.cam.position.set(ox + x, 1550, z); V3.ctl.target.set(ox + tx, Math.min(1300, CH * .45), 0); V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
 async function quayPC() { if (!V3.pc) return; if (typeof MediaRecorder === 'undefined' || !V3.r.domElement.captureStream) { toast('Máy này không quay video được trong trình duyệt'); return; }
   const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)); if (!mime) { toast('Trình duyệt không hỗ trợ quay video'); return; }
   const cv = V3.r.domElement, b = $('tk3Box'), pr = V3.r.getPixelRatio(); V3.r.setPixelRatio(1); V3.r.setSize(1280, 720, false); V3.cam.aspect = 16 / 9; V3.cam.updateProjectionMatrix(); V3.ctl.enabled = false;
   const st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 8e6 }), ch = []; rec.ondataavailable = e => e.data.size && ch.push(e.data);
-  const xong = new Promise(r => rec.onstop = r); rec.start(); const T = 9000, t0 = performance.now(); toast('Đang quay video 9 giây… giữ màn hình mở', 9500);
+  const xong = new Promise(r => rec.onstop = r); rec.start(); const nR = (V3.pcRooms || [1]).length, T = nR > 1 ? 6000 * nR : 9000, t0 = performance.now(); toast(`Đang quay video ${T / 1000} giây… giữ màn hình mở`, T + 500);
   await new Promise(r => { const f = n => { const k = Math.min(1, (n - t0) / T); camPC(k); if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
   rec.stop(); await xong; st.getTracks().forEach(t => t.stop()); V3.r.setPixelRatio(pr); co3(b.clientWidth, b.clientHeight); V3.ctl.enabled = true; ve3();
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm'; guiFile(new Blob(ch, { type: mime.split(';')[0] }), `phoi-canh-${slug(D.code || 'phong')}.${ext}`); }
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm'; guiFile(new Blob(ch, { type: mime.split(';')[0] }), `phoi-canh-${slug(V3.pcTen || 'phong')}.${ext}`); }
 function nhan3D() { V3.nhan = !V3.nhan; if (V3.nhan && !V3.dich) no3D(1); else { nut3(); ve3(); } }
 function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
 function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); $('tk3N').classList.toggle('act', !!V3.nhan); $('tk3N').style.display = V3.c && !V3.c.mep && !V3.c.furn ? '' : 'none'; }
