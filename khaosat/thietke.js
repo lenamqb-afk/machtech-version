@@ -48,7 +48,7 @@ document.head.appendChild(css);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
  <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
-<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div class="leg" id="tk3Leg"></div></div>
+<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button><button class="btn pri" id="tk3V" style="display:none" onclick="TK.quayPC()">🎬 Quay video</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div class="leg" id="tk3Leg"></div></div>
 <div id="tkSheet" aria-hidden="true"></div><input type="file" id="tkFile" accept="image/*" hidden>`);
 
 // ---------------------------------------------------------------- gắn vào màn công trình
@@ -496,7 +496,7 @@ async function luuTK() {
 function menuTK() {
   const k = kindOf(D);
   moModal('<h2>' + esc(D.code || 'Thiết kế') + ' <button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
-    '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>' +
+    '<button onclick="dongModal();TK.pdf()">📄 Xuất bản vẽ PDF</button>' + '<button onclick="dongModal();TK.mo3D()">🧊 Mô hình 3D</button>' + '<button onclick="dongModal();TK.moPC()">🏠 Phối cảnh phòng + quay video</button>' +
     (k === 'cua' ? '<button onclick="dongModal();TK.tem(0)">🏷 Tem nhiệt 40 × 60</button><button onclick="dongModal();TK.tem(1)">🏷 Tem A4 · 27 tem 64 × 30</button>' : '') +
     (IMGT ? '<button onclick="dongModal();TK.docLai()">🔍 Đọc lại số ghi trên ảnh</button><button onclick="dongModal();TK.anhGhep()">🖼 Tải ảnh ghép</button><button onclick="dongModal();TK.datLai()">↺ Đặt lại 4 điểm</button>' : '') +
     (k === 'nt' && D.sv ? '<button onclick="dongModal();TK.themDo()">➕ Thêm đồ khác vào ảnh này</button>' : '') +
@@ -726,8 +726,49 @@ async function chup3D(d, x, nhan) { if (!(await init3D())) return null; dung3D(d
   diemNhan(cv.width, cv.height).forEach(n => { const r = (String(n.so).length > 2 ? 17 : 14) * k; g.beginPath(); g.arc(n.x, n.y, r, 0, 7); g.fillStyle = String(n.so)[0] === 'K' ? '#e0f2fb' : '#ffd84d'; g.fill(); g.lineWidth = 2 * k; g.strokeStyle = '#222'; g.stroke(); g.fillStyle = '#111'; g.fillText(n.so, n.x, n.y + k); });
   return cv.toDataURL('image/jpeg', .92); }
 async function mo3D() {
-  if (!(await init3D())) return; $('tk3').classList.add('on'); $('tk3X').style.display = kindOf(D) === 'dn' ? 'none' : ''; const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; V3.dich = 0; if (V3.nhan == null) V3.nhan = true; nut3(); ap3(); goc3();
+  if (!(await init3D())) return; boPC(); ['tk3A', 'tk3N', 'tk3V'].forEach(i => $(i).style.display = i === 'tk3V' ? 'none' : ''); $('tk3').classList.add('on'); $('tk3X').style.display = kindOf(D) === 'dn' ? 'none' : ''; const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); dung3D(D); V3.t = 0; V3.dich = 0; if (V3.nhan == null) V3.nhan = true; nut3(); ap3(); goc3();
 }
+// ---------------------------------------------------------------- phối cảnh phòng + quay video
+function boPC() { if (!V3.pc) return; V3.scene.remove(V3.pc); V3.pc.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose?.(); } }); V3.pc = null; V3.scene.children.forEach(o => { if (o.isLight) o.visible = true; }); V3.ctl.enabled = true; }
+function vanSan() { const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) { const l = 150 + (i * 37 % 40); x.fillStyle = `rgb(${l + 40},${l},${l - 50})`; x.fillRect(0, i * 64, 512, 64); x.fillStyle = 'rgba(60,35,15,.25)'; x.fillRect(0, i * 64, 512, 2); x.fillRect((i * 173) % 512, i * 64, 2, 64);
+    for (let k = 0; k < 40; k++) { x.strokeStyle = `rgba(80,50,20,${.05 + (k % 5) * .02})`; x.beginPath(); const y = i * 64 + 4 + (k * 13 % 58); x.moveTo(0, y); x.bezierCurveTo(170, y + (k % 7) - 3, 340, y - (k % 5) + 2, 512, y); x.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+async function moPC() {
+  if (!(await init3D())) return; $('tk3').classList.add('on'); ['tk3A', 'tk3X', 'tk3N'].forEach(i => $(i).style.display = 'none'); $('tk3V').style.display = '';
+  const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); boPC();
+  const L = [D, ...(D.sv ? (CT.tk || []).filter(o => o.id !== D.id && o.sv === D.sv) : [])], room = new THREE.Group(); let RW = 0, RH = 0, nf = 0; const leg = [], den = [];
+  for (const d of L) { let c; try { c = calc(d); } catch (e) { continue; } if (!c.ok) continue; dung3D(d); const g = V3.grp; V3.scene.remove(g); V3.grp = null;
+    (V3.items || []).forEach(it => { if (it.kind === 'wall') it.mesh.visible = false; }); g.position.set(c.W / 2, c.H / 2, 0); room.add(g); RW = Math.max(RW, c.W); RH = Math.max(RH, c.H); leg.push(`${esc(d.code || '?')} ${esc(c.t.name)}`);
+    if (c.furn) for (const bx of c.boxes) if (bx.role === 'body' && bx.fk === 'U' && bx.y > 900) den.push({ x: bx.x, w: bx.w, y: bx.y, z: bx.z + bx.d }); }
+  if (!RW) { toast('Chưa có thiết kế hợp lệ để dựng phối cảnh'); return; }
+  const CH = Math.max(RH, 2700), RD = Math.max(3600, RW * .9, (RW / 2 + 300) / Math.tan(Math.atan(Math.tan(27.5 * Math.PI / 180) * 16 / 9)) + 1100), m = 400, X0 = -m, X1 = RW + m, WC = new THREE.MeshStandardMaterial({ color: 0xeee9e1, roughness: .95 });
+  const pl = (w, h, mat, pos, rot) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); me.position.set(...pos); if (rot) me.rotation.set(...rot); room.add(me); return me; };
+  const ts = vanSan(); ts.repeat.set((X1 - X0) / 1600, RD / 1600);
+  pl(X1 - X0, RD, new THREE.MeshStandardMaterial({ map: ts, roughness: .55 }), [(X0 + X1) / 2, 0, RD / 2 - 40], [-Math.PI / 2, 0, 0]);
+  pl(X1 - X0, CH, WC, [(X0 + X1) / 2, CH / 2, -40]);
+  pl(RD, CH, WC, [X0, CH / 2, RD / 2 - 40], [0, Math.PI / 2, 0]); pl(RD, CH, WC, [X1, CH / 2, RD / 2 - 40], [0, -Math.PI / 2, 0]);
+  pl(X1 - X0, RD, new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 1 }), [(X0 + X1) / 2, CH, RD / 2 - 40], [Math.PI / 2, 0, 0]);
+  pl(X1 - X0, 80, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6 }), [(X0 + X1) / 2, 40, -38]);
+  room.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a66, .6)); const sun = new THREE.DirectionalLight(0xfff1dd, .35); sun.position.set(RW * .3, CH * 1.2, RD); room.add(sun);
+  const nx = Math.max(1, Math.min(3, Math.round((X1 - X0) / 1500))), nz = 2, warm = 0xffdcae;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = X0 + (X1 - X0) * (i + .5) / nx, z = RD * (k + .5) / nz * .8 + 200, lt = new THREE.PointLight(warm, .32, CH * 2.4, 2); lt.position.set(x, CH - 60, z); room.add(lt);
+    const dl = new THREE.Mesh(new THREE.CircleGeometry(55, 24), new THREE.MeshBasicMaterial({ color: 0xfff3dc })); dl.position.set(x, CH - 2, z); dl.rotation.x = Math.PI / 2; room.add(dl); }
+  den.slice(0, 2).forEach(u => { const st = new THREE.Mesh(new THREE.BoxGeometry(u.w - 60, 8, 14), new THREE.MeshBasicMaterial({ color: 0xfff0d0 })); st.position.set(u.x + u.w / 2, u.y - 6, u.z - 40); room.add(st);
+    const lt = new THREE.PointLight(0xffe7c2, .5, 1400, 2); lt.position.set(u.x + u.w / 2, u.y - 40, u.z - 60); room.add(lt); });
+  V3.scene.children.forEach(o => { if (o.isLight) o.visible = false; });
+  V3.pc = room; V3.scene.add(room); V3.pcBox = { RW, CH, RD, X0, X1 }; V3.c = { ok: 0 };
+  $('tk3Leg').innerHTML = leg.map(t => `<span>${t}</span>`).join('') + (den.length ? '<span>💡 LED dưới tủ trên</span>' : '') + `<span>💡 ${nx * nz} đèn âm trần</span>`;
+  camPC(0); }
+function camPC(t) { const { RW, CH, RD } = V3.pcBox, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, hf = Math.atan(Math.tan(27.5 * Math.PI / 180) * V3.cam.aspect), fit = Math.min(RD - 150, (RW / 2 + 300) / Math.tan(hf) + 700), x = RW * (.38 + .24 * e), z = fit * (1 - .15 * Math.sin(Math.PI * t)), tx = RW * (.46 + .08 * e);
+  V3.cam.fov = 55; V3.cam.position.set(x, 1550, z); V3.ctl.target.set(tx, Math.min(1300, CH * .45), 0); V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
+async function quayPC() { if (!V3.pc) return; if (typeof MediaRecorder === 'undefined' || !V3.r.domElement.captureStream) { toast('Máy này không quay video được trong trình duyệt'); return; }
+  const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)); if (!mime) { toast('Trình duyệt không hỗ trợ quay video'); return; }
+  const cv = V3.r.domElement, b = $('tk3Box'), pr = V3.r.getPixelRatio(); V3.r.setPixelRatio(1); V3.r.setSize(1280, 720, false); V3.cam.aspect = 16 / 9; V3.cam.updateProjectionMatrix(); V3.ctl.enabled = false;
+  const st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 8e6 }), ch = []; rec.ondataavailable = e => e.data.size && ch.push(e.data);
+  const xong = new Promise(r => rec.onstop = r); rec.start(); const T = 9000, t0 = performance.now(); toast('Đang quay video 9 giây… giữ màn hình mở', 9500);
+  await new Promise(r => { const f = n => { const k = Math.min(1, (n - t0) / T); camPC(k); if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+  rec.stop(); await xong; st.getTracks().forEach(t => t.stop()); V3.r.setPixelRatio(pr); co3(b.clientWidth, b.clientHeight); V3.ctl.enabled = true; ve3();
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm'; guiFile(new Blob(ch, { type: mime.split(';')[0] }), `phoi-canh-${slug(D.code || 'phong')}.${ext}`); }
 function nhan3D() { V3.nhan = !V3.nhan; if (V3.nhan && !V3.dich) no3D(1); else { nut3(); ve3(); } }
 function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
 function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); $('tk3N').classList.toggle('act', !!V3.nhan); $('tk3N').style.display = V3.c && !V3.c.mep && !V3.c.furn ? '' : 'none'; }
@@ -1050,7 +1091,7 @@ window.TK = {
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
-  nhan3D, mo3D, dong3D() { $('tk3').classList.remove('on'); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
+  nhan3D, mo3D, moPC, quayPC, dong3D() { $('tk3').classList.remove('on'); boPC(); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
   gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
   ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
   layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
