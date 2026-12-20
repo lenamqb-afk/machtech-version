@@ -57,7 +57,7 @@ window.moCT = function (id) {
   if (TABCT !== id) { TAB = 'ks'; TABCT = id; }
   _moCT(id);
   if (!CT) return;
-  if (TAB === 'ks') $('home').insertAdjacentHTML('afterbegin', thanhTab());
+  if (TAB === 'ks') $('home').insertAdjacentHTML('afterbegin', thanhTab() + '<div class="row" style="margin:-4px 0 12px;gap:8px"><button class="btn" style="flex:1" onclick="TK.video(1)">🎥 Quay video công trình</button><button class="btn" style="flex:1" onclick="TK.video(0)">🎞 Lấy ảnh từ video có sẵn</button></div>');
   else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : dsHtml(TAB));
 };
 function thanhTab() {
@@ -555,6 +555,26 @@ async function pdfTK() {
   await taoPDF(pages, ten);
 }
 
+
+// ---------------------------------------------------------------- video công trình → trang khảo sát
+const VD = { list: [] };
+function nhapVideo(quay) { let f = $('tkVid'); if (!f) { f = document.createElement('input'); f.type = 'file'; f.id = 'tkVid'; f.hidden = true; document.body.appendChild(f); f.onchange = () => { if (f.files[0]) moVideo(f.files[0]); f.value = ''; }; }
+  f.accept = 'video/*'; if (quay) f.setAttribute('capture', 'environment'); else f.removeAttribute('capture'); f.click(); }
+function moVideo(file) { if (VD.url) URL.revokeObjectURL(VD.url); VD.url = URL.createObjectURL(file); VD.list = []; VD.ten = file.name || 'video';
+  moModal(`<h2>Lấy ảnh từ video <button class="ib x" onclick="TK.dongVideo()">✕</button></h2><video id="tkV" src="${VD.url}" playsinline muted preload="auto" style="width:100%;max-height:44vh;background:#000;border-radius:8px"></video>
+    <input type="range" id="tkVt" min="0" max="1000" value="0" style="width:100%" oninput="TK.vtua(this.value)"><div class="row" style="justify-content:space-between"><span class="muted" id="tkVtt">0:00</span><span class="muted" id="tkVn">0 ảnh</span></div>
+    <div class="row" style="gap:8px;margin-top:6px"><button class="btn pri" onclick="TK.vlay()">📸 Lấy khung này</button><button class="btn" onclick="TK.vtu(2)">⚡ Tự lấy mỗi 2 giây</button></div>
+    <div id="tkVl" style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;min-height:10px"></div>
+    <div class="muted" style="margin:6px 0">Kéo thanh để chọn khung hình rõ, đứng yên, thấy đủ bức tường. Tự lấy sẽ chọn khung nét nhất trong mỗi đoạn.</div>
+    <button class="btn pri" style="width:100%" onclick="TK.vluu()">➕ Đưa ảnh đã chọn vào công trình</button>`);
+  const v = $('tkV'); v.addEventListener('loadedmetadata', () => { VD.dur = v.duration || 0; }); }
+const vtg = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+function vden(t) { const v = $('tkV'); return new Promise(r => { if (!v) return r(); const ok = () => { v.removeEventListener('seeked', ok); r(); }; v.addEventListener('seeked', ok); v.currentTime = Math.min(Math.max(0, t), Math.max(0, (v.duration || 0) - .05)); setTimeout(ok, 1500); }); }
+function vchup() { const v = $('tkV'), max = 2560, k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c; }
+function vnet(c) { const s = document.createElement('canvas'), w = 160, h = Math.round(160 * c.height / c.width); s.width = w; s.height = h; const x = s.getContext('2d'); x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data; let t = 0;
+  for (let y = 1; y < h - 1; y++) for (let i = 1; i < w - 1; i++) { const p = (y * w + i) * 4, g = d[p] + d[p + 1] + d[p + 2], gr = d[p + 4] + d[p + 5] + d[p + 6], gd = d[p + w * 4] + d[p + w * 4 + 1] + d[p + w * 4 + 2]; t += Math.abs(g - gr) + Math.abs(g - gd); } return t / (w * h); }
+function vveList() { const el = $('tkVl'); if (!el) return; el.innerHTML = VD.list.map((f, i) => `<div style="position:relative;flex:0 0 auto"><img src="${f.th}" style="height:64px;border-radius:6px;display:block"><span style="position:absolute;left:3px;bottom:3px;background:#000a;color:#fff;font-size:11px;padding:0 4px;border-radius:4px">${vtg(f.t)}</span><button onclick="TK.vxoa(${i})" style="position:absolute;right:2px;top:2px;background:#c0392b;color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:12px">✕</button></div>`).join(''); $('tkVn').textContent = VD.list.length + ' ảnh'; }
+function vthem(c, t) { if (VD.list.length >= 40) { toast('Tối đa 40 ảnh mỗi lần'); return false; } if (VD.list.some(f => Math.abs(f.t - t) < .4)) return true; const th = document.createElement('canvas'), k = 160 / c.width; th.width = 160; th.height = Math.round(c.height * k); th.getContext('2d').drawImage(c, 0, 0, th.width, th.height); VD.list.push({ c, t, th: th.toDataURL('image/jpeg', .7) }); VD.list.sort((a, b) => a.t - b.t); vveList(); return true; }
 // ---------------------------------------------------------------- 3D
 const V3 = {};
 async function init3D() {
@@ -1103,6 +1123,17 @@ window.TK = {
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
+  video: nhapVideo,
+  dongVideo() { dongModal(); if (VD.url) URL.revokeObjectURL(VD.url); VD.url = null; VD.list = []; },
+  async vtua(x) { const v = $('tkV'); if (!v || !v.duration) return; const t = v.duration * x / 1000; await vden(t); $('tkVtt').textContent = vtg(t) + ' / ' + vtg(v.duration); },
+  vlay() { const v = $('tkV'); if (!v || !v.videoWidth) { toast('Video chưa tải xong'); return; } vthem(vchup(), v.currentTime); },
+  vxoa(i) { VD.list.splice(i, 1); vveList(); },
+  async vtu(n) { const v = $('tkV'); if (!v || !v.duration) { toast('Video chưa tải xong'); return; } toast('Đang tìm khung nét…', 4000);
+    for (let t0 = 0; t0 < v.duration - .2; t0 += n) { let best = null; for (const o of [.15, .5, .85]) { const t = t0 + n * o; if (t >= v.duration) break; await vden(t); const c = vchup(), sc = vnet(c); if (!best || sc > best.sc) best = { c, t, sc }; } if (best && !vthem(best.c, best.t)) break; $('tkVt').value = Math.round(1000 * t0 / v.duration); }
+    toast('Đã chọn ' + VD.list.length + ' ảnh. Bỏ ảnh xấu bằng nút ✕ rồi bấm Đưa vào công trình.', 5000); },
+  async vluu() { if (!VD.list.length) { toast('Chưa chọn ảnh nào'); return; } const n = VD.list.length; toast('Đang lưu ' + n + ' ảnh…', 8000);
+    for (const f of VD.list) { const blob = await new Promise(r => f.c.toBlob(r, 'image/jpeg', .85)), id = uid(); await anhLuu(id, blob); const p = trangMoi('Video ' + vtg(f.t), id, f.c.width, f.c.height); p.thumb = taoThumb(f.c); p.nguon = 'video ' + VD.ten; CT.trang.push(p); }
+    CT.sua = Date.now(); luu(); TK.dongVideo(); moCT(CT.id); toast('Đã thêm ' + n + ' trang khảo sát từ video. Mở từng trang để đo như ảnh chụp.', 6000); },
   nhan3D, mo3D, moPC, quayPC, dong3D() { $('tk3').classList.remove('on'); boPC(); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
   gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
   ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
