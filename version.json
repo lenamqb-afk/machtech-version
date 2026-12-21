@@ -10,9 +10,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/robot-1.0.49/Setup-MachTech-Robot-1.0.49.exe"
   },
   "chan": {
-    "version": "1.0.50",
-    "note": "Sửa phát hành: thư mục tools/release bị .gitignore chặn → đổi thành tools/phat-hanh; cho chạy tay (Run workflow) trên main",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.50/Setup-MachTech-Chan-1.0.50.exe"
+    "version": "1.0.58",
+    "note": "Merge pull request #17 from lenamqb-afk/update-btn/b-chan",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.58/Setup-MachTech-Chan-1.0.58.exe"
   },
   "tien": {
     "version": "1.0.60",
