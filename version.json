@@ -15,9 +15,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.50/Setup-MachTech-Chan-1.0.50.exe"
   },
   "tien": {
-    "version": "1.0.56",
-    "note": "Merge branch 'claude/project-thread-q3ot31' of https://github.com/lenamqb-afk/machtech into claude/project-thread-q3ot31",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.56/Setup-MachTech-Tien-1.0.56.exe"
+    "version": "1.0.57",
+    "note": "Tiện 1.0.18: mô hình máy 3D tiện được phôi vuông 400 (tâm phôi cao hơn xe dao 330 mm, cột đầu khắc lùi ra sau)",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.57/Setup-MachTech-Tien-1.0.57.exe"
   },
   "thephinh": {
     "version": "1.1.51",
