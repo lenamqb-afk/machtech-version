@@ -10,9 +10,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/robot-1.0.67/Setup-MachTech-Robot-1.0.67.exe"
   },
   "chan": {
-    "version": "1.0.58",
-    "note": "Merge pull request #17 from lenamqb-afk/update-btn/b-chan",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.58/Setup-MachTech-Chan-1.0.58.exe"
+    "version": "1.0.68",
+    "note": "Merge pull request #21 from lenamqb-afk/i18n/chan",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.68/Setup-MachTech-Chan-1.0.68.exe"
   },
   "tien": {
     "version": "1.0.61",
