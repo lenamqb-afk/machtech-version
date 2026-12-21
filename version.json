@@ -20,8 +20,8 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.61/Setup-MachTech-Tien-1.0.61.exe"
   },
   "thephinh": {
-    "version": "1.1.59",
-    "note": "Merge pull request #18 from lenamqb-afk/update-btn/b-thep",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/thephinh-1.1.59/Setup-MachTech-ThepHinh-1.1.59.exe"
+    "version": "1.1.69",
+    "note": "Merge pull request #22 from lenamqb-afk/i18n/thep",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/thephinh-1.1.69/Setup-MachTech-ThepHinh-1.1.69.exe"
   }
 }
