@@ -1,4 +1,12 @@
 {
-  "machtech": { "version": "1.0.7", "note": "Báo có bản mới bằng hộp thông báo; sửa chờ máy dừng hẳn khi đo dao.", "url": "" },
-  "robot":    { "version": "1.0.13", "note": "Công tắc chống va chạm mỏ hàn: dừng khẩn + thông báo.", "url": "" }
+  "machtech": {
+    "version": "1.0.49",
+    "note": "Sửa phát hành: thư mục tools/release bị .gitignore chặn → đổi thành tools/phat-hanh; cho chạy tay (Run workflow) trên main",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/machtech-1.0.49/Setup-MachTech-1.0.49.exe"
+  },
+  "robot": {
+    "version": "1.0.13",
+    "note": "Công tắc chống va chạm mỏ hàn: dừng khẩn + thông báo.",
+    "url": ""
+  }
 }
