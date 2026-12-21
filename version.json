@@ -18,5 +18,10 @@
     "version": "1.0.52",
     "note": "Sửa phát hành: thư mục tools/release bị .gitignore chặn → đổi thành tools/phat-hanh; cho chạy tay (Run workflow) trên main",
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.52/Setup-MachTech-Tien-1.0.52.exe"
+  },
+  "thephinh": {
+    "version": "1.1.51",
+    "note": "Sửa phát hành: thư mục tools/release bị .gitignore chặn → đổi thành tools/phat-hanh; cho chạy tay (Run workflow) trên main",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/thephinh-1.1.51/Setup-MachTech-ThepHinh-1.1.51.exe"
   }
 }
