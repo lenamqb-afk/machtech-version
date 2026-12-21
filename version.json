@@ -15,9 +15,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.58/Setup-MachTech-Chan-1.0.58.exe"
   },
   "tien": {
-    "version": "1.0.60",
-    "note": "Merge pull request #19 from lenamqb-afk/update-btn/b-tien",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.60/Setup-MachTech-Tien-1.0.60.exe"
+    "version": "1.0.61",
+    "note": "Merge branch 'claude/project-thread-q3ot31' of https://github.com/lenamqb-afk/machtech into claude/project-thread-q3ot31",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.61/Setup-MachTech-Tien-1.0.61.exe"
   },
   "thephinh": {
     "version": "1.1.59",
