@@ -293,12 +293,20 @@ const MEPI={oc:{n:'Ổ cắm đôi',s:'Ổ',col:'#e8890c',h:300,box:1},ct:{n:'C�
  mang:{n:'Ổ mạng / TV',s:'M',col:'#7c4dcc',h:300,box:1},dh:{n:'Ổ điều hòa',s:'ĐH',col:'#0e8fc9',h:2300,box:1},
  nl:{n:'Điểm cấp nước lạnh',s:'L',col:'#2563eb',h:600},nn:{n:'Điểm cấp nước nóng',s:'N',col:'#dc2626',h:600},th:{n:'Điểm thoát nước',s:'T',col:'#5b6470',h:50},
  mgc:{n:'Miệng gió cấp',s:'GC',col:'#2f8fae',h:-350,gio:1,d:'600x300',sizes:['300x150','400x200','600x300','800x400','1000x300','600x600']},
+ sp:{n:'Đầu phun sprinkler',s:'SP',col:'#e02020',h:-60,tran:1},tcc:{n:'Tủ chữa cháy',s:'CC',col:'#e02020',h:1250,tu:[700,1000,220]},
+ tdien:{n:'Tủ điện',s:'TĐ',col:'#2bb3c0',h:1500,tu:[400,500,150]},
  mgh:{n:'Miệng gió hồi',s:'GH',col:'#5f7f8c',h:-350,gio:1,d:'600x300',sizes:['300x150','400x200','600x300','800x400','1000x300','600x600']}};
 const MEPR={d25:{n:'Dây điện đôi 2×2,5 mm²',col:'#e8890c',ong:'Ống luồn dây D20',k:'day',d:2.5,sizes:[1.5,2.5,4,6,10]},d15:{n:'Dây điện đôi 2×1,5 mm²',col:'#d4a20a',ong:'Ống luồn dây D16',k:'day',d:1.5,sizes:[1.5,2.5,4,6,10]},
  lan:{n:'Cáp mạng Cat6',col:'#7c4dcc',ong:'Ống luồn dây D16',k:'lan',d:0,sizes:[]},pl:{n:'Ống PPR D20 nước lạnh',col:'#2563eb',k:'ppr',d:20,sizes:[20,25,32,40,50,63]},pn:{n:'Ống PPR D20 nước nóng',col:'#dc2626',k:'ppr',d:20,sizes:[20,25,32,40,50,63]},
  t60:{n:'Ống PVC D60 thoát',col:'#5b6470',k:'pvc',d:60,sizes:[21,27,34,42,48,60,75,90,110,140,160]},t90:{n:'Ống PVC D90 thoát',col:'#2f353d',k:'pvc',d:90,sizes:[21,27,34,42,48,60,75,90,110,140,160]},
  gv:{n:'Ống gió vuông',col:'#4f8fa6',k:'gv',d:'400x250',sizes:['200x150','250x200','300x200','400x250','500x300','600x300','800x400','1000x500','1200x600']},
- gt:{n:'Ống gió tròn',col:'#6aa7b8',k:'gt',d:200,sizes:[100,125,150,200,250,300,350,400,500,630]}};
+ gt:{n:'Ống gió tròn',col:'#6aa7b8',k:'gt',d:200,sizes:[100,125,150,200,250,300,350,400,500,630]},
+ gvh:{n:'Ống gió hồi vuông',col:'#3fbf4a',k:'gv',d:'400x250',sizes:['200x150','250x200','300x200','400x250','500x300','600x300','800x400','1000x500','1200x600']},
+ cc:{n:'Ống thép PCCC',col:'#e02020',k:'cc',d:50,sizes:[25,32,40,50,65,80,100,125,150]},
+ mc:{n:'Máng cáp',col:'#2bb3c0',k:'mc',d:'200x100',sizes:['100x50','150x75','200x100','300x100','400x100','500x100','600x150']},
+ tc:{n:'Thang cáp',col:'#1f8f99',k:'mc',d:'300x100',sizes:['200x100','300x100','400x100','500x100','600x150','800x150']}};
+// màu theo hệ thống (kiểu BIM)
+const MAUHT={gv:'#f08a24',gt:'#f08a24',gvh:'#3fbf4a',cc:'#e02020',pl:'#1f5fd6',pn:'#d63aa8',t60:'#e0c020',t90:'#e0c020',mc:'#2bb3c0',tc:'#2bb3c0',d25:'#f2b33d',d15:'#f2b33d',lan:'#8e5bd6'};
 // kích thước ống gió vuông 'rộng x cao' (rộng nằm trong mặt tường, cao là chiều nhô ra khỏi tường)
 const kt=x=>{const [w,h]=String(x).split('x').map(Number);return{w:w||0,h:h||w||0}};
 // độ dày tôn mạ kẽm theo cạnh lớn (vuông) hoặc đường kính (tròn)
@@ -307,71 +315,120 @@ const tonDay=(k,d)=>{if(k==='gv'){const m=Math.max(kt(d).w,kt(d).h);return m<=30
 const ONGDAY={1.5:16,2.5:20,4:20,6:25,10:32};
 const coTuyen=r=>{const m=MEPR[r.t];if(m.k==='lan')return 0;const f=m.sizes.find(x=>String(x)===String(r.d));return f!==undefined?f:m.d};
 const phay1=x=>String(x).replace('.',',');
-function tenTuyen(t,d){const m=MEPR[t];if(m.k==='day')return`Dây điện đôi 2×${phay1(d)} mm²`;if(m.k==='ppr')return`Ống PPR D${d} nước ${t==='pn'?'nóng':'lạnh'}`;if(m.k==='pvc')return`Ống PVC D${d} thoát`;if(m.k==='gv')return`Ống gió vuông ${kt(d).w}×${kt(d).h}`;if(m.k==='gt')return`Ống gió tròn D${d}`;return m.n}
+function tenTuyen(t,d){const m=MEPR[t];if(m.k==='day')return`Dây điện đôi 2×${phay1(d)} mm²`;if(m.k==='ppr')return`Ống PPR D${d} nước ${t==='pn'?'nóng':'lạnh'}`;if(m.k==='pvc')return`Ống PVC D${d} thoát`;if(m.k==='gv')return`${t==='gvh'?'Ống gió hồi vuông':'Ống gió vuông'} ${kt(d).w}×${kt(d).h}`;if(m.k==='gt')return`Ống gió tròn D${d}`;if(m.k==='cc')return`Ống thép mạ kẽm PCCC DN${d}`;if(m.k==='mc')return`${m.n} ${kt(d).w}×${kt(d).h}`;return m.n}
 const ongLuon=r=>{const m=MEPR[r.t];return m.k==='day'?ONGDAY[coTuyen(r)]||20:m.k==='lan'?16:0};
 // cỡ dùng để gọi tên phụ kiện: nước, thoát theo đường kính ống; điện theo ống luồn
-const coNoi=r=>{const m=MEPR[r.t];if(m.k==='gv'){const z=kt(coTuyen(r));return z.w+'×'+z.h}if(m.k==='gt')return'D'+coTuyen(r);return m.k==='ppr'||m.k==='pvc'?coTuyen(r):ongLuon(r)};
+const coNoi=r=>{const m=MEPR[r.t];if(m.k==='gv'||m.k==='mc'){const z=kt(coTuyen(r));return z.w+'×'+z.h}if(m.k==='gt')return'D'+coTuyen(r);return m.k==='ppr'||m.k==='pvc'||m.k==='cc'?coTuyen(r):ongLuon(r)};
 // diện tích tiết diện để so cỡ lớn nhỏ
 const dtNoi=x=>{if(typeof x==='number')return x*x;const s=String(x);if(s[0]==='D')return Math.PI/4*Math.pow(+s.slice(1),2);const [w,h]=s.split('×').map(Number);return w*h};
-const NHOM=t=>t==='pl'||t==='pn'?t:t==='t60'||t==='t90'?'thoat':t==='gv'||t==='gt'?'gio':t==='lan'?'lan':'dien';
+const NHOM=t=>t==='pl'||t==='pn'||t==='cc'||t==='gvh'?t:t==='t60'||t==='t90'?'thoat':t==='gv'||t==='gt'?'gio':t==='mc'||t==='tc'?'mc':t==='lan'?'lan':'dien';
 // ===== Phụ kiện nối tại điểm nối tuyến: cút 90°, lơi 45°, tê, chếch Y, thập, van, cút ren, măng sông, nút bịt
 const FIT={co90:{n:'Cút 90°',s:'C'},co45:{n:'Lơi 45°',s:'L'},te:{n:'Tê',s:'T'},y:{n:'Chếch Y',s:'Y'},thap:{n:'Thập',s:'+'},van:{n:'Van chặn',s:'V'},ren:{n:'Cút ren trong',s:'R'},mang:{n:'Măng sông',s:'M'},giam:{n:'Côn thu',s:'G'},bit:{n:'Nút bịt',s:'B'},none:{n:'Không lắp',s:''}};
-const HE=t=>t==='pl'||t==='pn'?'nuoc':t==='t60'||t==='t90'?'thoat':t==='gv'||t==='gt'?'gio':'dien';
-const FITHE={nuoc:['co90','co45','te','thap','giam','van','ren','mang','bit','none'],thoat:['co90','co45','te','y','thap','giam','mang','bit','none'],dien:['co90','te','thap','giam','mang','none'],gio:['co90','co45','te','thap','giam','van','mang','bit','none']};
-const CO={pl:'PPR',pn:'PPR',t60:'PVC',t90:'PVC',d25:'ống luồn',d15:'ống luồn',lan:'ống luồn',gv:'ống gió',gt:'ống gió'};
-const CAY={pl:4000,pn:4000,t60:4000,t90:4000,d25:2920,d15:2920,lan:2920,gv:1200,gt:3000};
-function tenFit(f,t,sz){sz=[...new Set((Array.isArray(sz)?sz:[sz]).filter(x=>x!=null&&x!==''&&x!==0))].sort((a,b)=>dtNoi(b)-dtNoi(a));if(!sz.length)sz=[t==='gv'?'400×250':t==='gt'?'D200':t==='pl'||t==='pn'?20:t==='t90'?90:t==='t60'?60:t==='d15'||t==='lan'?16:20];
+const HE=t=>t==='pl'||t==='pn'||t==='cc'?'nuoc':t==='t60'||t==='t90'?'thoat':t==='gv'||t==='gt'||t==='gvh'?'gio':t==='mc'||t==='tc'?'mc':'dien';
+const FITHE={nuoc:['co90','co45','te','thap','giam','van','ren','mang','bit','none'],thoat:['co90','co45','te','y','thap','giam','mang','bit','none'],dien:['co90','te','thap','giam','mang','none'],gio:['co90','co45','te','thap','giam','van','mang','bit','none'],mc:['co90','co45','te','thap','giam','mang','bit','none']};
+const CO={pl:'PPR',pn:'PPR',t60:'PVC',t90:'PVC',d25:'ống luồn',d15:'ống luồn',lan:'ống luồn',gv:'ống gió',gt:'ống gió',gvh:'ống gió',cc:'thép PCCC',mc:'máng cáp',tc:'thang cáp'};
+const CAY={pl:4000,pn:4000,t60:4000,t90:4000,d25:2920,d15:2920,lan:2920,gv:1200,gt:3000,gvh:1200,cc:6000,mc:2500,tc:2500};
+function tenFit(f,t,sz){sz=[...new Set((Array.isArray(sz)?sz:[sz]).filter(x=>x!=null&&x!==''&&x!==0))].sort((a,b)=>dtNoi(b)-dtNoi(a));if(!sz.length)sz=[t==='gv'||t==='gvh'?'400×250':t==='mc'?'200×100':t==='tc'?'300×100':t==='gt'?'D200':t==='cc'?50:t==='pl'||t==='pn'?20:t==='t90'?90:t==='t60'?60:t==='d15'||t==='lan'?16:20];
  if(HE(t)==='gio'){const vt=sz.some(x=>String(x)[0]==='D')&&sz.some(x=>String(x)[0]!=='D'),m={co90:'Co 90° ống gió',co45:'Co 45° ống gió',te:'Chạc ba ống gió',thap:'Chạc tư ống gió',giam:vt?'Côn chuyển vuông tròn':'Côn thu ống gió',van:'Van gió VCD',mang:'Nối bích TDC',bit:'Bịt đầu ống gió'};
   return(m[f]||FIT[f].n)+' '+sz.map(x=>typeof x==='number'?'D'+x:x).join('/')}
- const D='D'+sz.join('/'),thu=sz.length>1&&f!=='giam'?' thu':'',he=HE(t);
+ if(HE(t)==='mc'){const m={co90:'Co ngang',co45:'Co 45°',te:'Tê',thap:'Ngã tư',giam:'Giảm',mang:'Nối',bit:'Bịt đầu'},ten=t==='tc'?'thang cáp':'máng cáp';return(m[f]||FIT[f].n)+' '+ten+' '+sz.join('/')}
+ const D=(t==='cc'?'DN':'D')+sz.join('/'),thu=sz.length>1&&f!=='giam'?' thu':'',he=HE(t);
  if(he==='dien'){const m={co90:'Cút ống luồn',te:'Hộp nối 3 ngả',thap:'Hộp nối 4 ngả',mang:'Khớp nối ống luồn',giam:'Khớp nối thu ống luồn'};return(m[f]||FIT[f].n)+' '+D}
  return FIT[f].n+thu+' '+CO[t]+' '+D}
-function noiTuyen(routes,items,fits,tol=20){
- const nodes=[];const near=(x,y,g)=>nodes.find(n=>n.g===g&&Math.abs(n.x-x)<=tol&&Math.abs(n.y-y)<=tol);
- const add=(x,y,r,dx,dy)=>{const g=NHOM(r.t);let n=near(x,y,g);if(!n){n={x,y,t:r.t,g,dirs:[]};nodes.push(n)}const L=Math.hypot(dx,dy);if(L<1e-6)return n;const u=[dx/L,dy/L,coNoi(r)];if(n.d==null||dtNoi(coNoi(r))>dtNoi(coNoi({t:n.t,d:n.d})))n.t=r.t,n.d=r.d;if(!n.dirs.some(d=>d[0]*u[0]+d[1]*u[1]>.999))n.dirs.push(u);return n};
- routes.forEach(r=>{const P=r.pts;for(let j=0;j<P.length;j++){const [x,y]=P[j];if(j>0)add(x,y,r,P[j-1][0]-x,P[j-1][1]-y);if(j<P.length-1)add(x,y,r,P[j+1][0]-x,P[j+1][1]-y)}});
- // đầu tuyến chạm giữa một đoạn tuyến khác cùng loại → tê
- routes.forEach(r=>[r.pts[0],r.pts[r.pts.length-1]].forEach(([x,y])=>routes.forEach(s=>{if(NHOM(s.t)!==NHOM(r.t))return;for(let j=1;j<s.pts.length;j++){const a=s.pts[j-1],b=s.pts[j],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(!L2)continue;const k=((x-a[0])*dx+(y-a[1])*dy)/L2;if(k<=0||k>=1)continue;
-   const px=a[0]+k*dx,py=a[1]+k*dy;if(Math.hypot(px-x,py-y)>tol||Math.hypot(a[0]-x,a[1]-y)<=tol||Math.hypot(b[0]-x,b[1]-y)<=tol)continue;add(x,y,s,dx,dy);add(x,y,s,-dx,-dy)}})));
- return nodes.map(n=>{const k=n.dirs.length;let auto='none',deg=0;
-  if(k===1){const it=items.find(i=>Math.abs(i.x-n.x)<=tol&&Math.abs(i.y-n.y)<=tol);if(it&&HE(n.t)==='nuoc'&&(it.t==='nl'||it.t==='nn'))auto='ren'}
-  else if(k===2){const d=n.dirs[0][0]*n.dirs[1][0]+n.dirs[0][1]*n.dirs[1][1];deg=Math.round(180-Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI);if(deg>3)auto=deg<=60?'co45':'co90';else if(n.dirs[0][2]!==n.dirs[1][2])auto='giam'}
-  else if(k===3)auto=HE(n.t)==='thoat'&&!n.dirs.some((a,i)=>n.dirs.some((b,j)=>j>i&&a[0]*b[0]+a[1]*b[1]<-.97))?'y':'te';else auto='thap';
-  const key=n.g+'@'+Math.round(n.x)+','+Math.round(n.y),f=fits&&FIT[fits[key]]?fits[key]:fits&&FIT[fits[n.t+'@'+Math.round(n.x)+','+Math.round(n.y)]]?fits[n.t+'@'+Math.round(n.x)+','+Math.round(n.y)]:auto;
-  const sz=[...new Set(n.dirs.map(d=>d[2]))];
-  return{x:n.x,y:n.y,t:n.t,n:k,deg,auto,key,sz,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
+// ===== Điểm nối tuyến trong không gian 3D (một bức tường: z = 0)
+const P3=p=>[+p[0]||0,+p[1]||0,+p[2]||0];
+function noiTuyen(routes,items,fits,tol=20,keyFn){
+ const nodes=[],d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+ const near=(q,g)=>nodes.find(n=>n.g===g&&d3(n.q,q)<=tol);
+ const add=(q,r,dv,fu)=>{const g=NHOM(r.t);let n=near(q,g);if(!n){n={q,t:r.t,g,dirs:[],fu:{}};nodes.push(n)}if(fu)for(const k in fu)n.fu[k]=n.fu[k]||fu[k];const L=Math.hypot(...dv);if(L<1e-6)return n;const u=[dv[0]/L,dv[1]/L,dv[2]/L,coNoi(r)];
+  if(n.d==null||dtNoi(coNoi(r))>dtNoi(coNoi({t:n.t,d:n.d})))n.t=r.t,n.d=r.d;if(!n.dirs.some(d=>d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>.999))n.dirs.push(u);return n};
+ const Q=r=>(r.pts3||r.pts).map(P3), F=(r,j)=>r.face?{[r.face]:r.pts[j]}:{A:r.pts[j]};
+ routes.forEach(r=>{const P=Q(r);for(let j=0;j<P.length;j++){const q=P[j],sub=(o)=>[o[0]-q[0],o[1]-q[1],o[2]-q[2]];if(j>0)add(q,r,sub(P[j-1]),F(r,j));if(j<P.length-1)add(q,r,sub(P[j+1]),F(r,j))}});
+ // đầu tuyến chạm giữa một đoạn tuyến khác cùng hệ → tê
+ routes.forEach(r=>{const P=Q(r);[0,P.length-1].forEach(e=>{const q=P[e];routes.forEach(s=>{if(NHOM(s.t)!==NHOM(r.t))return;const S=Q(s);for(let j=1;j<S.length;j++){const a=S[j-1],b=S[j],dv=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L2=dv[0]**2+dv[1]**2+dv[2]**2;if(!L2)continue;
+   const k=((q[0]-a[0])*dv[0]+(q[1]-a[1])*dv[1]+(q[2]-a[2])*dv[2])/L2;if(k<=0||k>=1)continue;const pp=[a[0]+k*dv[0],a[1]+k*dv[1],a[2]+k*dv[2]];if(d3(pp,q)>tol||d3(a,q)<=tol||d3(b,q)<=tol)continue;
+   const fu={};if(s.face){const A=s.pts[j-1],B=s.pts[j];fu[s.face]=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}else{const A=s.pts[j-1],B=s.pts[j];fu.A=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}
+   add(q,s,dv,fu);add(q,s,dv.map(x=>-x),fu)}})})});
+ return nodes.map(n=>{const k=n.dirs.length;let auto='none',deg=0;const q=n.q,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  if(k===1){const it=items.find(i=>d3(P3(i.q||[i.x,i.y,0]),q)<=Math.max(tol,40));if(it&&HE(n.t)==='nuoc'&&n.t!=='cc'&&(it.t==='nl'||it.t==='nn'))auto='ren'}
+  else if(k===2){const d=dot(n.dirs[0],n.dirs[1]);deg=Math.round(180-Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI);if(deg>3)auto=deg<=60?'co45':'co90';else if(n.dirs[0][3]!==n.dirs[1][3])auto='giam'}
+  else if(k===3)auto=HE(n.t)==='thoat'&&!n.dirs.some((a,i)=>n.dirs.some((b,j)=>j>i&&dot(a,b)<-.97))?'y':'te';else auto='thap';
+  const key=keyFn?keyFn(n):n.g+'@'+Math.round(q[0])+','+Math.round(q[1]),old=n.t+'@'+Math.round(q[0])+','+Math.round(q[1]),f=fits&&FIT[fits[key]]?fits[key]:!keyFn&&fits&&FIT[fits[old]]?fits[old]:auto;
+  const sz=[...new Set(n.dirs.map(d=>d[3]))],fa=n.fu.A||[q[0],q[1]];
+  return{x:fa[0],y:fa[1],q,fu:n.fu,t:n.t,n:k,deg,auto,key,sz,dirs:n.dirs,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
+}
+// ===== Phòng 3D: 4 tường A (trước) B (phải) C (sau) D (trái) và trần T; mỗi mặt vẽ 2D (u ngang, v đứng/sâu)
+const MATPHONG={A:{n:'Tường A (trước)',U:[1,0,0],V:[0,0,1],N:[0,1,0]},B:{n:'Tường B (phải)',U:[0,1,0],V:[0,0,1],N:[-1,0,0]},C:{n:'Tường C (sau)',U:[-1,0,0],V:[0,0,1],N:[0,-1,0]},D:{n:'Tường D (trái)',U:[0,-1,0],V:[0,0,1],N:[1,0,0]},T:{n:'Trần (nhìn từ dưới lên)',U:[1,0,0],V:[0,1,0],N:[0,0,-1]}};
+const nuaTuyen=r=>{const m=MEPR[r.t],d=coTuyen(r);return m.k==='gv'||m.k==='mc'?kt(d).h/2:m.k==='gt'||m.k==='ppr'||m.k==='pvc'||m.k==='cc'?d/2:ongLuon(r)/2};
+const KHOANGTUONG={gio:40,gioh:40,gvh:40,thoat:20,pl:12,pn:12,cc:40,mc:30,dien:3,lan:3},KHOANGTRAN={gio:80,gvh:80,thoat:500,pl:450,pn:420,cc:350,mc:650,dien:30,lan:30};
+function phong3D(faces,R,laPhong){
+ const L=R.L,S=R.S,H=R.H,E=60,mx={};
+ for(const k in faces)faces[k].routes.forEach(r=>{const g=NHOM(r.t);mx[g]=Math.max(mx[g]||0,nuaTuyen(r))});
+ const oW=g=>(mx[g]||0)+(KHOANGTUONG[g]??20),oT=g=>(mx[g]||0)+(KHOANGTRAN[g]??200);
+ const dai=k=>k==='A'||k==='C'||k==='T'?L:S;
+ const map=(k,u,v,off)=>{const F=MATPHONG[k],o=[k==='B'?L:k==='C'?L:0,k==='C'?S:k==='D'?S:0,k==='T'?H:0];return[0,1,2].map(i=>o[i]+F.U[i]*u+F.V[i]*v+F.N[i]*off)};
+ const routes3=[],items3=[];
+ for(const k in faces){const F=MATPHONG[k];
+  faces[k].routes.forEach((r,ri)=>{const g=NHOM(r.t),off=r.off!=null&&r.off!==''?+r.off:k==='T'?oT(g):oW(g),Lf=dai(k),n=r.pts.length;
+   const pts3=r.pts.map((p,j)=>{const q=map(k,+p[0],+p[1],off);if(!laPhong||(j>0&&j<n-1))return q;const u=+p[0],v=+p[1];
+    if(k!=='T'){ if(v>=H-E){q[2]=H-oT(g)} if(u<=E||u>=Lf-E){const t=u<=E?oW(g):Lf-oW(g),w=map(k,t,v,off);q[0]=w[0];q[1]=w[1]} }
+    else { if(u<=E)q[0]=oW(g); if(u>=L-E)q[0]=L-oW(g); if(v<=E)q[1]=oW(g); if(v>=S-E)q[1]=S-oW(g) }
+    return q});
+   const m=MEPR[r.t],d=coTuyen(r),rect=m.k==='gv'||m.k==='mc';routes3.push({src:r,t:r.t,d,ten:tenTuyen(r.t,d),face:k,ri,pts:r.pts,pts3,nrm:F.N,off,rect,w:rect?kt(d).w:0,h:rect?kt(d).h:0,R:rect?0:nuaTuyen(r)})});
+  faces[k].items.forEach((i,ii)=>{const it=MEPI[i.t],g=i.t==='nl'?'pl':i.t==='nn'?'pn':null;items3.push({src:i,t:i.t,s:i.s,face:k,ii,u:+i.x,v:+i.y,pos:map(k,+i.x,+i.y,0),q:g?map(k,+i.x,+i.y,oW(g)):map(k,+i.x,+i.y,0),U:F.U,V:F.V,N:F.N})})}
+ // va chạm: khoảng cách hai đoạn thẳng 3D nhỏ hơn tổng bán kính
+ const segD=(p1,q1,p2,q2)=>{const d1=[0,1,2].map(i=>q1[i]-p1[i]),d2=[0,1,2].map(i=>q2[i]-p2[i]),r=[0,1,2].map(i=>p1[i]-p2[i]),dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],a=dt(d1,d1),e=dt(d2,d2),f=dt(d2,r);let s2=0,t2=0;
+  if(a<1e-9&&e<1e-9){}else if(a<1e-9){t2=Math.min(1,Math.max(0,f/e))}else{const c=dt(d1,r);if(e<1e-9){s2=Math.min(1,Math.max(0,-c/a))}else{const b=dt(d1,d2),dn=a*e-b*b;s2=dn>1e-9?Math.min(1,Math.max(0,(b*f-c*e)/dn)):0;t2=(b*s2+f)/e;if(t2<0){t2=0;s2=Math.min(1,Math.max(0,-c/a))}else if(t2>1){t2=1;s2=Math.min(1,Math.max(0,(b-c)/a))}}}
+  const c1=[0,1,2].map(i=>p1[i]+d1[i]*s2),c2=[0,1,2].map(i=>p2[i]+d2[i]*t2);return{d:Math.hypot(c1[0]-c2[0],c1[1]-c2[1],c1[2]-c2[2]),p:[0,1,2].map(i=>(c1[i]+c2[i])/2)}};
+ const ban=r=>r.rect?Math.max(r.w,r.h)/2:r.R,va=[];
+ const noiNhau=(A,B)=>{for(let a=1;a<A.pts3.length;a++)for(let b=1;b<B.pts3.length;b++)if(segD(A.pts3[a-1],A.pts3[a],B.pts3[b-1],B.pts3[b]).d<25)return true;return false};
+ for(let i=0;i<routes3.length;i++)for(let j=i+1;j<routes3.length;j++){const A=routes3[i],B=routes3[j],cung=NHOM(A.t)===NHOM(B.t),lim=ban(A)+ban(B);if(cung&&noiNhau(A,B))continue;
+  for(let a=1;a<A.pts3.length;a++)for(let b=1;b<B.pts3.length;b++){const r=segD(A.pts3[a-1],A.pts3[a],B.pts3[b-1],B.pts3[b]);if(cung&&r.d<25)continue;if(r.d<lim-1&&!va.some(v=>Math.hypot(v.p[0]-r.p[0],v.p[1]-r.p[1],v.p[2]-r.p[2])<300))va.push({p:r.p,a:A.ten,b:B.ten,thieu:Math.round(lim-r.d)})}}
+ return{room:R,laPhong,routes3,items3,va,oW,oT};
 }
 function calcMep(d,t,p,W,H){
  const out={ok:W>0&&H>0,t,p,W,H,mep:true,sides:4,parts:[],pieces:[],glass:[],acc:[],bars:[],fills:[],leaves:[],warn:[],dims:[],count:0,items:[],routes:[]};
  if(!out.ok) return out;
- const items=(Array.isArray(p.items)?p.items:[]).filter(i=>MEPI[i.t]), routes=(Array.isArray(p.routes)?p.routes:[]).filter(r=>MEPR[r.t]&&Array.isArray(r.pts)&&r.pts.length>1);
- const waste=1+Math.max(0,num(p.waste??10))/100;
- out.items=items.map((i,k)=>({...i,no:k+1,x:num(i.x),y:num(i.y)}));
- out.routes=routes.map((r,k)=>{let L=0;for(let j=1;j<r.pts.length;j++)L+=Math.hypot(r.pts[j][0]-r.pts[j-1][0],r.pts[j][1]-r.pts[j-1][1]);return{...r,no:k+1,len:L}});
- out.items.forEach(i=>{const it=MEPI[i.t];if(it.gio)i.s=it.sizes.includes(String(i.s))?String(i.s):it.d});
- const cnt={};out.items.forEach(i=>{const n=MEPI[i.t].n+(i.s?' '+kt(i.s).w+'×'+kt(i.s).h:'');cnt[n]=(cnt[n]||0)+1});
+ const room=p.room&&num(p.room.L)>0&&num(p.room.S)>0?{L:num(p.room.L),S:num(p.room.S),H:num(p.room.H)||H}:null,cur=room?(MATPHONG[p.mat]?p.mat:'A'):'A';
+ const lay=o=>({items:(Array.isArray(o&&o.items)?o.items:[]).filter(i=>MEPI[i.t]),routes:(Array.isArray(o&&o.routes)?o.routes:[]).filter(r=>MEPR[r.t]&&Array.isArray(r.pts)&&r.pts.length>1)});
+ const faces={[cur]:lay(p)};if(room)for(const k in MATPHONG)if(k!==cur&&p.faces&&p.faces[k])faces[k]=lay(p.faces[k]);
+ const waste=1+Math.max(0,num(p.waste??10))/100,dai=pts=>{let L=0;for(let j=1;j<pts.length;j++)L+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);return L};
+ const giu=i=>{const it=MEPI[i.t];if(it.gio)i.s=it.sizes.includes(String(i.s))?String(i.s):it.d;return i};
+ out.items=faces[cur].items.map((i,k)=>giu({...i,no:k+1,x:num(i.x),y:num(i.y)}));
+ out.routes=faces[cur].routes.map((r,k)=>({...r,no:k+1,len:dai(r.pts),d:coTuyen(r),ten:tenTuyen(r.t,coTuyen(r))}));
+ const allI=[],allR=[];for(const k in faces){faces[k].items.forEach(i=>allI.push(giu({...i})));faces[k].routes.forEach(r=>allR.push({...r,face:k,len:dai(r.pts)}))}
+ const cnt={};allI.forEach(i=>{const n=MEPI[i.t].n+(i.s?' '+kt(i.s).w+'×'+kt(i.s).h:'');cnt[n]=(cnt[n]||0)+1});
  for(const n in cnt) out.acc.push({name:n,qty:cnt[n],unit:'cái',grp:'mep'});
- const hop=out.items.filter(i=>MEPI[i.t].gio).length; if(hop) out.acc.push({name:'Hộp gió (plenum) sau miệng gió',qty:hop,unit:'cái',grp:'mep'});
- const boxes=out.items.filter(i=>MEPI[i.t].box).length; if(boxes) out.acc.push({name:'Đế âm',qty:boxes,unit:'cái',grp:'mep'});
- const len={},ong={};
- const gio={};let treo=0;
- out.routes.forEach(r=>{r.d=coTuyen(r);r.ten=tenTuyen(r.t,r.d);const k=MEPR[r.t].k;
+ const hop=allI.filter(i=>MEPI[i.t].gio).length; if(hop) out.acc.push({name:'Hộp gió (plenum) sau miệng gió',qty:hop,unit:'cái',grp:'mep'});
+ const boxes=allI.filter(i=>MEPI[i.t].box).length; if(boxes) out.acc.push({name:'Đế âm',qty:boxes,unit:'cái',grp:'mep'});
+ const len={},ong={},gio={},mang={};let treo=0,treoCC=0;
+ allR.forEach(r=>{r.d=coTuyen(r);r.ten=tenTuyen(r.t,r.d);const k=MEPR[r.t].k;
   if(k==='gv'||k==='gt'){const e=gio[r.ten]||(gio[r.ten]={L:0,k,d:r.d});e.L+=r.len;treo+=Math.ceil(r.len/1500)+1;return}
+  if(k==='mc'){mang[r.ten]=(mang[r.ten]||0)+r.len;return}
+  if(k==='cc')treoCC+=Math.ceil(r.len/2500)+1;
   const e=len[r.ten]||(len[r.ten]={L:0,t:r.t});e.L+=r.len;const o=ongLuon(r);if(o)ong[o]=(ong[o]||0)+r.len});
- const m=x=>Math.ceil(x*waste/100)/10;
+ const m=x=>Math.ceil(x*waste/100)/10,hh='đã cộng hao hụt '+Math.round((waste-1)*100)+'%';
  let bo=0;for(const n in gio){const g=gio[n],L=g.L*waste/1000,cv=g.k==='gv'?2*(kt(g.d).w+kt(g.d).h)/1000:Math.PI*g.d/1000,a=Math.ceil(L*cv*10)/10;bo+=a;
-  out.acc.push({name:n+' · tôn mạ kẽm '+tonDay(g.k,g.d)+' mm',qty:a,unit:'m²',grp:'mep',note:'dài '+String(Math.ceil(L*10)/10).replace('.',',')+' m, đã cộng hao hụt '+Math.round((waste-1)*100)+'%'})}
+  out.acc.push({name:n+' · tôn mạ kẽm '+tonDay(g.k,g.d)+' mm',qty:a,unit:'m²',grp:'mep',note:'dài '+String(Math.ceil(L*10)/10).replace('.',',')+' m, '+hh})}
  if(bo){out.acc.push({name:'Bảo ôn ống gió (nếu có)',qty:Math.ceil(bo*10)/10,unit:'m²',grp:'mep',note:'theo diện tích bề mặt ống'});out.acc.push({name:'Ty ren + thanh V treo ống gió',qty:treo,unit:'bộ',grp:'mep',note:'khoảng 1,5 m một bộ'})}
- for(const n in len){const q=m(len[n].L),k=MEPR[len[n].t].k;out.acc.push({name:n,qty:q,unit:'m',grp:'mep',note:'đã cộng hao hụt '+Math.round((waste-1)*100)+'%'+(k==='ppr'||k==='pvc'?' · '+Math.ceil(q*1000/4000)+' cây 4 m':'')})}
+ let gd=0;for(const n in mang){const q=m(mang[n]);gd+=Math.ceil(mang[n]/1500)+1;out.acc.push({name:n+' · tôn sơn tĩnh điện, có nắp',qty:q,unit:'m',grp:'mep',note:hh+' · '+Math.ceil(q*1000/2500)+' đoạn 2,5 m'})}
+ if(gd)out.acc.push({name:'Giá đỡ, ty treo máng cáp',qty:gd,unit:'bộ',grp:'mep',note:'khoảng 1,5 m một bộ'});
+ for(const n in len){const q=m(len[n].L),k=MEPR[len[n].t].k;out.acc.push({name:n,qty:q,unit:'m',grp:'mep',note:hh+(k==='ppr'||k==='pvc'?' · '+Math.ceil(q*1000/4000)+' cây 4 m':k==='cc'?' · '+Math.ceil(q*1000/6000)+' cây 6 m':'')})}
+ if(treoCC)out.acc.push({name:'Ty treo, quang treo ống PCCC',qty:treoCC,unit:'bộ',grp:'mep',note:'khoảng 2,5 m một bộ'});
  for(const o in ong){const q=m(ong[o]);out.acc.push({name:'Ống luồn dây D'+o,qty:q,unit:'m',grp:'mep',note:'theo tuyến dây · '+Math.ceil(q*1000/2920)+' cây 2,92 m'})}
- // phụ kiện nối
- out.joints=noiTuyen(out.routes,out.items,p.fits||{});
+ // 3D, điểm nối, va chạm
+ const R3=room||{L:W,S:0,H},P3D=phong3D(faces,R3,!!room);out.p3=P3D;
+ const keyFn=room?n=>n.g+'@'+n.q.map(v=>Math.round(v)).join(','):null;
+ const rr=room?P3D.routes3:P3D.routes3.map(r=>({...r,pts3:null,face:null}));
+ const J=noiTuyen(rr,room?P3D.items3:out.items,p.fits||{},20,keyFn);out.joints3=J;
+ out.joints=J.filter(j=>j.fu[cur]).map(j=>({...j,x:j.fu[cur][0],y:j.fu[cur][1]}));
  const fc={};const them=(n,q)=>{if(q>0)fc[n]=(fc[n]||0)+q};
- out.joints.forEach(j=>{if(j.fit!=='none')them(tenFit(j.fit,j.t,j.sz),1)});
- out.routes.forEach(r=>{let mg=0;for(let j=1;j<r.pts.length;j++)mg+=Math.max(0,Math.ceil(Math.hypot(r.pts[j][0]-r.pts[j-1][0],r.pts[j][1]-r.pts[j-1][1])/CAY[r.t])-1);them(tenFit('mang',r.t,coNoi(r)),mg)});
+ J.forEach(j=>{if(j.fit!=='none')them(tenFit(j.fit,j.t,j.sz),1)});
+ allR.forEach(r=>{let mg=0;for(let j=1;j<r.pts.length;j++)mg+=Math.max(0,Math.ceil(Math.hypot(r.pts[j][0]-r.pts[j-1][0],r.pts[j][1]-r.pts[j-1][1])/CAY[r.t])-1);them(tenFit('mang',r.t,coNoi(r)),mg)});
  for(const n in fc) out.acc.push({name:n,qty:fc[n],unit:'cái',grp:'mep',note:'phụ kiện nối'});
  out.items.forEach(i=>{if(i.x<0||i.x>W||i.y<0||i.y>H) out.warn.push(`Thiết bị ${i.no} nằm ngoài ô tham chiếu`)});
- out.count=out.items.length; out.dims.push({label:'Điện nước, ống gió',n:out.items.length,r:out.routes.length});
+ P3D.va.slice(0,12).forEach(v=>out.warn.push(`Va chạm: ${v.a} với ${v.b} (chồng ${v.thieu} mm) tại x ${Math.round(v.p[0])}, y ${Math.round(v.p[1])}, cao ${Math.round(v.p[2])}`));
+ out.count=allI.length; out.dims.push({label:'Điện nước, ống gió',n:allI.length,r:allR.length});
  return out;
 }
 
@@ -524,6 +581,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,MAUHT,MATPHONG,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);

@@ -56,4 +56,11 @@ t('ống gió vuông, tròn: côn thu, chạc ba, diện tích tôn, miệng gi�
   assert.strictEqual(f('gio@2000,2650'), 'giam'); assert.strictEqual(f('gio@1000,2650'), 'te');
   assert.strictEqual(q('Ống gió vuông 600×300 · tôn mạ kẽm 0,75'), 4); assert.strictEqual(q('Chạc ba ống gió 600×300/D200'), 1); assert.strictEqual(q('Miệng gió cấp 600×300'), 1);
 });
+t('cả phòng: tuyến tường nối lên trần thành cút, báo va chạm, PCCC, máng cáp', () => {
+  const c = T.calc({ W: 4000, H: 2700, tpl: 'mep', p: { room: { L: 4000, S: 3000, H: 2700 }, mat: 'A', waste: 10, items: [{ t: 'nl', x: 1000, y: 600 }], routes: [{ t: 'pl', d: 25, pts: [[1000, 600], [1000, 2700]] }],
+    faces: { T: { items: [{ t: 'sp', x: 2000, y: 1500 }], routes: [{ t: 'pl', d: 25, pts: [[1000, 0], [1000, 2000], [3000, 2000]] }, { t: 'gv', d: '600x300', pts: [[0, 2000], [4000, 2000]] }, { t: 'cc', d: 50, pts: [[2000, 0], [2000, 3000]] }] } } } });
+  assert.strictEqual(c.joints3.filter(j => j.t === 'pl' && j.fit === 'co90').length, 2); assert.strictEqual(c.joints3.filter(j => j.fit === 'ren').length, 1);
+  assert.ok(c.warn.some(w => /Va chạm: Ống PPR D25.*Ống gió vuông 600×300/.test(w)));
+  assert.ok(c.acc.some(a => a.name === 'Ống thép mạ kẽm PCCC DN50')); assert.ok(c.acc.some(a => a.name === 'Đầu phun sprinkler'));
+});
 console.log(n + ' bài kiểm tra đạt');

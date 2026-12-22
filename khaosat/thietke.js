@@ -2,7 +2,7 @@
 // Gắn vào màn công trình của app khảo sát, lấy ảnh và số đo từ các trang khảo sát. Không sửa phần khảo sát gốc.
 (function () {
 'use strict';
-const { calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
+const { calc, pack, project, labels, soTem, LIB, DEF, FIN, MEPI, MEPR, MAUHT, MATPHONG, FIT, FITHE, HE, tenFit, tenTuyen, coTuyen, ongLuon, NHOM, kt, CAY, FACES, makeCam, homMat, tpl } = TKC;
 const fmt = (x, d = 0) => (+x || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
 const nhomMo = k => k === 'tilt' || k === 'pivot' ? 'swing' : k === 'hopper' ? 'awning' : k;
 const kindOf = d => { const k = tpl(d.tpl).kind; return k === 'furn' ? 'nt' : k === 'mep' ? 'dn' : 'cua'; };
@@ -25,6 +25,7 @@ css.textContent = `
 .tkLib{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.tkLib button{background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:6px;font-size:12px;cursor:pointer;line-height:1.25}
 .tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
 .tk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#tk3Sel{display:none;position:absolute;left:10px;right:10px;bottom:46px;background:rgba(20,26,34,.94);color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:3}#tk3Sel .muted{color:#a9b4bd}
 #tk3Lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#tk3Lab span{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#ffd84d;color:#111;border:1.5px solid #222;font:700 11px/19px Arial;text-align:center}#tk3Lab span.k{background:#e0f2fb}
 .tkElev{background:#fff;border-radius:12px;margin-top:10px}.tkElev svg{width:100%;max-height:420px;display:block}
 .dnWrap{display:flex;gap:8px;align-items:stretch;margin-top:10px}.dnWrap .tkElev{flex:1;margin:0;min-width:0;display:flex;align-items:center}.dnWrap .tkElev svg{max-height:72vh}
@@ -48,7 +49,7 @@ document.head.appendChild(css);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
  <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
-<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div class="leg" id="tk3Leg"></div></div>
+<div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" id="tk3M" onclick="TK.mau3D()">🎨</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div id="tk3Sel"></div><div class="leg" id="tk3Leg"></div></div>
 <div id="tkSheet" aria-hidden="true"></div><input type="file" id="tkFile" accept="image/*" hidden>`);
 
 // ---------------------------------------------------------------- gắn vào màn công trình
@@ -157,10 +158,10 @@ function mepSvg(d, c, o = {}) {
   const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', r = o.mini ? M / 22 : M / 38;
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#e9e5dd" stroke="${ink}" stroke-width="${sw}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
   if (o.grid && !o.mini) { const g = o.grid; let gl = ''; for (let x = g; x < W; x += g) gl += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${x % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (x % 500 ? .35 : .6)}"/>`; for (let y = g; y < H; y += g) gl += `<line x1="0" y1="${H - y}" x2="${W}" y2="${H - y}" stroke="${y % 500 ? '#d9d3c8' : '#c4bcae'}" stroke-width="${sw * (y % 500 ? .35 : .6)}"/>`; s += gl; }
-  for (const rt of c.routes.filter(x => MEPR[x.t].k === 'gv' || MEPR[x.t].k === 'gt')) { const w = MEPR[rt.t].k === 'gv' ? kt(rt.d).w : rt.d, pp = rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' '), jn = MEPR[rt.t].k === 'gt' ? 'round' : 'miter';
-    s += `<polyline points="${pp}" fill="none" stroke="#3f6f80" stroke-width="${w + sw * 2.4}" stroke-linejoin="${jn}"/><polyline points="${pp}" fill="none" stroke="${MEPR[rt.t].k === 'gt' ? '#d6e7ed' : '#cfdfe6'}" stroke-width="${w}" stroke-linejoin="${jn}"/><polyline points="${pp}" fill="none" stroke="#3f6f80" stroke-width="${sw * .7}" stroke-dasharray="${sw * 10} ${sw * 4} ${sw * 2} ${sw * 4}"/>`;
+  for (const rt of c.routes.filter(x => ['gv', 'gt', 'mc'].includes(MEPR[x.t].k))) { const w = MEPR[rt.t].k === 'gv' || MEPR[rt.t].k === 'mc' ? kt(rt.d).w : rt.d, pp = rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' '), jn = MEPR[rt.t].k === 'gt' ? 'round' : 'miter';
+    s += `<polyline points="${pp}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${w + sw * 2.4}" stroke-linejoin="${jn}"/><polyline points="${pp}" fill="none" stroke="${rt.t === 'gvh' ? '#d8f1da' : MEPR[rt.t].k === 'mc' ? '#d6f0f2' : MEPR[rt.t].k === 'gt' ? '#d6e7ed' : '#cfdfe6'}" stroke-width="${w}" stroke-linejoin="${jn}"/><polyline points="${pp}" fill="none" stroke="#3f6f80" stroke-width="${sw * .7}" stroke-dasharray="${sw * 10} ${sw * 4} ${sw * 2} ${sw * 4}"/>`;
     if (!o.mini) { const a = rt.pts[0], b = rt.pts[1], mx = (a[0] + b[0]) / 2, my = H - (a[1] + b[1]) / 2, ng = Math.abs(a[1] - b[1]) < 1; s += ng ? `<text x="${mx}" y="${my + w / 2 + r * 1.1}" font-size="${r * .8}" font-family="Arial" text-anchor="middle" fill="#2d5563">${esc(nhanCo(rt.t, rt.d))}</text>` : `<text x="${mx + w / 2 + r * .9}" y="${my}" font-size="${r * .8}" font-family="Arial" text-anchor="middle" fill="#2d5563" transform="rotate(-90 ${mx + w / 2 + r * .9} ${my})">${esc(nhanCo(rt.t, rt.d))}</text>`; } }
-  for (const rt of c.routes.filter(x => MEPR[x.t].k !== 'gv' && MEPR[x.t].k !== 'gt')) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * (MEPR[rt.t].k === 'pvc' ? 1.6 + (rt.d || 60) / 40 : MEPR[rt.t].k === 'ppr' ? 1.6 + (rt.d || 20) / 20 : 2.2)}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
+  for (const rt of c.routes.filter(x => !['gv', 'gt', 'mc'].includes(MEPR[x.t].k))) s += `<polyline points="${rt.pts.map(p => p[0] + ',' + (H - p[1])).join(' ')}" fill="none" stroke="${MEPR[rt.t].col}" stroke-width="${sw * (MEPR[rt.t].k === 'pvc' ? 1.6 + (rt.d || 60) / 40 : MEPR[rt.t].k === 'ppr' ? 1.6 + (rt.d || 20) / 20 : 2.2)}" stroke-linejoin="round" ${rt.t.startsWith('d') || rt.t === 'lan' ? `stroke-dasharray="${sw * 8} ${sw * 5}"` : ''}/>`;
   if (mRoute && d === D && mRoute.pts.length === 1) s += `<circle cx="${mRoute.pts[0][0]}" cy="${H - mRoute.pts[0][1]}" r="${r * .5}" fill="${MEPR[mRoute.t].col}"/>`;
   if (!o.mini) for (const j of (c.joints || [])) { if (j.fit === 'none') continue; const q = r * .62; s += `<rect x="${j.x - q}" y="${H - j.y - q}" width="${q * 2}" height="${q * 2}" rx="${q * .3}" fill="#fff" stroke="${MEPR[j.t].col}" stroke-width="${sw * 1.4}"/><text x="${j.x}" y="${H - j.y + q * .45}" font-size="${q * 1.25}" font-family="Arial" font-weight="700" text-anchor="middle" fill="${MEPR[j.t].col}">${FIT[j.fit].s}</text>`; }
   for (const i of c.items.filter(x => MEPI[x.t].gio)) { const z = kt(i.s), x0 = i.x - z.w / 2, y0 = H - i.y - z.h / 2; let sl = ''; for (let k = 1; k < 6; k++) sl += `<line x1="${x0 + 25}" y1="${y0 + z.h * k / 6}" x2="${x0 + z.w - 25}" y2="${y0 + z.h * k / 6}" stroke="#5f7f8c" stroke-width="${sw * .8}"/>`;
@@ -220,7 +221,7 @@ function veGhepNT(ctx, d, c, pts, Wp, Hp, sc) {
 const cvT = $('tkCv'), gT = cvT.getContext('2d'); let keo = -1;
 function veStage() {
   if (!D) return; const st = $('tkStage');
-  if (!IMGT) { st.style.display = 'none'; return; } st.style.display = '';
+  if (!IMGT || (D.p && D.p.room && (D.p.mat || 'A') !== 'A')) { st.style.display = 'none'; return; } st.style.display = '';
   const maxW = st.clientWidth || innerWidth, maxH = innerHeight * .55, k = Math.min(maxW / IMGT.naturalWidth, maxH / IMGT.naturalHeight), w = IMGT.naturalWidth * k, h = IMGT.naturalHeight * k, r = devicePixelRatio || 1;
   cvT.width = w * r; cvT.height = h * r; cvT.style.width = w + 'px'; cvT.style.height = h + 'px'; gT.setTransform(r, 0, 0, r, 0, 0); gT.drawImage(IMGT, 0, 0, w, h);
   const c = calc(D);
@@ -336,8 +337,14 @@ function veKQ() {
 }
 // ---- điện nước
 function bangDN() {
-  const p = D.p, g = p.grid ?? 100;
-  let h = the('🛠 Công cụ', `<div class="muted" id="dnMsg" style="margin-bottom:8px"></div><div id="dnSize"></div>
+  const p = D.p, g = p.grid ?? 100, rm = p.room, mat = p.mat || 'A';
+  let h = the('🏠 Phòng', rm ? `<div class="tkChips">${Object.keys(MATPHONG).map(k => `<button class="${mat === k ? 'act' : ''}" onclick="TK.doiMat('${k}')">${k === 'T' ? 'Trần' : 'Tường ' + k}</button>`).join('')}</div>
+    <div class="tk2"><div><label class="f">Dài phòng (tường A, C)</label><input type="number" value="${rm.L}" onchange="TK.phong('L',this.value)"></div><div><label class="f">Sâu phòng (tường B, D)</label><input type="number" value="${rm.S}" onchange="TK.phong('S',this.value)"></div><div><label class="f">Cao trần</label><input type="number" value="${rm.H}" onchange="TK.phong('H',this.value)"></div></div>
+    <div class="muted" style="margin-top:6px">Đang vẽ: <b>${MATPHONG[mat].n}</b>. A là tường trước mặt khi đứng trong phòng, B bên phải, C phía sau, D bên trái. Trần vẽ nhìn từ dưới lên, mép dưới hình là tường A. Tuyến kéo tới mép trên tường hoặc mép trần sẽ tự nối sang mặt bên cạnh (tự thêm cút).</div>
+    <div class="row" style="margin-top:6px"><button class="btn" onclick="TK.mo3D()">🧊 Xem 3D cả phòng</button><button class="btn sm" onclick="TK.phongTat()">Chỉ vẽ 1 tường</button></div>`
+    : `<div class="muted">Đang vẽ 1 bức tường. Bật thiết kế cả phòng để vẽ 4 tường + trần, ống gió, PCCC, máng cáp đi trần, xem 3D cả phòng và tự kiểm tra va chạm.</div><button class="btn" style="margin-top:6px" onclick="TK.phongBat()">🏠 Thiết kế cả phòng</button>`);
+  { const v = calc(D).p3, nv = v ? v.va.length : 0; h += the('🧱 Va chạm', `<div class="muted">${nv ? `<b style="color:var(--bad)">${nv} chỗ va chạm</b> giữa các hệ (xem khối đỏ trong 3D và danh sách cảnh báo).` : 'Chưa thấy va chạm giữa ống gió, ống nước, PCCC, máng cáp, điện.'} Tách lớp sẽ xếp mỗi hệ một độ sâu riêng: sát tường là điện, rồi nước, thoát, PCCC, máng cáp, ống gió; trên trần thì ống gió sát trần, rồi máng cáp, PCCC, nước.</div><div class="row" style="margin-top:6px"><button class="btn" onclick="TK.tachLop()">⚙ Tự tách lớp tránh va chạm</button><button class="btn sm" onclick="TK.tachLop(1)">Bỏ tách lớp</button></div>`); }
+  h += the('🛠 Công cụ', `<div class="muted" id="dnMsg" style="margin-bottom:8px"></div><div id="dnSize"></div>
     <div class="tkChips">${[[0, 'Tắt lưới'], [50, 'Lưới 50'], [100, 'Lưới 100'], [250, 'Lưới 250']].map(([v, l]) => `<button class="${g === v ? 'act' : ''}" onclick="TK.dnCfg('grid',${v})">${l}</button>`).join('')}</div>
     <label class="chk"><input type="checkbox" ${p.ortho !== false ? 'checked' : ''} onchange="TK.dnCfg('ortho',this.checked)"> Vẽ vuông góc · 45°</label>
     <label class="chk"><input type="checkbox" id="dnSnap" ${p.caoChuan !== false ? 'checked' : ''} onchange="TK.dnCfg('caoChuan',this.checked)"> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>
@@ -347,29 +354,35 @@ function bangDN() {
   h += the('📦 Vật tư', '<table class="tkTbl" id="dnAcc"></table><div class="tkWarn" id="tkWarn"></div>');
   return h;
 }
-const DNTEN = { d25: 'Đ', d15: 'Đ', lan: 'LAN', pl: 'L', pn: 'N', t60: 'T', t90: 'T', gv: '', gt: 'GT' };
+const DNTEN = { d25: 'Đ', d15: 'Đ', lan: 'LAN', pl: 'L', pn: 'N', t60: 'T', t90: 'T', gv: 'GC', gt: 'GT', gvh: 'GH', cc: 'CC', mc: 'MC', tc: 'TC' };
 const timCo = (m, v) => { const f = m.sizes.find(x => String(x) === String(v)); return f !== undefined ? f : m.d; };
 const coHT = t => timCo(MEPR[t], D.p.co && D.p.co[t]);
 const coHTI = t => timCo(MEPI[t], D.p.coMG && D.p.coMG[t]);
 const nhanX = v => String(v).replace('x', '×');
-const nhanCo = (t, d) => { const k = MEPR[t].k; return k === 'lan' ? '' : k === 'day' ? String(d).replace('.', ',') : k === 'gv' ? nhanX(d) : k === 'gt' ? 'D' + d : String(d); };
-const nhanCoDai = (t, v) => { const k = MEPR[t].k; return k === 'day' ? nhanCo(t, v) + ' mm²' : k === 'gv' ? nhanX(v) : 'D' + v; };
+const nhanCo = (t, d) => { const k = MEPR[t].k; return k === 'lan' ? '' : k === 'day' ? String(d).replace('.', ',') : k === 'gv' || k === 'mc' ? nhanX(d) : k === 'gt' ? 'D' + d : k === 'cc' ? 'DN' + d : String(d); };
+const nhanCoDai = (t, v) => { const k = MEPR[t].k; return k === 'day' ? nhanCo(t, v) + ' mm²' : k === 'gv' || k === 'mc' ? nhanX(v) : k === 'cc' ? 'DN' + v : 'D' + v; };
 let VPX = 0;
 function thanhDN() {
   const b = (k, ic, tt, act, fn) => `<button class="${act ? 'act' : ''}" title="${esc(tt)}" onclick="${fn || `TK.cong('${k}')`}">${ic}</button>`;
   let h = b('sel', '✋', 'Chọn, kéo điểm', mTool === 'sel') + b('fit', '🔧', 'Phụ kiện tại điểm nối', mTool === 'fit') + b('del', '🗑', 'Xóa', mTool === 'del') + '<hr>';
   h += Object.entries(MEPI).map(([k, it]) => b(k, `<i class="dot" style="background:${it.col}">${it.s}</i>`, it.n, mTool === k)).join('') + '<hr>';
   h += b('nhanh', '<b style="font-size:19px">┳</b><small>nhánh</small>', 'Rẽ nhánh từ ống có sẵn', mTool === 'nhanh');
-  h += Object.entries(MEPR).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col};height:${r.k === 'gv' ? 10 : r.k === 'gt' ? 8 : r.k === 'pvc' ? 6 : 4}px;${r.k === 'gt' ? 'border-radius:5px' : ''}"></i><small>${DNTEN[k]}${r.k === 'lan' ? '' : ' ' + nhanCo(k, coHT(k))}</small>`, tenTuyen(k, coHT(k)), mTool === 'r:' + k)).join('') + '<hr>';
+  h += Object.entries(MEPR).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col};height:${r.k === 'gv' || r.k === 'mc' ? 10 : r.k === 'gt' ? 8 : r.k === 'pvc' ? 6 : 4}px;${r.k === 'gt' ? 'border-radius:5px' : ''}"></i><small>${DNTEN[k]}${r.k === 'lan' ? '' : ' ' + nhanCo(k, coHT(k))}</small>`, tenTuyen(k, coHT(k)), mTool === 'r:' + k)).join('') + '<hr>';
   h += b('', '✓', 'Kết thúc tuyến', 0, 'TK.hetTuyen()') + b('', '↶', 'Hoàn tác', 0, 'TK.hoanTac()');
   return h;
 }
+function kichMat(k) { const r = D.p.room; return k === 'B' || k === 'D' ? [r.S, r.H] : k === 'T' ? [r.L, r.S] : [r.L, r.H]; }
+function dongBoPhong() { const r = D.p.room; if (!r) return; const k = D.p.mat || 'A'; if (k === 'B' || k === 'D') { r.S = D.W; r.H = D.H; } else if (k === 'T') { r.L = D.W; r.S = D.H; } else { r.L = D.W; r.H = D.H; } }
+function doiMat(k) { if (!D.p.room) return; const cu = D.p.mat || 'A'; if (k === cu) return; hetTuyen(); D.p.faces = D.p.faces || {}; D.p.faces[cu] = { items: D.p.items || [], routes: D.p.routes || [] };
+  const f = D.p.faces[k] || { items: [], routes: [] }; D.p.items = f.items || []; D.p.routes = f.routes || []; delete D.p.faces[k]; D.p.mat = k; [D.W, D.H] = kichMat(k); mRoute = null; veBang(); toast('Đang vẽ ' + MATPHONG[k].n); }
+function dong3DX() { $('tk3').classList.remove('on'); if ($('tk3Sel')) $('tk3Sel').style.display = 'none'; V3.sel = null; }
 function veDN() {
+  dongBoPhong();
   const c = calc(D);
   $('dnBar').innerHTML = thanhDN();
   const it = MEPI[mTool], rt = mTool.startsWith('r:') ? MEPR[mTool.slice(2)] : null;
   const tt = mRoute ? mRoute.t : rt ? mTool.slice(2) : null;
-  $('dnSize').innerHTML = tt && MEPR[tt].sizes.length ? `<label class="f">${MEPR[tt].k === 'day' ? 'Tiết diện dây (mm²)' : MEPR[tt].k === 'gv' ? 'Kích thước ống gió rộng × cao (mm)' : 'Đường kính ống (mm)'}</label><div class="tkChips">${MEPR[tt].sizes.map(v => `<button class="${String(mRoute ? coTuyen(mRoute) : coHT(tt)) === String(v) ? 'act' : ''}" onclick="TK.dnCo('${tt}','${v}')">${nhanCoDai(tt, v)}</button>`).join('')}</div>`
+  $('dnSize').innerHTML = tt && MEPR[tt].sizes.length ? `<label class="f">${MEPR[tt].k === 'day' ? 'Tiết diện dây (mm²)' : MEPR[tt].k === 'gv' ? 'Kích thước ống gió rộng × cao (mm)' : MEPR[tt].k === 'mc' ? 'Kích thước máng, thang cáp rộng × cao (mm)' : 'Đường kính ống (mm)'}</label><div class="tkChips">${MEPR[tt].sizes.map(v => `<button class="${String(mRoute ? coTuyen(mRoute) : coHT(tt)) === String(v) ? 'act' : ''}" onclick="TK.dnCo('${tt}','${v}')">${nhanCoDai(tt, v)}</button>`).join('')}</div>`
     : MEPI[mTool] && MEPI[mTool].sizes ? `<label class="f">Kích thước miệng gió (mm)</label><div class="tkChips">${MEPI[mTool].sizes.map(v => `<button class="${String(coHTI(mTool)) === v ? 'act' : ''}" onclick="TK.dnCoI('${mTool}','${v}')">${nhanX(v)}</button>`).join('')}</div>` : '';
   $('dnMsg').innerHTML = mRoute ? `Đang vẽ <b>${tenTuyen(mRoute.t, coTuyen(mRoute))}</b>: ${mRoute.pts.length} điểm. Bấm ✓ để kết thúc.` : rt ? `Vẽ <b>${tenTuyen(mTool.slice(2), coHT(mTool.slice(2)))}</b>: chạm điểm đầu, hoặc chạm vào ống có sẵn để rẽ nhánh.` : mTool === 'nhanh' ? '┳ Chạm vào ống hoặc dây có sẵn để chọn điểm rẽ nhánh.' : it ? `Đặt <b>${it.n}</b>: chạm lên mặt đứng hoặc ảnh.` : mTool === 'fit' ? '🔧 Chạm vào một điểm nối để chọn phụ kiện (cút, lơi, tê, van…).' : mTool === 'del' ? '🗑 Chạm thiết bị hoặc tuyến để xóa.' : '✋ Kéo thiết bị hoặc điểm của tuyến. Các tuyến nối cùng điểm đi theo.';
   $('tkElev').innerHTML = c.ok ? mepSvg(D, c, { grid: D.p.grid ?? 100 }) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
@@ -442,7 +455,7 @@ function datDN(x, y) {
     mRoute.pts.push([px, py]);
     // chạm vào điểm đã có của tuyến khác (không phải điểm đầu) thì kết thúc tuyến luôn
     if (s.dinh && mRoute.pts.length > 1) { hetTuyen(); toast('Đã nối tuyến'); } }
-  else if (MEPI[mTool]) { const it = MEPI[mTool]; let yy = luoi(y); if (D.p.caoChuan !== false) yy = it.h < 0 ? D.H + it.h : it.h; D.p.items.push({ t: mTool, x: luoi(x), y: Math.round(yy), ...(it.gio ? { s: coHTI(mTool) } : {}) }); }
+  else if (MEPI[mTool]) { const it = MEPI[mTool]; let yy = luoi(y); if (D.p.caoChuan !== false && !(D.p.room && D.p.mat === 'T')) yy = it.h < 0 ? D.H + it.h : it.h; D.p.items.push({ t: mTool, x: luoi(x), y: Math.round(yy), ...(it.gio ? { s: coHTI(mTool) } : {}) }); }
   veDN();
 }
 function chonFit(key) {
@@ -534,7 +547,9 @@ async function init3D() {
   V3.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); V3.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); $('tk3Box').appendChild(V3.r.domElement);
   V3.scene = new THREE.Scene(); V3.cam = new THREE.PerspectiveCamera(35, 1, 10, 1e5);
   V3.scene.add(new THREE.HemisphereLight(0xffffff, 0x88908d, .9)); const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(1, 1.4, 2); V3.scene.add(dl);
-  V3.ctl = new THREE.OrbitControls(V3.cam, V3.r.domElement); V3.ctl.addEventListener('change', ve3); V3.ok = true; return true;
+  V3.ctl = new THREE.OrbitControls(V3.cam, V3.r.domElement); V3.ctl.addEventListener('change', ve3);
+  let p0 = null; V3.r.domElement.addEventListener('pointerdown', e => { p0 = [e.clientX, e.clientY]; }); V3.r.domElement.addEventListener('pointerup', e => { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) < 6) chon3D(e); p0 = null; });
+  V3.ok = true; return true;
 }
 
 // hình dạng thanh theo góc cắt: phía ngoài (s), phần vát mỗi đầu (c1 đầu trên/trái, c2 đầu dưới/phải)
@@ -570,7 +585,7 @@ function co3(w, h) { V3.r.setSize(w, h, false); V3.cam.aspect = w / h; V3.cam.up
 const matCol = c => { const s = (c.p.color || '').toLowerCase(); return s.includes('trắng') ? '#e9ecea' : s.includes('ghi') || s.includes('bạc') ? '#8f9693' : s.includes('nâu') || s.includes('gỗ') || c.p.material === 'Gỗ' ? '#7a5233' : '#2b2f2e'; };
 function dung3D(d) {
   if (V3.grp) { V3.scene.remove(V3.grp); V3.grp.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
-  const c = calc(d); V3.c = c; V3.grp = new THREE.Group(); V3.items = []; if (!c.ok) return;
+  const c = calc(d); V3.c = c; V3.grp = new THREE.Group(); V3.items = []; V3.chon = []; if (!c.ok) return;
   const W = c.W, H = c.H, M = Math.max(W, H);
   const mk = (x, y, z, w, h, dep, color, kind, off, opa, edge) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .6, metalness: kind === 'glass' ? 0 : .2, transparent: !!opa, opacity: opa || 1 }); const geo = new THREE.BoxGeometry(Math.max(1, w), Math.max(1, h), Math.max(1, dep)), mesh = new THREE.Mesh(geo, m);
     if (edge) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: .55 })));
@@ -597,98 +612,133 @@ function dung3D(d) {
   $('tk3Leg').innerHTML = c.furn ? c.dims.map(x => `<span><i style="background:${FIN[c.p.fin]}"></i>${esc(x.label)} ${fmt(x.w)} × ${fmt(x.h)} × ${fmt(x.d)}</span>`).join('') : Object.entries(g).map(([k, v]) => `<span>${GTEN[k] || k}: ${v}</span>`).join('') + '<span>· Tách rời: số trên thanh = số tem, K = tấm kính</span>';
 }
 
-// 3D điện nước, ống gió: ống đúng đường kính, cút uốn cong có đầu nong, tê, côn thu, van, cút ren, măng sông, bích ống gió, miệng gió
+// 3D điện nước, ống gió, PCCC, máng cáp theo không gian phòng (một tường: chỉ mặt A)
 function dung3DMep(c, mk) {
-  const W = c.W, H = c.H; mk(0, 0, -80, W, H, 80, 0xf1ede6, 'wall', null, .6); mk(-150, -40, -80, W + 300, 40, 700, 0xcfc8bc, 'wall', null, .7);
-  const UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), v = (x, y, z) => new THREE.Vector3(x - W / 2, y - H / 2, z);
-  const MC = {}, M = (col, met = .05, rou = .42) => MC[col + '|' + met] || (MC[col + '|' + met] = new THREE.MeshStandardMaterial({ color: col, roughness: rou, metalness: met, side: THREE.DoubleSide }));
-  const add = g => { V3.grp.add(g); return g; };
-  const cyl = (A, B, R, m, seg = 28) => { const L = A.distanceTo(B); if (L < .5) return; const g = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, seg), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize()); add(g); };
-  const cone = (A, B, Ra, Rb, m) => { const L = A.distanceTo(B); if (L < .5) return; const g = new THREE.Mesh(new THREE.CylinderGeometry(Rb, Ra, L, 28), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize()); add(g); };
-  const ball = (P, R, m) => { const g = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), m); g.position.copy(P); add(g); };
-  const hop = (P, sx, sy, sz, m, rz = 0) => { const g = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); g.position.copy(P); g.rotation.z = rz; add(g); return g; };
-  const hopDoan = (A, B, w, h, m) => { const L = A.distanceTo(B); if (L < .5) return; const d = B.clone().sub(A).normalize(); hop(A.clone().add(B).multiplyScalar(.5), w, L, h, m, Math.atan2(d.y, d.x) - Math.PI / 2); };
-  // quét tiết diện chữ nhật (có thể đổi cỡ dọc đường) theo một dãy điểm trong mặt phẳng tường
-  const quetCN = (P, ws, hs, m) => { const pos = [], idx = []; const n = P.length; const T = P.map((p, i) => P[Math.min(n - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize());
-    for (let k = 0; k < 4; k++) { const base = pos.length / 3; for (let i = 0; i < n; i++) { const N = new THREE.Vector3(-T[i].y, T[i].x, 0), w = ws[i] / 2, h = hs[i] / 2, C = [[-w, -h], [w, -h], [w, h], [-w, h]]; [C[k], C[(k + 1) % 4]].forEach(([a, b]) => { const q = P[i].clone().addScaledVector(N, a).addScaledVector(Z, b); pos.push(q.x, q.y, q.z); }); }
-      for (let i = 0; i < n - 1; i++) { const a = base + i * 2, b = a + 1, c2 = a + 3, d = a + 2; idx.push(a, b, c2, a, c2, d); } }
+  const P3 = c.p3, Rm = P3.room, L = Rm.L, S = Rm.S, H = Rm.H, laPhong = P3.laPhong, mauHT = V3.mauHT !== false;
+  const V = q => new THREE.Vector3(q[0] - L / 2, q[2] - H / 2, q[1] - S / 2), DV = d => new THREE.Vector3(d[0], d[2], d[1]).normalize(), UPv = new THREE.Vector3(0, 1, 0);
+  const MC = {}, M = (col, met = .05, rou = .42, o) => { const k = col + '|' + met + '|' + rou + '|' + (o || 1); return MC[k] || (MC[k] = new THREE.MeshStandardMaterial({ color: col, roughness: rou, metalness: met, side: THREE.DoubleSide, transparent: !!o, opacity: o || 1 })); };
+  let nhom = null; const add = g => { V3.grp.add(g); if (nhom) { g.userData.sel = nhom.sel; nhom.list.push(g); V3.chon.push(g); } return g; };
+  const cyl = (A, B, R, m, seg = 24) => { const Lh = A.distanceTo(B); if (Lh < .5) return; const g = new THREE.Mesh(new THREE.CylinderGeometry(R, R, Lh, seg), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.setFromUnitVectors(UPv, B.clone().sub(A).normalize()); return add(g); };
+  const cone = (A, B, Ra, Rb, m) => { const Lh = A.distanceTo(B); if (Lh < .5) return; const g = new THREE.Mesh(new THREE.CylinderGeometry(Rb, Ra, Lh, 24), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.setFromUnitVectors(UPv, B.clone().sub(A).normalize()); add(g); };
+  const ball = (P, R, m) => { const g = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), m); g.position.copy(P); return add(g); };
+  const coso = (T, N) => { T = T.clone().normalize(); let n = N.clone().addScaledVector(T, -N.dot(T)); if (n.lengthSq() < 1e-6) n = Math.abs(T.y) < .9 ? UPv.clone().addScaledVector(T, -T.y) : new THREE.Vector3(1, 0, 0).addScaledVector(T, -T.x); n.normalize(); const w = T.clone().cross(n); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(w, T, n)); };
+  const hopCN = (A, B, w, h, N, m) => { const Lh = A.distanceTo(B); if (Lh < .5) return; const g = new THREE.Mesh(new THREE.BoxGeometry(w, Lh, h), m); g.position.copy(A).add(B).multiplyScalar(.5); g.quaternion.copy(coso(B.clone().sub(A), N)); return add(g); };
+  const quet = (Pts, F, wO, wF, m) => { const pos = [], idx = [], n = Pts.length, T = Pts.map((p, i) => Pts[Math.min(n - 1, i + 1)].clone().sub(Pts[Math.max(0, i - 1)]).normalize());
+    for (let k = 0; k < 4; k++) { const base = pos.length / 3; for (let i = 0; i < n; i++) { const O = F.clone().cross(T[i]).normalize(), a = wO[i] / 2, b = wF[i] / 2, C = [[-a, -b], [a, -b], [a, b], [-a, b]]; [C[k], C[(k + 1) % 4]].forEach(([x, y]) => { const q = Pts[i].clone().addScaledVector(O, x).addScaledVector(F, y); pos.push(q.x, q.y, q.z); }); }
+      for (let i = 0; i < n - 1; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, m)); };
-  // thông số từng loại
-  const TT = r => { const k = MEPR[r.t].k;
-    if (k === 'gv') { const s = kt(r.d); return { k, rect: 1, w: s.w, h: s.h, half: s.h / 2, bend: s.w * .9 + 50, m: M(0xbfc8cd, .35, .35), mf: M(0x8f9aa1, .4, .4) }; }
-    if (k === 'gt') return { k, R: r.d / 2, half: r.d / 2, bend: r.d * 1.5, m: M(0xc3ccd1, .35, .35), mf: M(0x8f9aa1, .4, .4) };
-    if (k === 'ppr') return { k, R: r.d / 2, half: r.d * .62, bend: r.d * .85, hub: 1.22, m: M(0x3f9a4f), mf: M(0x4aad5b), stripe: M(r.t === 'pn' ? 0xd62828 : 0x1f5fd6) };
-    if (k === 'pvc') return { k, R: r.d / 2, half: r.d * .62, bend: r.d * .9, hub: 1.2, m: M(0x8c959c), mf: M(0x9aa3a9) };
-    const R = ongLuon(r) / 2; return { k, R, half: R, bend: R * 6, m: M(0xeeeeea), mf: M(0xf6f6f2), luon: 1 }; };
-  const zG = {}; c.routes.forEach(r => { const g = NHOM(r.t), t = TT(r); zG[g] = Math.max(zG[g] || 0, t.half); });
-  const GAP = { gio: 90, thoat: 45, pl: 30, pn: 30, dien: 6, lan: 6 }; for (const g in zG) zG[g] += GAP[g] || 10;
-  const jAt = (x, y, g) => (c.joints || []).find(j => NHOM(j.t) === g && Math.abs(j.x - x) < 2 && Math.abs(j.y - y) < 2);
-  const vanh = (P, d, t, sz) => { if (t.rect) hopDoan(P.clone().addScaledVector(d, -14), P.clone().addScaledVector(d, 14), (sz?.w || t.w) + 50, (sz?.h || t.h) + 50, t.mf); else cyl(P.clone().addScaledVector(d, -12), P.clone().addScaledVector(d, 12), t.R + 22, t.mf); };
-  const ongNoi = (P, d, t) => { const L = t.R * 2.4 + 24; cyl(P.clone().addScaledVector(d, -L / 2), P.clone().addScaledVector(d, L / 2), t.R * (t.hub || 1.25), t.mf); };
-  // ống thẳng, cút cong
-  c.routes.forEach(r => { const t = TT(r), z = zG[NHOM(r.t)], P = r.pts.map(p => v(p[0], p[1], z)), n = P.length, cut = new Array(n).fill(0), u = [];
-    for (let j = 1; j < n; j++) u[j] = P[j].clone().sub(P[j - 1]).normalize();
-    for (let j = 1; j < n - 1; j++) { const dev = u[j].angleTo(u[j + 1]); if (dev > .05) cut[j] = Math.min(t.bend * Math.tan(dev / 2), .45 * P[j].distanceTo(P[j - 1]), .45 * P[j].distanceTo(P[j + 1])); }
-    [0, n - 1].forEach(j => { const jj = jAt(r.pts[j][0], r.pts[j][1], NHOM(r.t)); if (jj && jj.fit === 'ren' && t.R) cut[j] = t.R * 1.8; });
-    for (let j = 1; j < n; j++) { const A = P[j - 1].clone().addScaledVector(u[j], cut[j - 1]), B = P[j].clone().addScaledVector(u[j], -cut[j]), L0 = P[j - 1].distanceTo(P[j]);
-      if (t.rect) hopDoan(A, B, t.w, t.h, t.m); else cyl(A, B, t.R, t.m);
-      if (t.stripe && A.distanceTo(B) > 1) { const o = Z.clone().multiplyScalar(t.R * .97); hopDoan(A.clone().add(o), B.clone().add(o), t.R * .32, 1.2, t.stripe); }
-      // mối nối theo chiều dài cây: măng sông (ống), bích (ống gió)
-      for (let s = CAY[r.t]; s < L0 - 60; s += CAY[r.t]) { if (s < cut[j - 1] || s > L0 - cut[j]) continue; const Q = P[j - 1].clone().addScaledVector(u[j], s); if (t.rect || t.k === 'gt') vanh(Q, u[j], t); else if (!t.luon) ongNoi(Q, u[j], t); } }
-    for (let j = 1; j < n - 1; j++) { if (!cut[j]) continue; const A = P[j].clone().addScaledVector(u[j], -cut[j]), B = P[j].clone().addScaledVector(u[j + 1], cut[j]), cv = new THREE.QuadraticBezierCurve3(A, P[j], B), pts = cv.getPoints(24);
-      if (t.rect) { quetCN(pts, pts.map(() => t.w), pts.map(() => t.h), t.m); vanh(A, u[j], t); vanh(B, u[j + 1], t); }
-      else { add(new THREE.Mesh(new THREE.TubeGeometry(cv, 24, t.R * (t.hub ? 1.12 : 1), 28, false), t.hub ? t.mf : t.m));
-        if (t.hub) { const hl = t.R * 1.5 + 10; cyl(A.clone().addScaledVector(u[j], -hl), A, t.R * t.hub, t.mf); cyl(B, B.clone().addScaledVector(u[j + 1], hl), t.R * t.hub, t.mf); }
-        if (t.k === 'gt') { vanh(A, u[j], t); vanh(B, u[j + 1], t); } } } });
-  // các nhánh tại một điểm nối: hướng, tuyến
-  const nhanh = j => { const g = NHOM(j.t), C = [j.x, j.y], out = [];
-    c.routes.forEach(r => { if (NHOM(r.t) !== g) return; const p = r.pts; for (let i = 0; i < p.length; i++) { if (Math.abs(p[i][0] - C[0]) < 2 && Math.abs(p[i][1] - C[1]) < 2) { if (i > 0) out.push({ r, d: new THREE.Vector3(p[i - 1][0] - C[0], p[i - 1][1] - C[1], 0).normalize() }); if (i < p.length - 1) out.push({ r, d: new THREE.Vector3(p[i + 1][0] - C[0], p[i + 1][1] - C[1], 0).normalize() }); } }
-      for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; const k = ((C[0] - a[0]) * dx + (C[1] - a[1]) * dy) / L2; if (k <= .001 || k >= .999) continue; if (Math.hypot(a[0] + k * dx - C[0], a[1] + k * dy - C[1]) > 2) continue; const d = new THREE.Vector3(dx, dy, 0).normalize(); out.push({ r, d }, { r, d: d.clone().negate() }); } });
-    return out.map(o => ({ ...o, t: TT(o.r) })); };
-  (c.joints || []).forEach(j => { if (j.fit === 'none') return; const A = nhanh(j); if (!A.length) return; const z = zG[NHOM(j.t)], C = v(j.x, j.y, z), big = A.reduce((a, b) => (b.t.rect ? b.t.w * b.t.h : b.t.R * b.t.R * 3.14) > (a.t.rect ? a.t.w * a.t.h : a.t.R * a.t.R * 3.14) ? b : a), tb = big.t;
+  // vỏ phòng
+  if (laPhong) { const tw = M(0xf1ede6, 0, .9, .13); [[0, 0, L, 0], [L, 0, L, S], [L, S, 0, S], [0, S, 0, 0]].forEach(([x1, y1, x2, y2]) => { const A = V([x1, y1, H / 2]), B = V([x2, y2, H / 2]), g = new THREE.Mesh(new THREE.BoxGeometry(A.distanceTo(B) + 200, H, 100), tw); g.position.copy(A).add(B).multiplyScalar(.5); g.rotation.y = -Math.atan2(B.z - A.z, B.x - A.x); g.position.add(new THREE.Vector3(0, 0, 0)); V3.grp.add(g); V3.items.push({ mesh: g, base: g.position.clone(), off: new THREE.Vector3(), kind: 'wall', mat: tw, col: 0xf1ede6 }); });
+    const san = new THREE.Mesh(new THREE.BoxGeometry(L + 200, 60, S + 200), M(0xcfc8bc, 0, .9)); san.position.copy(V([L / 2, S / 2, -30])); V3.grp.add(san); V3.items.push({ mesh: san, base: san.position.clone(), off: new THREE.Vector3(), kind: 'wall', mat: san.material, col: 0 });
+    const tran = new THREE.Mesh(new THREE.BoxGeometry(L + 200, 120, S + 200), M(0xe8e4dc, 0, .9, .08)); tran.position.copy(V([L / 2, S / 2, H + 60])); V3.grp.add(tran); V3.items.push({ mesh: tran, base: tran.position.clone(), off: new THREE.Vector3(), kind: 'wall', mat: tran.material, col: 0 }); }
+  else { mk(0, 0, -80, c.W, c.H, 80, 0xf1ede6, 'wall', null, .6); mk(-150, -40, -80, c.W + 300, 40, 700, 0xcfc8bc, 'wall', null, .7); }
+  // thông số từng tuyến
+  const TT = r => { const k = MEPR[r.t].k, ht = mauHT ? new THREE.Color(MAUHT[r.t] || MEPR[r.t].col) : null, sang = col => new THREE.Color(col).lerp(new THREE.Color(0xffffff), .25).getHex(), N = DV(r.nrm);
+    if (k === 'gv') { const b = { k, rect: 1, w: r.w, h: r.h, half: r.h / 2, bend: r.w * .9 + 50, N }; b.m = ht ? M(ht.getHex(), .1, .5) : M(0xbfc8cd, .35, .35); b.mf = ht ? M(sang(ht.getHex()), .1, .5) : M(0x8f9aa1, .4, .4); return b; }
+    if (k === 'mc') { const b = { k, rect: 1, khay: 1, w: r.w, h: r.h, half: r.h / 2, bend: r.w * .7 + 50, N }; b.m = ht ? M(ht.getHex(), .2, .45) : M(0xa9b3b8, .45, .35); b.mf = b.m; return b; }
+    if (k === 'gt') return { k, R: r.R, half: r.R, bend: r.R * 3, N, m: ht ? M(ht.getHex(), .1, .5) : M(0xc3ccd1, .35, .35), mf: ht ? M(sang(ht.getHex()), .1, .5) : M(0x8f9aa1, .4, .4) };
+    if (k === 'ppr') return { k, R: r.R, half: r.R * 1.24, bend: r.R * 1.7, hub: 1.22, N, m: ht ? M(ht.getHex()) : M(0x3f9a4f), mf: ht ? M(sang(ht.getHex())) : M(0x4aad5b), stripe: ht ? null : M(r.t === 'pn' ? 0xd62828 : 0x1f5fd6) };
+    if (k === 'pvc') return { k, R: r.R, half: r.R * 1.24, bend: r.R * 1.8, hub: 1.2, N, m: ht ? M(ht.getHex()) : M(0x8c959c), mf: ht ? M(sang(ht.getHex())) : M(0x9aa3a9) };
+    if (k === 'cc') return { k, R: r.R, half: r.R * 1.2, bend: r.R * 1.5, hub: 1.18, N, m: M(ht ? ht.getHex() : 0xd42a2a, .3, .4), mf: M(ht ? sang(ht.getHex()) : 0xb52020, .3, .4) };
+    return { k, R: r.R, half: r.R, bend: r.R * 6, N, m: ht ? M(ht.getHex()) : M(0xeeeeea), mf: ht ? M(sang(ht.getHex())) : M(0xf6f6f2), luon: 1 }; };
+  const R3 = P3.routes3, J = c.joints3 || [], d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), TTc = new Map(R3.map(r => [r, TT(r)]));
+  // các nhánh tại một điểm nối
+  const nhanh = j => { const g = NHOM(j.t), out = [];
+    R3.forEach(r => { if (NHOM(r.t) !== g) return; const p = r.pts3; for (let i = 0; i < p.length; i++) if (d3(p[i], j.q) < 3) { if (i > 0) out.push({ r, d: DV([p[i - 1][0] - p[i][0], p[i - 1][1] - p[i][1], p[i - 1][2] - p[i][2]]), len: d3(p[i], p[i - 1]) }); if (i < p.length - 1) out.push({ r, d: DV([p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1], p[i + 1][2] - p[i][2]]), len: d3(p[i], p[i + 1]) }); }
+      for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], dv = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = dv[0] ** 2 + dv[1] ** 2 + dv[2] ** 2; if (!L2) continue; const k = ((j.q[0] - a[0]) * dv[0] + (j.q[1] - a[1]) * dv[1] + (j.q[2] - a[2]) * dv[2]) / L2; if (k <= .001 || k >= .999) continue; if (d3([a[0] + k * dv[0], a[1] + k * dv[1], a[2] + k * dv[2]], j.q) > 3) continue; const d = DV(dv), Ls = Math.sqrt(L2); out.push({ r, d, len: Ls * (1 - k) }, { r, d: d.clone().negate(), len: Ls * k }); } });
+    return out.map(o => ({ ...o, t: TTc.get(o.r) })); };
+  // cắt ngắn ống tại cút để chừa chỗ cho thân cút
+  const cat = new Map(), catKey = (r, q) => R3.indexOf(r) + '|' + q.map(Math.round).join(',');
+  const cut = [];
+  J.forEach(j => { const A = nhanh(j);
+    if (j.n === 2 && j.deg > 3 && A.length === 2) { const t = A[0].t, dev = Math.PI - A[0].d.angleTo(A[1].d), tc = Math.min(t.bend * Math.tan(dev / 2), A[0].len * .45, A[1].len * .45); A.forEach(a => cat.set(catKey(a.r, j.q), tc)); cut.push({ j, A, tc }); }
+    if (j.fit === 'ren' && A.length === 1 && A[0].t.R && !A[0].t.luon) cat.set(catKey(A[0].r, j.q), A[0].t.R * 1.8); });
+  const vanh = (P, d, t, N) => { if (t.khay) return; if (t.rect) hopCN(P.clone().addScaledVector(d, -14), P.clone().addScaledVector(d, 14), t.w + 50, t.h + 50, N || t.N, t.mf); else cyl(P.clone().addScaledVector(d, -12), P.clone().addScaledVector(d, 12), t.R + 22, t.mf); };
+  const ongNoi = (P, d, t) => { const Lh = t.R * 2.4 + 24; cyl(P.clone().addScaledVector(d, -Lh / 2), P.clone().addScaledVector(d, Lh / 2), t.R * (t.hub || 1.25), t.mf); };
+  const khay = (A, B, t) => { const d = B.clone().sub(A).normalize(), q = coso(d, t.N), Wd = new THREE.Vector3(1, 0, 0).applyQuaternion(q), Nn = new THREE.Vector3(0, 0, 1).applyQuaternion(q), day = 2;
+    hopCN(A.clone().addScaledVector(Nn, -t.h / 2 + day / 2), B.clone().addScaledVector(Nn, -t.h / 2 + day / 2), t.w, day, t.N, t.m);
+    [-1, 1].forEach(sg => hopCN(A.clone().addScaledVector(Wd, sg * (t.w / 2 - day / 2)), B.clone().addScaledVector(Wd, sg * (t.w / 2 - day / 2)), day, t.h, t.N, t.m)); };
+  // ống thẳng
+  R3.forEach((r, ri) => { const t = TTc.get(r), P = r.pts3.map(V), n = P.length; nhom = { sel: { kind: 'route', face: r.face, src: r.src }, list: [] }; r._list = nhom.list;
+    for (let j = 1; j < n; j++) { const u = P[j].clone().sub(P[j - 1]).normalize(), L0 = P[j - 1].distanceTo(P[j]), c0 = cat.get(catKey(r, r.pts3[j - 1])) || 0, c1 = cat.get(catKey(r, r.pts3[j])) || 0, A = P[j - 1].clone().addScaledVector(u, c0), B = P[j].clone().addScaledVector(u, -c1);
+      if (t.khay) khay(A, B, t); else if (t.rect) hopCN(A, B, t.w, t.h, t.N, t.m); else cyl(A, B, t.R, t.m);
+      if (t.stripe && A.distanceTo(B) > 1) { const o = t.N.clone().multiplyScalar(t.R * .97); hopCN(A.clone().add(o), B.clone().add(o), t.R * .32, 1.2, t.N, t.stripe); }
+      for (let s2 = CAY[r.t]; s2 < L0 - 60; s2 += CAY[r.t]) { if (s2 < c0 || s2 > L0 - c1) continue; const Q = P[j - 1].clone().addScaledVector(u, s2); if (t.rect || t.k === 'gt') vanh(Q, u, t); else if (!t.luon) ongNoi(Q, u, t); } } });
+  nhom = null;
+  // cút cong (cả cút nối hai mặt tường, trần)
+  cut.forEach(({ j, A, tc }) => { const t = A[0].t, P = V(j.q), a1 = A[0].d, a2 = A[1].d, S1 = P.clone().addScaledVector(a1, tc), S2 = P.clone().addScaledVector(a2, tc), cv = new THREE.QuadraticBezierCurve3(S1, P, S2), pts = cv.getPoints(20);
+    nhom = { sel: { kind: 'route', face: A[0].r.face, src: A[0].r.src }, list: A[0].r._list || [] };
+    if (t.rect) { const F = a1.clone().cross(a2).normalize(), sau = Math.abs(t.N.dot(F)) > .7; if (t.khay) quet(pts, F, pts.map(() => sau ? t.w : t.h), pts.map(() => 3), t.m); else { quet(pts, F, pts.map(() => sau ? t.w : t.h), pts.map(() => sau ? t.h : t.w), t.m); vanh(S1, a1, t); vanh(S2, a2, t); } }
+    else { add(new THREE.Mesh(new THREE.TubeGeometry(cv, 20, t.R * (t.hub ? 1.12 : 1), 22, false), t.hub ? t.mf : t.m)); if (t.hub) { const hl = t.R * 1.5 + 10; cyl(S1, S1.clone().addScaledVector(a1, hl), t.R * t.hub, t.mf); cyl(S2, S2.clone().addScaledVector(a2, hl), t.R * t.hub, t.mf); } if (t.k === 'gt') { vanh(S1, a1, t); vanh(S2, a2, t); } }
+    nhom = null; });
+  // phụ kiện tại điểm nối
+  J.forEach(j => { if (j.fit === 'none' || j.fit === 'co90' || j.fit === 'co45') return; const A = nhanh(j); if (!A.length) return; const C = V(j.q), dt = t => t.rect ? t.w * t.h : t.R * t.R * 3.14, big = A.reduce((a, b) => dt(b.t) > dt(a.t) ? b : a), tb = big.t;
     if (j.fit === 'te' || j.fit === 'thap' || j.fit === 'y') {
-      if (tb.luon) { const R = Math.max(32, tb.R * 3); cyl(C.clone().addScaledVector(Z, -tb.R), C.clone().addScaledVector(Z, tb.R * 1.6), R, M(0xf4f4f0)); cyl(C.clone().addScaledVector(Z, tb.R * 1.6), C.clone().addScaledVector(Z, tb.R * 1.6 + 4), R + 3, M(0xe2e2dc)); return; }
-      if (tb.rect) { hop(C, tb.w + 4, tb.w + 4, tb.h + 4, tb.m); A.forEach(a => { const E = C.clone().addScaledVector(a.d, tb.w / 2 + 120); if (a.t.rect) { hopDoan(C, E, a.t.w + 2, a.t.h + 2, a.t.m); vanh(E, a.d, a.t); } else { cyl(C, E, a.t.R + 1, a.t.m); vanh(E, a.d, a.t); } }); return; }
+      if (tb.luon) { const Rb = Math.max(32, tb.R * 3); cyl(C.clone().addScaledVector(tb.N, -tb.R), C.clone().addScaledVector(tb.N, tb.R * 1.6), Rb, M(0xf4f4f0)); return; }
+      if (tb.rect) { if (!tb.khay) hopCN(C.clone().addScaledVector(big.d, -tb.w / 2 - 2), C.clone().addScaledVector(big.d, tb.w / 2 + 2), tb.w + 4, tb.h + 4, tb.N, tb.m); A.forEach(a => { const E = C.clone().addScaledVector(a.d, tb.w / 2 + 120); if (a.t.khay) khay(C, E, a.t); else if (a.t.rect) { hopCN(C, E, a.t.w + 2, a.t.h + 2, a.t.N, a.t.m); vanh(E, a.d, a.t); } else { cyl(C, E, a.t.R + 1, a.t.m); vanh(E, a.d, a.t); } }); return; }
       if (tb.k === 'gt') { ball(C, tb.R, tb.m); A.forEach(a => { const E = C.clone().addScaledVector(a.d, tb.R + 120); cyl(C, E, a.t.R + 1, a.t.m); vanh(E, a.d, a.t); }); return; }
-      ball(C, tb.R * 1.2, tb.mf); A.forEach(a => { const L = tb.R * 1.25 + a.t.R * 1.6 + 8; cyl(C, C.clone().addScaledVector(a.d, L), a.t.R * 1.16, a.t.mf); cyl(C.clone().addScaledVector(a.d, L - a.t.R * .9), C.clone().addScaledVector(a.d, L), a.t.R * 1.26, a.t.mf); }); return; }
-    if (j.fit === 'giam' && A.length >= 2) { const s = A.slice().sort((a, b) => (b.t.rect ? b.t.w * b.t.h : b.t.R ** 2 * 3.14) - (a.t.rect ? a.t.w * a.t.h : a.t.R ** 2 * 3.14)), a1 = s[0], a2 = s[s.length - 1];
-      if (a1.t.rect || a1.t.k === 'gt') { const L = 300, P1 = C.clone().addScaledVector(a1.d, L / 2), P2 = C.clone().addScaledVector(a2.d, L / 2), wh = t => t.rect ? [t.w, t.h] : [t.R * 2, t.R * 2];
-        if (!a1.t.rect && !a2.t.rect) cone(P1, P2, a1.t.R, a2.t.R, a1.t.m); else { const pts = [P1, C, P2], [w1, h1] = wh(a1.t), [w2, h2] = wh(a2.t); quetCN(pts, [w1, (w1 + w2) / 2, w2], [h1, (h1 + h2) / 2, h2], a1.t.m); } vanh(P1, a1.d, a1.t); vanh(P2, a2.d, a2.t); return; }
-      const L = a1.t.R * 2.5 + 20; cone(C.clone().addScaledVector(a1.d, L / 2), C.clone().addScaledVector(a2.d, L / 2), a1.t.R * 1.2, a2.t.R * 1.2, a1.t.mf); return; }
-    if (j.fit === 'van') { const d = A[0].d;
-      if (tb.rect || tb.k === 'gt') { const w = tb.rect ? tb.w : tb.R * 2, h = tb.rect ? tb.h : tb.R * 2; hopDoan(C.clone().addScaledVector(d, -80), C.clone().addScaledVector(d, 80), w + 30, h + 30, M(0x8a949a, .4)); const N = new THREE.Vector3(-d.y, d.x, 0), S = C.clone().addScaledVector(N, w / 2 + 30); hop(S, 40, 40, 30, M(0x333333)); const lv = hop(S.clone().addScaledVector(N, 50), 120, 18, 14, M(0xd62828)); lv.rotation.z = Math.atan2(N.y, N.x); return; }
-      const R = tb.R; cyl(C.clone().addScaledVector(d, -R * 2.6), C.clone().addScaledVector(d, R * 2.6), R * 1.38, tb.mf); ball(C, R * 1.75, tb.mf); cyl(C, C.clone().addScaledVector(Z, R * 3), R * .45, M(0xb08d3a, .7, .3));
-      const hd = hop(C.clone().addScaledVector(Z, R * 3.2), R * 5, R * 1, R * .7, M(0xd62828)); hd.rotation.z = Math.atan2(d.y, d.x); return; }
-    if (j.fit === 'ren' && tb.R && !tb.luon) { const a = A[0].d, R = tb.R, t = R * 1.8, S = C.clone().addScaledVector(a, t), E = C.clone().addScaledVector(Z, t), cv = new THREE.QuadraticBezierCurve3(S, C, E);
-      add(new THREE.Mesh(new THREE.TubeGeometry(cv, 16, R * 1.15, 24, false), tb.mf)); cyl(S, S.clone().addScaledVector(a, R * 1.5 + 8), R * 1.24, tb.mf);
-      cyl(E.clone().addScaledVector(Z, -R * .3), E.clone().addScaledVector(Z, R * .7), R * 1.2, M(0xc9a54a, .75, .3), 6); cyl(E, E.clone().addScaledVector(Z, R * .75), R * .62, M(0x2a2a2a)); return; }
-    if (j.fit === 'bit') { const d = A[0].d.clone().negate(); if (tb.rect) { hopDoan(C, C.clone().addScaledVector(d, 3), tb.w + 4, tb.h + 4, tb.mf); return; } cyl(C, C.clone().addScaledVector(d, (tb.R || 10) * .9), (tb.R || 10) * 1.22, tb.mf); ball(C.clone().addScaledVector(d, (tb.R || 10) * .9), (tb.R || 10) * 1.22, tb.mf); return; }
+      ball(C, tb.R * 1.2, tb.mf); A.forEach(a => { const Lh = tb.R * 1.25 + a.t.R * 1.6 + 8; cyl(C, C.clone().addScaledVector(a.d, Lh), a.t.R * 1.16, a.t.mf); cyl(C.clone().addScaledVector(a.d, Lh - a.t.R * .9), C.clone().addScaledVector(a.d, Lh), a.t.R * 1.26, a.t.mf); }); return; }
+    if (j.fit === 'giam' && A.length >= 2) { const s2 = A.slice().sort((a, b) => dt(b.t) - dt(a.t)), a1 = s2[0], a2 = s2[s2.length - 1];
+      if (a1.t.rect || a1.t.k === 'gt') { const Lh = 300, P1 = C.clone().addScaledVector(a1.d, Lh / 2), P2 = C.clone().addScaledVector(a2.d, Lh / 2), wh = t => t.rect ? [t.w, t.h] : [t.R * 2, t.R * 2];
+        if (!a1.t.rect && !a2.t.rect) cone(P1, P2, a1.t.R, a2.t.R, a1.t.m); else { const [w1, h1] = wh(a1.t), [w2, h2] = wh(a2.t), F = a1.t.N.clone().addScaledVector(a1.d, -a1.t.N.dot(a1.d)).normalize(); quet([P1, C, P2], F, [w1, (w1 + w2) / 2, w2], [h1, (h1 + h2) / 2, h2], a1.t.m); } vanh(P1, a1.d, a1.t); vanh(P2, a2.d, a2.t); return; }
+      const Lh = a1.t.R * 2.5 + 20; cone(C.clone().addScaledVector(a1.d, Lh / 2), C.clone().addScaledVector(a2.d, Lh / 2), a1.t.R * 1.2, a2.t.R * 1.2, a1.t.mf); return; }
+    if (j.fit === 'van') { const d = A[0].d, Nn = tb.N;
+      if (tb.rect || tb.k === 'gt') { const w = tb.rect ? tb.w : tb.R * 2, h = tb.rect ? tb.h : tb.R * 2; hopCN(C.clone().addScaledVector(d, -80), C.clone().addScaledVector(d, 80), w + 30, h + 30, Nn, M(0x8a949a, .4)); const Wd = d.clone().cross(Nn).normalize(), S2 = C.clone().addScaledVector(Wd, w / 2 + 40); ball(S2, 22, M(0x333333)); cyl(S2, S2.clone().addScaledVector(Wd, 110), 9, M(0xd62828)); return; }
+      const Rr = tb.R; cyl(C.clone().addScaledVector(d, -Rr * 2.6), C.clone().addScaledVector(d, Rr * 2.6), Rr * 1.38, tb.mf); ball(C, Rr * 1.75, tb.mf); cyl(C, C.clone().addScaledVector(Nn, Rr * 3), Rr * .45, M(0xb08d3a, .7, .3)); hopCN(C.clone().addScaledVector(Nn, Rr * 3).addScaledVector(d, -Rr * 2.5), C.clone().addScaledVector(Nn, Rr * 3).addScaledVector(d, Rr * 2.5), Rr * .9, Rr * .7, Nn, M(0xd62828)); return; }
+    if (j.fit === 'ren' && tb.R && !tb.luon) { const a = A[0].d, Rr = tb.R, t = Rr * 1.8, Nn = tb.N, S1 = C.clone().addScaledVector(a, t), E = C.clone().addScaledVector(Nn, t), cv = new THREE.QuadraticBezierCurve3(S1, C, E);
+      add(new THREE.Mesh(new THREE.TubeGeometry(cv, 16, Rr * 1.15, 22, false), tb.mf)); cyl(S1, S1.clone().addScaledVector(a, Rr * 1.5 + 8), Rr * 1.24, tb.mf);
+      cyl(E.clone().addScaledVector(Nn, -Rr * .3), E.clone().addScaledVector(Nn, Rr * .7), Rr * 1.2, M(0xc9a54a, .75, .3), 6); cyl(E, E.clone().addScaledVector(Nn, Rr * .75), Rr * .62, M(0x2a2a2a)); return; }
+    if (j.fit === 'bit') { const d = A[0].d.clone().negate(); if (tb.rect) { hopCN(C, C.clone().addScaledVector(d, 3), tb.w + 4, tb.h + 4, tb.N, tb.mf); return; } cyl(C, C.clone().addScaledVector(d, (tb.R || 10) * .9), (tb.R || 10) * 1.22, tb.mf); ball(C.clone().addScaledVector(d, (tb.R || 10) * .9), (tb.R || 10) * 1.22, tb.mf); return; }
     if (j.fit === 'mang') { if (tb.rect || tb.k === 'gt') vanh(C, A[0].d, tb); else ongNoi(C, A[0].d, tb); } });
-  // thiết bị
-  const trang = M(0xf7f7f4, 0, .5), toi = M(0x3a3a3a, 0, .6);
-  c.items.forEach(i => { const P = v(i.x, i.y, 0);
-    if (MEPI[i.t].gio) { const s = kt(i.s), g = c.routes.find(r => NHOM(r.t) === 'gio' && r.pts.some(p => Math.hypot(p[0] - i.x, p[1] - i.y) < 3)), zg = zG.gio || 120, zf = g ? zg + TT(g).half + 15 : 20, Q = P.clone().setZ(zf), al = M(0xdfe3e6, .5, .3);
-      if (g) hop(P.clone().setZ((zf - 10) / 2 + 5), s.w + 40, s.h + 40, zf - 10, M(0xbfc8cd, .35, .35));
-      hop(Q.clone().add(new THREE.Vector3(0, s.h / 2 - 15, 0)), s.w, 30, 30, al); hop(Q.clone().add(new THREE.Vector3(0, -s.h / 2 + 15, 0)), s.w, 30, 30, al);
-      hop(Q.clone().add(new THREE.Vector3(s.w / 2 - 15, 0, 0)), 30, s.h, 30, al); hop(Q.clone().add(new THREE.Vector3(-s.w / 2 + 15, 0, 0)), 30, s.h, 30, al);
-      const nl = Math.max(3, Math.floor((s.h - 60) / 25)); for (let k = 0; k < nl; k++) { const b = hop(Q.clone().add(new THREE.Vector3(0, -s.h / 2 + 30 + (k + .5) * (s.h - 60) / nl, 0)), s.w - 60, 5, 26, al); b.rotation.x = i.t === 'mgh' ? -.6 : .45; }
-      if (i.t === 'mgc') for (let k = 1; k < Math.floor((s.w - 60) / 60); k++) hop(Q.clone().add(new THREE.Vector3(-s.w / 2 + 30 + k * 60, 0, -14)), 4, s.h - 60, 20, M(0x9aa3a8, .4));
-      hop(Q.clone().setZ(zf - 16), s.w - 60, s.h - 60, 2, toi); return; }
-    if (i.t === 'den') { const g = new THREE.Mesh(new THREE.CylinderGeometry(110, 110, 35, 32), new THREE.MeshStandardMaterial({ color: 0xfff6d6, emissive: 0xffe9a8, emissiveIntensity: .6, roughness: .3 })); g.position.copy(P.clone().setZ(18)); g.rotation.x = Math.PI / 2; add(g); return; }
-    if (i.t === 'nl' || i.t === 'nn') { cyl(P, P.clone().setZ(40), 30, M(0xdfe3e6, .8, .2)); cyl(P.clone().setZ(40), P.clone().setZ(48), 32, M(i.t === 'nn' ? 0xd62828 : 0x1f5fd6)); return; }
-    if (i.t === 'th') { cyl(P.clone().setZ(0), P.clone().setZ(25), 60, M(0xc9ced2, .8, .25)); for (let k = -2; k <= 2; k++) hop(P.clone().add(new THREE.Vector3(k * 20, 0, 26)), 8, 90, 2, toi); return; }
-    hop(P.clone().setZ(6), 120, 75, 12, trang);
-    if (i.t === 'oc') [-28, 28].forEach(dx => { const g = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 3, 24), M(0xe6e6e2, 0, .5)); g.position.copy(P.clone().add(new THREE.Vector3(dx, 0, 13))); g.rotation.x = Math.PI / 2; add(g); [-6, 6].forEach(o => hop(P.clone().add(new THREE.Vector3(dx + o, 0, 15)), 3, 8, 1, toi)); });
-    else if (i.t === 'ct') { const g = hop(P.clone().setZ(15), 46, 54, 6, M(0xededE8, 0, .4)); g.rotation.x = .12; }
-    else if (i.t === 'mang') hop(P.clone().setZ(13), 16, 14, 2, toi);
-    else if (i.t === 'dh') { hop(P.clone().setZ(13), 40, 34, 2, M(0xe6e6e2)); hop(P.clone().setZ(14), 6, 14, 1, toi); } });
-  const g = {}; c.routes.forEach(r => { g[r.ten] = g[r.ten] || { col: MEPR[r.t].col, L: 0 }; g[r.ten].L += r.len; });
-  $('tk3Leg').innerHTML = Object.entries(g).map(([n, x]) => `<span><i style="background:${x.col}"></i>${esc(n)}: ${fmt(x.L / 1000, 2)} m</span>`).join('') + ((c.joints || []).filter(j => j.fit !== 'none').length ? `<span>Phụ kiện nối: ${(c.joints || []).filter(j => j.fit !== 'none').length}</span>` : '');
+  // thiết bị: dựng trong khung riêng của mặt (x theo mặt, y lên, z hướng vào phòng)
+  const trang = M(0xf7f7f4, 0, .5), toi = M(0x3a3a3a, 0, .6), al = M(0xdfe3e6, .5, .3);
+  P3.items3.forEach(i => { const G = new THREE.Group(); G.position.copy(V(i.pos)); G.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(DV(i.U), DV(i.V), DV(i.N)));
+    const h = (x, y, z, sx, sy, sz, m, rx = 0) => { const g = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); g.position.set(x, y, z); g.rotation.x = rx; G.add(g); return g; };
+    const tru = (x, y, z1, z2, R, m, seg = 20) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(R, R, Math.abs(z2 - z1), seg), m); g.position.set(x, y, (z1 + z2) / 2); g.rotation.x = Math.PI / 2; G.add(g); return g; };
+    const it = MEPI[i.t];
+    if (it.gio) { const s2 = kt(i.s), gr = R3.find(r => NHOM(r.t).startsWith('gio') && r.face === i.face && r.pts.some(p => Math.hypot(p[0] - i.u, p[1] - i.v) < 60)), zf = gr ? gr.off + gr.h / 2 + 15 : 20;
+      if (gr) h(0, 0, (zf - 10) / 2 + 5, s2.w + 40, s2.h + 40, zf - 10, M(0xbfc8cd, .35, .35));
+      h(0, s2.h / 2 - 15, zf, s2.w, 30, 30, al); h(0, -s2.h / 2 + 15, zf, s2.w, 30, 30, al); h(s2.w / 2 - 15, 0, zf, 30, s2.h, 30, al); h(-s2.w / 2 + 15, 0, zf, 30, s2.h, 30, al);
+      const nl = Math.max(3, Math.floor((s2.h - 60) / 25)); for (let k = 0; k < nl; k++) h(0, -s2.h / 2 + 30 + (k + .5) * (s2.h - 60) / nl, zf, s2.w - 60, 5, 26, al, i.t === 'mgh' ? -.6 : .45);
+      h(0, 0, zf - 16, s2.w - 60, s2.h - 60, 2, toi); }
+    else if (i.t === 'sp') { const cr = R3.find(r => r.t === 'cc' && r.face === i.face && r.pts.some((p, k) => k && (() => { const a = r.pts[k - 1], dx = p[0] - a[0], dy = p[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((i.u - a[0]) * dx + (i.v - a[1]) * dy) / L2)); return Math.hypot(a[0] + t * dx - i.u, a[1] + t * dy - i.v) < 400; })())), z0 = cr ? cr.off : 20, zh = z0 + 120;
+      if (cr) tru(0, 0, z0, zh - 20, 12, M(0xd42a2a, .3, .4)); tru(0, 0, zh - 22, zh - 4, 16, M(0xc9a54a, .75, .3), 6); tru(0, 0, zh + 22, zh + 25, 22, M(0xc9a54a, .75, .3)); h(-10, 0, zh + 10, 4, 4, 30, M(0xc9a54a, .75, .3)); h(10, 0, zh + 10, 4, 4, 30, M(0xc9a54a, .75, .3)); const bu = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), M(0xff2020, 0, .2)); bu.position.set(0, 0, zh + 10); G.add(bu); }
+    else if (it.tu) { const [w, hh, dd] = it.tu; h(0, 0, dd / 2, w, hh, dd, M(i.t === 'tcc' ? 0xd42a2a : 0xc9d2d6, .3, .45)); if (i.t === 'tcc') { h(0, hh * .12, dd + 1, w * .7, hh * .45, 2, M(0xbfe3f2, .1, .1, .6)); h(w * .38, 0, dd + 6, 12, 80, 10, M(0xdddddd, .6)); } else { h(w * .38, 0, dd + 6, 10, 70, 10, M(0x333333)); h(0, hh * .3, dd + 1, w * .5, 40, 2, M(0xffffff)); } }
+    else if (i.t === 'den') { const g = new THREE.Mesh(new THREE.CylinderGeometry(110, 110, 35, 28), new THREE.MeshStandardMaterial({ color: 0xfff6d6, emissive: 0xffe9a8, emissiveIntensity: .6, roughness: .3 })); g.position.set(0, 0, 18); g.rotation.x = Math.PI / 2; G.add(g); }
+    else if (i.t === 'nl' || i.t === 'nn') { tru(0, 0, 0, 40, 30, M(0xdfe3e6, .8, .2)); tru(0, 0, 40, 48, 32, M(i.t === 'nn' ? 0xd62828 : 0x1f5fd6)); }
+    else if (i.t === 'th') { tru(0, 0, 0, 25, 60, M(0xc9ced2, .8, .25)); for (let k = -2; k <= 2; k++) h(k * 20, 0, 26, 8, 90, 2, toi); }
+    else { h(0, 0, 6, 120, 75, 12, trang); if (i.t === 'oc') [-28, 28].forEach(dx => { tru(dx, 0, 11, 14, 17, M(0xe6e6e2, 0, .5)); [-6, 6].forEach(o => h(dx + o, 0, 15, 3, 8, 1, toi)); }); else if (i.t === 'ct') h(0, 0, 15, 46, 54, 6, M(0xededE8, 0, .4), .12); else if (i.t === 'mang') h(0, 0, 13, 16, 14, 2, toi); else if (i.t === 'dh') { h(0, 0, 13, 40, 34, 2, M(0xe6e6e2)); h(0, 0, 14, 6, 14, 1, toi); } }
+    G.userData.sel = { kind: 'item', face: i.face, src: i.src }; V3.grp.add(G); V3.chon.push(G); });
+  // chỗ va chạm
+  (P3.va || []).forEach(v => { const g = new THREE.Mesh(new THREE.SphereGeometry(140, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: .35, depthWrite: false })); g.position.copy(V(v.p)); V3.grp.add(g); });
+  const gl = {}; R3.forEach(r => { gl[r.ten] = gl[r.ten] || { col: mauHT ? MAUHT[r.t] : MEPR[r.t].col, L: 0 }; gl[r.ten].L += r.pts.reduce((s2, p, k) => k ? s2 + Math.hypot(p[0] - r.pts[k - 1][0], p[1] - r.pts[k - 1][1]) : 0, 0); });
+  const nf = J.filter(j => j.fit !== 'none').length;
+  $('tk3Leg').innerHTML = Object.entries(gl).map(([n, x]) => `<span><i style="background:${x.col}"></i>${esc(n)}: ${fmt(x.L / 1000, 2)} m</span>`).join('') + (nf ? `<span>Phụ kiện nối: ${nf}</span>` : '') + ((P3.va || []).length ? `<span style="color:#d62828;font-weight:700">⚠ ${P3.va.length} chỗ va chạm (khối đỏ)</span>` : '') + '<span>Chạm vào ống hoặc thiết bị để sửa</span>';
 }
+// chọn ống, thiết bị trong 3D
+function chon3D(e) { if (!V3.c || !V3.c.mep) return; const r = V3.r.domElement.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(m, V3.cam);
+  const hit = rc.intersectObjects(V3.chon || [], true)[0]; let o = hit && hit.object; while (o && !o.userData.sel) o = o.parent; V3.sel = o ? o.userData.sel : null; veChon3D(); }
+function datMau3D(sel, on) { (V3.chon || []).forEach(g => { if (g.userData.sel && g.userData.sel.src === sel.src) g.traverse(x => { if (x.material && x.material.emissive) { if (on) { x.material = x.material.clone(); x.material.emissive = new THREE.Color(0x0a4cff); x.material.emissiveIntensity = .4; } } }); }); }
+function veChon3D() { const el = $('tk3Sel'); if (!el) return; const s = V3.sel; if (!s) { el.innerHTML = ''; el.style.display = 'none'; dung3D(D); ap3(); return; }
+  dung3D(D); ap3(); datMau3D(s, 1); ve3(); el.style.display = 'block';
+  const r3 = s.kind === 'route' ? V3.c.p3.routes3.find(r => r.src === s.src) : null, i3 = s.kind === 'item' ? V3.c.p3.items3.find(i => i.src === s.src) : null, matN = MATPHONG[s.face] ? MATPHONG[s.face].n : '';
+  if (r3) { const m = MEPR[r3.t]; el.innerHTML = `<b>${esc(r3.ten)}</b> <span class="muted">· ${esc(matN)}</span>${m.sizes.length ? `<div class="tkChips" style="margin-top:6px">${m.sizes.map(v => `<button class="${String(v) === String(r3.d) ? 'act' : ''}" onclick="TK.sua3D('d','${v}')">${m.k === 'gv' || m.k === 'mc' ? String(v).replace('x', '×') : m.k === 'day' ? String(v).replace('.', ',') : (m.k === 'cc' ? 'DN' : 'D') + v}</button>`).join('')}</div>` : ''}
+    <label class="f">${s.face === 'T' ? 'Cách trần (mm)' : 'Cách tường (mm)'}: <b id="tk3Off">${Math.round(r3.off)}</b></label><input type="range" min="0" max="${s.face === 'T' ? 1500 : 600}" step="10" value="${Math.round(r3.off)}" oninput="TK.sua3D('off',this.value,1)" onchange="TK.sua3D('off',this.value)" style="width:100%">
+    <div class="row" style="margin-top:6px"><button class="btn sm" onclick="TK.sua3D('tudong')">Cách mặt tự động</button><button class="btn sm" onclick="TK.sua3D('mat')">✏ Sửa trên ${esc(s.face === 'T' ? 'trần' : 'tường ' + s.face)}</button><button class="btn sm bad" onclick="TK.sua3D('xoa')">Xóa</button><button class="btn sm" onclick="TK.sua3D('bo')">✕</button></div>`; }
+  else if (i3) { const it = MEPI[i3.t]; el.innerHTML = `<b>${esc(it.n)}</b> <span class="muted">· ${esc(matN)}</span>${it.sizes ? `<div class="tkChips" style="margin-top:6px">${it.sizes.map(v => `<button class="${v === i3.s ? 'act' : ''}" onclick="TK.sua3D('s','${v}')">${v.replace('x', '×')}</button>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:6px"><button class="btn sm" onclick="TK.sua3D('mat')">✏ Sửa trên ${esc(s.face === 'T' ? 'trần' : 'tường ' + s.face)}</button><button class="btn sm bad" onclick="TK.sua3D('xoa')">Xóa</button><button class="btn sm" onclick="TK.sua3D('bo')">✕</button></div>`; }
+  else { V3.sel = null; el.style.display = 'none'; } }
+function sua3D(k, v, nhanh) { const s = V3.sel; if (!s) return; const src = s.src;
+  const ds = s.face === (D.p.room ? (D.p.mat || 'A') : 'A') ? D.p : (D.p.faces && D.p.faces[s.face]) || {};
+  if (k === 'bo') { V3.sel = null; veChon3D(); return; }
+  if (k === 'xoa') { const a = s.kind === 'route' ? ds.routes : ds.items, ix = a ? a.indexOf(src) : -1; if (ix >= 0) a.splice(ix, 1); V3.sel = null; veChon3D(); veDN(); return; }
+  if (k === 'mat') { V3.sel = null; dong3DX(); if (D.p.room) doiMat(s.face); return; }
+  if (k === 'd') src.d = timCo(MEPR[src.t], v); if (k === 's') src.s = v; if (k === 'off') { src.off = +v; if ($('tk3Off')) $('tk3Off').textContent = v; } if (k === 'tudong') delete src.off;
+  if (nhanh) { dung3D(D); ap3(); datMau3D(s, 1); ve3(); return; } veChon3D(); veDN(); }
 function ap3() { const t = V3.t || 0; for (const it of V3.items || []) { it.mesh.position.copy(it.base).addScaledVector(it.off, t); if (!V3.c.furn && !V3.c.mep && it.kind !== 'glass' && it.kind !== 'pano') it.mat.color.set(it.col); } ve3(); }
 // ống, thiết bị điện nước: canh khung theo phần đã vẽ, không theo cả bức tường
-function hopMep() { const b = new THREE.Box3(), tuong = new Set((V3.items || []).filter(i => i.kind === 'wall').map(i => i.mesh)); V3.grp.children.forEach(o => { if (!tuong.has(o)) b.expandByObject(o); }); if (b.isEmpty()) b.setFromObject(V3.grp); const s = b.getSize(new THREE.Vector3()), m = Math.max(s.x, s.y) * .15 + 150; b.expandByVector(new THREE.Vector3(m, m, 0)); return b; }
-function goc3() { if (!V3.grp || !V3.c?.ok) return; const M = Math.max(V3.c.W, V3.c.H), bx = V3.c.mep ? hopMep() : new THREE.Box3().setFromObject(V3.grp), ctr = bx.getCenter(new THREE.Vector3()), r = bx.getBoundingSphere(new THREE.Sphere()).radius, dir = (V3.t > .5 ? new THREE.Vector3(.85, .3, 1) : new THREE.Vector3(.45, .2, 1)).normalize(), fov = V3.cam.fov * Math.PI / 180, asp = Math.max(.5, Math.min(1, V3.cam.aspect));
+function hopMep() { if (V3.c.p3 && V3.c.p3.laPhong) { const b = new THREE.Box3().setFromObject(V3.grp); return b; } const b = new THREE.Box3(), tuong = new Set((V3.items || []).filter(i => i.kind === 'wall').map(i => i.mesh)); V3.grp.children.forEach(o => { if (!tuong.has(o)) b.expandByObject(o); }); if (b.isEmpty()) b.setFromObject(V3.grp); const s = b.getSize(new THREE.Vector3()), m = Math.max(s.x, s.y) * .15 + 150; b.expandByVector(new THREE.Vector3(m, m, 0)); return b; }
+function goc3() { if (!V3.grp || !V3.c?.ok) return; const M = V3.c.p3 && V3.c.p3.laPhong ? Math.max(V3.c.p3.room.L, V3.c.p3.room.S, V3.c.p3.room.H) : Math.max(V3.c.W, V3.c.H), bx = V3.c.mep ? hopMep() : new THREE.Box3().setFromObject(V3.grp), ctr = bx.getCenter(new THREE.Vector3()), r = bx.getBoundingSphere(new THREE.Sphere()).radius, dir = (V3.c.p3 && V3.c.p3.laPhong ? new THREE.Vector3(.35, 1.25, .8) : V3.t > .5 ? new THREE.Vector3(.85, .3, 1) : new THREE.Vector3(.45, .2, 1)).normalize(), fov = V3.cam.fov * Math.PI / 180, asp = Math.max(.5, Math.min(1, V3.cam.aspect));
   V3.cam.position.copy(ctr).addScaledVector(dir, r / Math.sin(fov / 2) / asp * .92); V3.ctl.target.copy(ctr); V3.cam.near = M / 100; V3.cam.far = M * 30; V3.cam.updateProjectionMatrix(); V3.ctl.update(); ve3(); }
 async function chup3D(d, x, nhan) { if (!(await init3D())) return null; dung3D(d); V3.t = x; ap3(); co3(1400 / V3.r.getPixelRatio(), 1000 / V3.r.getPixelRatio()); goc3();
   if (!nhan) return V3.r.domElement.toDataURL('image/png');
@@ -701,7 +751,7 @@ async function mo3D() {
 }
 function nhan3D() { V3.nhan = !V3.nhan; if (V3.nhan && !V3.dich) no3D(1); else { nut3(); ve3(); } }
 function no3D(to) { const s = V3.t || 0, t0 = performance.now(); V3.dich = to; nut3(); const st = n => { const k = Math.min(1, (n - t0) / 600); V3.t = s + (to - s) * (1 - Math.pow(1 - k, 3)); ap3(); if (k < 1) requestAnimationFrame(st); else goc3(); }; requestAnimationFrame(st); }
-function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); $('tk3N').classList.toggle('act', !!V3.nhan); $('tk3N').style.display = V3.c && !V3.c.mep && !V3.c.furn ? '' : 'none'; }
+function nut3() { $('tk3A').classList.toggle('act', !V3.dich); $('tk3X').classList.toggle('act', !!V3.dich); $('tk3N').classList.toggle('act', !!V3.nhan); $('tk3N').style.display = V3.c && !V3.c.mep && !V3.c.furn ? '' : 'none'; $('tk3M').style.display = V3.c && V3.c.mep ? '' : 'none'; $('tk3A').style.display = V3.c && V3.c.mep ? 'none' : ''; $('tk3M').classList.toggle('act', V3.mauHT !== false); }
 addEventListener('resize', () => { if ($('tk3').classList.contains('on')) { const b = $('tk3Box'); co3(b.clientWidth, b.clientHeight); ve3(); } });
 
 // ---------------------------------------------------------------- tem QR
@@ -1009,7 +1059,15 @@ window.TK = {
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
-  nhan3D, mo3D, dong3D() { $('tk3').classList.remove('on'); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
+  nhan3D, mo3D, dong3D: dong3DX, sua3D, doiMat, mau3D() { V3.mauHT = V3.mauHT === false; nut3(); dung3D(D); ap3(); if (V3.sel) datMau3D(V3.sel, 1); ve3(); },
+  tachLop(bo) { const cur = D.p.room ? (D.p.mat || 'A') : 'A', faces = { [cur]: D.p }; if (D.p.room) for (const k in (D.p.faces || {})) faces[k] = D.p.faces[k];
+    const TUONG = ['dien', 'lan', 'pl', 'pn', 'thoat', 'cc', 'mc', 'gio', 'gvh'], TRAN = ['gio', 'gvh', 'mc', 'cc', 'thoat', 'pn', 'pl', 'dien', 'lan'], nua = r => { const m = MEPR[r.t], d = coTuyen(r); return m.k === 'gv' || m.k === 'mc' ? kt(d).h / 2 : m.k === 'day' || m.k === 'lan' ? ongLuon(r) / 2 : (+d / 2) * 1.25; };
+    for (const k in faces) { const rs = (faces[k].routes || []); if (bo) { rs.forEach(r => delete r.off); continue; } const th = k === 'T' ? TRAN : TUONG; let acc = k === 'T' ? 60 : 4;
+      th.forEach(g => { const a = rs.filter(r => NHOM(r.t) === g); if (!a.length) return; const h2 = Math.max(...a.map(nua)); a.forEach(r => r.off = Math.round(acc + h2)); acc += 2 * h2 + (k === 'T' ? 40 : 15); }); }
+    veBang(); const n = calc(D).p3.va.length; toast(bo ? 'Đã trả về cách mặt tự động' : n ? 'Đã tách lớp, còn ' + n + ' chỗ va chạm (thường do hai ống cùng hệ cắt nhau)' : 'Đã tách lớp, hết va chạm'); },
+  phongBat() { D.p.room = { L: +D.W || 3000, S: 3000, H: +D.H || 2700 }; D.p.mat = 'A'; D.p.faces = D.p.faces || {}; veBang(); toast('Đã bật thiết kế cả phòng: chọn Tường A, B, C, D hoặc Trần để vẽ'); },
+  phongTat() { if (!D.p.room) return; doiMat('A'); D.p.room = null; veBang(); },
+  phong(k, v) { if (!D.p.room || !(+v > 0)) return; D.p.room[k] = +v; [D.W, D.H] = kichMat(D.p.mat || 'A'); veBang(); }, no3D, goc3D: goc3, anh3D() { ve3(); V3.r.domElement.toBlob(b => guiFile(b, (D?.code || 'thiet-ke') + '-3d.png')); },
   gan(k, v) { D[k] = Math.round(v); const el = $('tk_' + k); if (el) el.value = D[k]; veKQ(); },
   ganP(k, v) { D.p = { ...D.p, [k]: Math.round(v) }; veBang(); },
   layLai() { const pg = trangCua(D); if (pg) { layTuTrang(D, pg); veBang(); toast('Đã lấy lại từ trang ' + pg.ten); } },
