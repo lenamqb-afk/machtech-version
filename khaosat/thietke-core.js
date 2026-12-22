@@ -337,7 +337,7 @@ function tenFit(f,t,sz){sz=[...new Set((Array.isArray(sz)?sz:[sz]).filter(x=>x!=
  return FIT[f].n+thu+' '+CO[t]+' '+D}
 // ===== Điểm nối tuyến trong không gian 3D (một bức tường: z = 0)
 const P3=p=>[+p[0]||0,+p[1]||0,+p[2]||0];
-function noiTuyen(routes,items,fits,tol=20,keyFn){
+function noiTuyen(routes,items,fits,tol=20,keyFn,cu){
  const nodes=[],d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
  const near=(q,g)=>nodes.find(n=>n.g===g&&d3(n.q,q)<=tol);
  const add=(q,r,dv,fu)=>{const g=NHOM(r.t);let n=near(q,g);if(!n){n={q,t:r.t,g,dirs:[],fu:{}};nodes.push(n)}if(fu)for(const k in fu)n.fu[k]=n.fu[k]||fu[k];const L=Math.hypot(...dv);if(L<1e-6)return n;const u=[dv[0]/L,dv[1]/L,dv[2]/L,coNoi(r)];
@@ -353,7 +353,7 @@ function noiTuyen(routes,items,fits,tol=20,keyFn){
   if(k===1){const it=items.find(i=>d3(P3(i.q||[i.x,i.y,0]),q)<=Math.max(tol,40));if(it&&HE(n.t)==='nuoc'&&n.t!=='cc'&&(it.t==='nl'||it.t==='nn'))auto='ren'}
   else if(k===2){const d=dot(n.dirs[0],n.dirs[1]);deg=Math.round(180-Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI);if(deg>3)auto=deg<=60?'co45':'co90';else if(n.dirs[0][3]!==n.dirs[1][3])auto='giam'}
   else if(k===3)auto=HE(n.t)==='thoat'&&!n.dirs.some((a,i)=>n.dirs.some((b,j)=>j>i&&dot(a,b)<-.97))?'y':'te';else auto='thap';
-  const key=keyFn?keyFn(n):n.g+'@'+Math.round(q[0])+','+Math.round(q[1]),old=n.t+'@'+Math.round(q[0])+','+Math.round(q[1]),f=fits&&FIT[fits[key]]?fits[key]:!keyFn&&fits&&FIT[fits[old]]?fits[old]:auto;
+  const fa0=n.fu.A||[q[0],q[1]],key=keyFn?keyFn(n):n.g+'@'+Math.round(q[0])+','+Math.round(q[1]),old=n.t+'@'+Math.round(fa0[0])+','+Math.round(fa0[1]),f=fits&&FIT[fits[key]]?fits[key]:(!keyFn||cu)&&fits&&FIT[fits[old]]?fits[old]:auto;
   const sz=[...new Set(n.dirs.map(d=>d[3]))],fa=n.fu.A||[q[0],q[1]];
   return{x:fa[0],y:fa[1],q,fu:n.fu,t:n.t,n:k,deg,auto,key,sz,dirs:n.dirs,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
 }
@@ -428,9 +428,9 @@ function calcMep(d,t,p,W,H){
  if(treoCC)out.acc.push({name:'Ty treo, quang treo ống PCCC',qty:treoCC,unit:'bộ',grp:'mep',note:'khoảng 2,5 m một bộ'});
  for(const o in ong){const q=m(ong[o]);out.acc.push({name:'Ống luồn dây D'+o,qty:q,unit:'m',grp:'mep',note:'theo tuyến dây · '+Math.ceil(q*1000/2920)+' cây 2,92 m'})}
  // 3D, điểm nối, va chạm
- const keyFn=room?n=>n.g+'@'+n.q.map(v=>Math.round(v)).join(','):null;
- const rr=room?P3D.routes3:P3D.routes3.map(r=>({...r,pts3:null,face:null}));
- const J=noiTuyen(rr,room?P3D.items3:out.items,p.fits||{},20,keyFn);out.joints3=J;
+ // một tường: giữ khoá cũ theo toạ độ trên mặt đứng để phụ kiện đã chọn tay không mất
+ const keyFn=room?n=>n.g+'@'+n.q.map(v=>Math.round(v)).join(','):n=>{const a=n.fu.A||n.q;return n.g+'@'+Math.round(a[0])+','+Math.round(a[1])};
+ const J=noiTuyen(P3D.routes3,P3D.items3,p.fits||{},20,keyFn,!room);out.joints3=J;
  out.joints=J.filter(j=>j.fu[cur]).map(j=>({...j,x:j.fu[cur][0],y:j.fu[cur][1]}));
  const fc={};const them=(n,q)=>{if(q>0)fc[n]=(fc[n]||0)+q};
  J.forEach(j=>{if(j.fit!=='none')them(tenFit(j.fit,j.t,j.sz),1)});
