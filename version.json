@@ -1,8 +1,8 @@
 {
   "machtech": {
-    "version": "1.0.67",
-    "note": "Merge pull request #20 from lenamqb-afk/i18n/cnc-robot",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/machtech-1.0.67/Setup-MachTech-1.0.67.exe"
+    "version": "1.0.78",
+    "note": "Merge pull request #24 from lenamqb-afk/ethercat/chong-giat-csv",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/machtech-1.0.78/Setup-MachTech-1.0.78.exe"
   },
   "robot": {
     "version": "1.0.67",
