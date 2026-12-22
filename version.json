@@ -15,9 +15,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.68/Setup-MachTech-Chan-1.0.68.exe"
   },
   "tien": {
-    "version": "1.0.73",
-    "note": "Tiện: đài dao kiểu trụ đứng đúc có gân tam giác (theo ảnh anh Nam), kẹp dao bắt bulông mặt trụ, bàn trượt ngang + nắp xếp",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.73/Setup-MachTech-Tien-1.0.73.exe"
+    "version": "1.0.79",
+    "note": "Merge pull request #25 from lenamqb-afk/csv/tien",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.79/Setup-MachTech-Tien-1.0.79.exe"
   },
   "thephinh": {
     "version": "1.1.81",
