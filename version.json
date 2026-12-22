@@ -15,9 +15,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.68/Setup-MachTech-Chan-1.0.68.exe"
   },
   "tien": {
-    "version": "1.0.71",
-    "note": "Tiện web: mô hình máy 3D mới như bản 1.0.19 (ụ đầu/ụ động đúc trắng, chổi chắn bụi, chà nhám băng, xi lanh nhôm đứng, MPG); bỏ tấm đen trên ụ đầu",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.71/Setup-MachTech-Tien-1.0.71.exe"
+    "version": "1.0.72",
+    "note": "Tiện: đài dao cao kiểu máy mẫu (bệ xanh, tấm đế đen, khối kẹp vuông đen có bulông, vạch màu); web tâm phôi 1260 + cột đầu khắc lùi như bản máy tính",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/tien-1.0.72/Setup-MachTech-Tien-1.0.72.exe"
   },
   "thephinh": {
     "version": "1.1.69",
