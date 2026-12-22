@@ -342,12 +342,12 @@ function noiTuyen(routes,items,fits,tol=20,keyFn){
  const near=(q,g)=>nodes.find(n=>n.g===g&&d3(n.q,q)<=tol);
  const add=(q,r,dv,fu)=>{const g=NHOM(r.t);let n=near(q,g);if(!n){n={q,t:r.t,g,dirs:[],fu:{}};nodes.push(n)}if(fu)for(const k in fu)n.fu[k]=n.fu[k]||fu[k];const L=Math.hypot(...dv);if(L<1e-6)return n;const u=[dv[0]/L,dv[1]/L,dv[2]/L,coNoi(r)];
   if(n.d==null||dtNoi(coNoi(r))>dtNoi(coNoi({t:n.t,d:n.d})))n.t=r.t,n.d=r.d;if(!n.dirs.some(d=>d[0]*u[0]+d[1]*u[1]+d[2]*u[2]>.999))n.dirs.push(u);return n};
- const Q=r=>(r.pts3||r.pts).map(P3), F=(r,j)=>r.face?{[r.face]:r.pts[j]}:{A:r.pts[j]};
+ const Q=r=>(r.pts3||r.pts).map(P3), F=(r,j)=>r.face?{[r.face]:(r.uv||r.pts)[j]}:{A:r.pts[j]};
  routes.forEach(r=>{const P=Q(r);for(let j=0;j<P.length;j++){const q=P[j],sub=(o)=>[o[0]-q[0],o[1]-q[1],o[2]-q[2]];if(j>0)add(q,r,sub(P[j-1]),F(r,j));if(j<P.length-1)add(q,r,sub(P[j+1]),F(r,j))}});
  // đầu tuyến chạm giữa một đoạn tuyến khác cùng hệ → tê
  routes.forEach(r=>{const P=Q(r);[0,P.length-1].forEach(e=>{const q=P[e];routes.forEach(s=>{if(NHOM(s.t)!==NHOM(r.t))return;const S=Q(s);for(let j=1;j<S.length;j++){const a=S[j-1],b=S[j],dv=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L2=dv[0]**2+dv[1]**2+dv[2]**2;if(!L2)continue;
    const k=((q[0]-a[0])*dv[0]+(q[1]-a[1])*dv[1]+(q[2]-a[2])*dv[2])/L2;if(k<=0||k>=1)continue;const pp=[a[0]+k*dv[0],a[1]+k*dv[1],a[2]+k*dv[2]];if(d3(pp,q)>tol||d3(a,q)<=tol||d3(b,q)<=tol)continue;
-   const fu={};if(s.face){const A=s.pts[j-1],B=s.pts[j];fu[s.face]=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}else{const A=s.pts[j-1],B=s.pts[j];fu.A=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}
+   const fu={};if(s.face){const A=(s.uv||s.pts)[j-1],B=(s.uv||s.pts)[j];fu[s.face]=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}else{const A=s.pts[j-1],B=s.pts[j];fu.A=[A[0]+k*(B[0]-A[0]),A[1]+k*(B[1]-A[1])]}
    add(q,s,dv,fu);add(q,s,dv.map(x=>-x),fu)}})})});
  return nodes.map(n=>{const k=n.dirs.length;let auto='none',deg=0;const q=n.q,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   if(k===1){const it=items.find(i=>d3(P3(i.q||[i.x,i.y,0]),q)<=Math.max(tol,40));if(it&&HE(n.t)==='nuoc'&&n.t!=='cc'&&(it.t==='nl'||it.t==='nn'))auto='ren'}
@@ -358,7 +358,10 @@ function noiTuyen(routes,items,fits,tol=20,keyFn){
   return{x:fa[0],y:fa[1],q,fu:n.fu,t:n.t,n:k,deg,auto,key,sz,dirs:n.dirs,fit:FITHE[HE(n.t)].includes(f)?f:auto}});
 }
 // ===== Phòng 3D: 4 tường A (trước) B (phải) C (sau) D (trái) và trần T; mỗi mặt vẽ 2D (u ngang, v đứng/sâu)
-const MATPHONG={A:{n:'Tường A (trước)',U:[1,0,0],V:[0,0,1],N:[0,1,0]},B:{n:'Tường B (phải)',U:[0,1,0],V:[0,0,1],N:[-1,0,0]},C:{n:'Tường C (sau)',U:[-1,0,0],V:[0,0,1],N:[0,-1,0]},D:{n:'Tường D (trái)',U:[0,-1,0],V:[0,0,1],N:[1,0,0]},T:{n:'Trần (nhìn từ dưới lên)',U:[1,0,0],V:[0,1,0],N:[0,0,-1]}};
+const MATPHONG={A:{n:'Tường A (trước)',U:[1,0,0],V:[0,0,1],N:[0,1,0]},B:{n:'Tường B (phải)',U:[0,1,0],V:[0,0,1],N:[-1,0,0]},C:{n:'Tường C (sau)',U:[-1,0,0],V:[0,0,1],N:[0,-1,0]},D:{n:'Tường D (trái)',U:[0,-1,0],V:[0,0,1],N:[1,0,0]},T:{n:'Trần (nhìn từ dưới lên)',U:[1,0,0],V:[0,1,0],N:[0,0,-1]},P:{n:'Mặt bằng',U:[1,0,0],V:[0,1,0],N:[0,0,1]}};
+// cao độ tâm tuyến mặc định khi vẽ trên mặt bằng (mm từ sàn)
+const caoMB=(t,H)=>{const g=NHOM(t);return g==='thoat'?100:g==='gio'||g==='gvh'?H-300:g==='mc'?H-250:g==='cc'?H-350:g==='pl'?H-400:g==='pn'?H-450:H-150};
+const caoTB=(t,H)=>{const it=MEPI[t];return it.h<0||it.tran||it.gio?H+(it.h<0?it.h:0):it.h};
 const nuaTuyen=r=>{const m=MEPR[r.t],d=coTuyen(r);return m.k==='gv'||m.k==='mc'?kt(d).h/2:m.k==='gt'||m.k==='ppr'||m.k==='pvc'||m.k==='cc'?d/2:ongLuon(r)/2};
 const KHOANGTUONG={gio:40,gioh:40,gvh:40,thoat:20,pl:12,pn:12,cc:40,mc:30,dien:3,lan:3},KHOANGTRAN={gio:80,gvh:80,thoat:500,pl:450,pn:420,cc:350,mc:650,dien:30,lan:30};
 function phong3D(faces,R,laPhong){
@@ -369,13 +372,18 @@ function phong3D(faces,R,laPhong){
  const map=(k,u,v,off)=>{const F=MATPHONG[k],o=[k==='B'?L:k==='C'?L:0,k==='C'?S:k==='D'?S:0,k==='T'?H:0];return[0,1,2].map(i=>o[i]+F.U[i]*u+F.V[i]*v+F.N[i]*off)};
  const routes3=[],items3=[];
  for(const k in faces){const F=MATPHONG[k];
-  faces[k].routes.forEach((r,ri)=>{const g=NHOM(r.t),off=r.off!=null&&r.off!==''?+r.off:k==='T'?oT(g):oW(g),Lf=dai(k),n=r.pts.length;
-   const pts3=r.pts.map((p,j)=>{const q=map(k,+p[0],+p[1],off);if(!laPhong||(j>0&&j<n-1))return q;const u=+p[0],v=+p[1];
+  faces[k].routes.forEach((r,ri)=>{const g=NHOM(r.t),off=r.off!=null&&r.off!==''?+r.off:k==='P'?caoMB(r.t,H):k==='T'?oT(g):oW(g),Lf=dai(k),n=r.pts.length;
+   const pts3=r.pts.map((p,j)=>{const q=map(k,+p[0],+p[1],off);if(!laPhong||k==='P'||(j>0&&j<n-1))return q;const u=+p[0],v=+p[1];
     if(k!=='T'){ if(v>=H-E){q[2]=H-oT(g)} if(u<=E||u>=Lf-E){const t=u<=E?oW(g):Lf-oW(g),w=map(k,t,v,off);q[0]=w[0];q[1]=w[1]} }
     else { if(u<=E)q[0]=oW(g); if(u>=L-E)q[0]=L-oW(g); if(v<=E)q[1]=oW(g); if(v>=S-E)q[1]=S-oW(g) }
     return q});
-   const m=MEPR[r.t],d=coTuyen(r),rect=m.k==='gv'||m.k==='mc';routes3.push({src:r,t:r.t,d,ten:tenTuyen(r.t,d),face:k,ri,pts:r.pts,pts3,nrm:F.N,off,rect,w:rect?kt(d).w:0,h:rect?kt(d).h:0,R:rect?0:nuaTuyen(r)})});
-  faces[k].items.forEach((i,ii)=>{const it=MEPI[i.t],g=i.t==='nl'?'pl':i.t==='nn'?'pn':null;items3.push({src:i,t:i.t,s:i.s,face:k,ii,u:+i.x,v:+i.y,pos:map(k,+i.x,+i.y,0),q:g?map(k,+i.x,+i.y,oW(g)):map(k,+i.x,+i.y,0),U:F.U,V:F.V,N:F.N})})}
+   const uv=r.pts.map(p=>[+p[0],+p[1]]);
+   if(k==='P'){ // ống đứng lên, xuống tới thiết bị
+    [0,n-1].forEach(e=>{const p=r.pts[e],it=faces[k].items.find(i=>Math.hypot(+i.x-p[0],+i.y-p[1])<80);if(!it)return;const z=MEPI[it.t].gio?H-10:caoTB(it.t,H);if(Math.abs(z-off)<20)return;const q=[+p[0],+p[1],z];if(e===0){pts3.unshift(q);uv.unshift([+p[0],+p[1]])}else{pts3.push(q);uv.push([+p[0],+p[1]])}})}
+   const m=MEPR[r.t],d=coTuyen(r),rect=m.k==='gv'||m.k==='mc';routes3.push({src:r,t:r.t,d,ten:tenTuyen(r.t,d),face:k,ri,pts:r.pts,uv,pts3,nrm:F.N,off,rect,w:rect?kt(d).w:0,h:rect?kt(d).h:0,R:rect?0:nuaTuyen(r)})});
+  faces[k].items.forEach((i,ii)=>{const it=MEPI[i.t],g=i.t==='nl'?'pl':i.t==='nn'?'pn':null;
+   if(k==='P'){const tr=it.h<0||it.tran||it.gio,z=tr?H:caoTB(i.t,H),A=MATPHONG.A,T=MATPHONG.T;items3.push({src:i,t:i.t,s:i.s,face:k,ii,u:+i.x,v:+i.y,pos:[+i.x,+i.y,z],q:[+i.x,+i.y,z],U:tr?T.U:A.U,V:tr?T.V:A.V,N:tr?T.N:A.N});return}
+   items3.push({src:i,t:i.t,s:i.s,face:k,ii,u:+i.x,v:+i.y,pos:map(k,+i.x,+i.y,0),q:g?map(k,+i.x,+i.y,oW(g)):map(k,+i.x,+i.y,0),U:F.U,V:F.V,N:F.N})})}
  // va chạm: khoảng cách hai đoạn thẳng 3D nhỏ hơn tổng bán kính
  const segD=(p1,q1,p2,q2)=>{const d1=[0,1,2].map(i=>q1[i]-p1[i]),d2=[0,1,2].map(i=>q2[i]-p2[i]),r=[0,1,2].map(i=>p1[i]-p2[i]),dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],a=dt(d1,d1),e=dt(d2,d2),f=dt(d2,r);let s2=0,t2=0;
   if(a<1e-9&&e<1e-9){}else if(a<1e-9){t2=Math.min(1,Math.max(0,f/e))}else{const c=dt(d1,r);if(e<1e-9){s2=Math.min(1,Math.max(0,-c/a))}else{const b=dt(d1,d2),dn=a*e-b*b;s2=dn>1e-9?Math.min(1,Math.max(0,(b*f-c*e)/dn)):0;t2=(b*s2+f)/e;if(t2<0){t2=0;s2=Math.min(1,Math.max(0,-c/a))}else if(t2>1){t2=1;s2=Math.min(1,Math.max(0,(b-c)/a))}}}
@@ -389,14 +397,17 @@ function phong3D(faces,R,laPhong){
 function calcMep(d,t,p,W,H){
  const out={ok:W>0&&H>0,t,p,W,H,mep:true,sides:4,parts:[],pieces:[],glass:[],acc:[],bars:[],fills:[],leaves:[],warn:[],dims:[],count:0,items:[],routes:[]};
  if(!out.ok) return out;
- const room=p.room&&num(p.room.L)>0&&num(p.room.S)>0?{L:num(p.room.L),S:num(p.room.S),H:num(p.room.H)||H}:null,cur=room?(MATPHONG[p.mat]?p.mat:'A'):'A';
+ const mb=p.plan&&num(p.plan.L)>0&&num(p.plan.S)>0?{L:num(p.plan.L),S:num(p.plan.S),H:num(p.plan.H)||3000}:null;
+ const room=mb||(p.room&&num(p.room.L)>0&&num(p.room.S)>0?{L:num(p.room.L),S:num(p.room.S),H:num(p.room.H)||H}:null),cur=mb?'P':room?(MATPHONG[p.mat]&&p.mat!=='P'?p.mat:'A'):'A';
  const lay=o=>({items:(Array.isArray(o&&o.items)?o.items:[]).filter(i=>MEPI[i.t]),routes:(Array.isArray(o&&o.routes)?o.routes:[]).filter(r=>MEPR[r.t]&&Array.isArray(r.pts)&&r.pts.length>1)});
- const faces={[cur]:lay(p)};if(room)for(const k in MATPHONG)if(k!==cur&&p.faces&&p.faces[k])faces[k]=lay(p.faces[k]);
+ const faces={[cur]:lay(p)};if(room&&!mb)for(const k in MATPHONG)if(k!==cur&&k!=='P'&&p.faces&&p.faces[k])faces[k]=lay(p.faces[k]);
  const waste=1+Math.max(0,num(p.waste??10))/100,dai=pts=>{let L=0;for(let j=1;j<pts.length;j++)L+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);return L};
  const giu=i=>{const it=MEPI[i.t];if(it.gio)i.s=it.sizes.includes(String(i.s))?String(i.s):it.d;return i};
  out.items=faces[cur].items.map((i,k)=>giu({...i,no:k+1,x:num(i.x),y:num(i.y)}));
  out.routes=faces[cur].routes.map((r,k)=>({...r,no:k+1,len:dai(r.pts),d:coTuyen(r),ten:tenTuyen(r.t,coTuyen(r))}));
  const allI=[],allR=[];for(const k in faces){faces[k].items.forEach(i=>allI.push(giu({...i})));faces[k].routes.forEach(r=>allR.push({...r,face:k,len:dai(r.pts)}))}
+ const R3=room||{L:W,S:0,H},P3D=phong3D(faces,R3,!!room);P3D.laMB=!!mb;out.p3=P3D;
+ if(room)allR.forEach((r,i)=>{const q=P3D.routes3[i];if(q)r.len=q.pts3.reduce((s2,p,k)=>k?s2+Math.hypot(p[0]-q.pts3[k-1][0],p[1]-q.pts3[k-1][1],p[2]-q.pts3[k-1][2]):0,0)});
  const cnt={};allI.forEach(i=>{const n=MEPI[i.t].n+(i.s?' '+kt(i.s).w+'×'+kt(i.s).h:'');cnt[n]=(cnt[n]||0)+1});
  for(const n in cnt) out.acc.push({name:n,qty:cnt[n],unit:'cái',grp:'mep'});
  const hop=allI.filter(i=>MEPI[i.t].gio).length; if(hop) out.acc.push({name:'Hộp gió (plenum) sau miệng gió',qty:hop,unit:'cái',grp:'mep'});
@@ -417,7 +428,6 @@ function calcMep(d,t,p,W,H){
  if(treoCC)out.acc.push({name:'Ty treo, quang treo ống PCCC',qty:treoCC,unit:'bộ',grp:'mep',note:'khoảng 2,5 m một bộ'});
  for(const o in ong){const q=m(ong[o]);out.acc.push({name:'Ống luồn dây D'+o,qty:q,unit:'m',grp:'mep',note:'theo tuyến dây · '+Math.ceil(q*1000/2920)+' cây 2,92 m'})}
  // 3D, điểm nối, va chạm
- const R3=room||{L:W,S:0,H},P3D=phong3D(faces,R3,!!room);out.p3=P3D;
  const keyFn=room?n=>n.g+'@'+n.q.map(v=>Math.round(v)).join(','):null;
  const rr=room?P3D.routes3:P3D.routes3.map(r=>({...r,pts3:null,face:null}));
  const J=noiTuyen(rr,room?P3D.items3:out.items,p.fits||{},20,keyFn);out.joints3=J;
@@ -581,6 +591,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,MAUHT,MATPHONG,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,MAUHT,MATPHONG,caoMB,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);
