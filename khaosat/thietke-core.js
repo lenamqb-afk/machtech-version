@@ -305,6 +305,10 @@ const MEPR={d25:{n:'Dây điện đôi 2×2,5 mm²',col:'#e8890c',ong:'Ống lu�
  cc:{n:'Ống thép PCCC',col:'#e02020',k:'cc',d:50,sizes:[25,32,40,50,65,80,100,125,150]},
  mc:{n:'Máng cáp',col:'#2bb3c0',k:'mc',d:'200x100',sizes:['100x50','150x75','200x100','300x100','400x100','500x100','600x150']},
  tc:{n:'Thang cáp',col:'#1f8f99',k:'mc',d:'300x100',sizes:['200x100','300x100','400x100','500x100','600x150','800x150']}};
+// lớp hệ thống: thiết kế từng lớp riêng, hiển thị chọn lớp
+const LOPHT={dien:{n:'Điện',ic:'⚡'},nuoc:{n:'Nước',ic:'💧'},gio:{n:'Ống gió',ic:'🌀'},pccc:{n:'PCCC',ic:'🔥'}};
+const lopTuyen=t=>t==='pl'||t==='pn'||t==='t60'||t==='t90'?'nuoc':t==='gv'||t==='gt'||t==='gvh'?'gio':t==='cc'?'pccc':'dien';
+const lopTB=t=>t==='nl'||t==='nn'||t==='th'?'nuoc':t==='mgc'||t==='mgh'?'gio':t==='sp'||t==='tcc'?'pccc':'dien';
 // màu theo hệ thống (kiểu BIM)
 const MAUHT={gv:'#f08a24',gt:'#f08a24',gvh:'#3fbf4a',cc:'#e02020',pl:'#1f5fd6',pn:'#d63aa8',t60:'#e0c020',t90:'#e0c020',mc:'#2bb3c0',tc:'#2bb3c0',d25:'#f2b33d',d15:'#f2b33d',lan:'#8e5bd6'};
 // kích thước ống gió vuông 'rộng x cao' (rộng nằm trong mặt tường, cao là chiều nhô ra khỏi tường)
@@ -391,7 +395,7 @@ function phong3D(faces,R,laPhong){
  const ban=r=>r.rect?Math.max(r.w,r.h)/2:r.R,va=[];
  const noiNhau=(A,B)=>{for(let a=1;a<A.pts3.length;a++)for(let b=1;b<B.pts3.length;b++)if(segD(A.pts3[a-1],A.pts3[a],B.pts3[b-1],B.pts3[b]).d<25)return true;return false};
  for(let i=0;i<routes3.length;i++)for(let j=i+1;j<routes3.length;j++){const A=routes3[i],B=routes3[j],cung=NHOM(A.t)===NHOM(B.t),lim=ban(A)+ban(B);if(cung&&noiNhau(A,B))continue;
-  for(let a=1;a<A.pts3.length;a++)for(let b=1;b<B.pts3.length;b++){const r=segD(A.pts3[a-1],A.pts3[a],B.pts3[b-1],B.pts3[b]);if(cung&&r.d<25)continue;if(r.d<lim-1&&!va.some(v=>Math.hypot(v.p[0]-r.p[0],v.p[1]-r.p[1],v.p[2]-r.p[2])<300))va.push({p:r.p,a:A.ten,b:B.ten,thieu:Math.round(lim-r.d)})}}
+  for(let a=1;a<A.pts3.length;a++)for(let b=1;b<B.pts3.length;b++){const r=segD(A.pts3[a-1],A.pts3[a],B.pts3[b-1],B.pts3[b]);if(cung&&r.d<25)continue;if(r.d<lim-1&&!va.some(v=>Math.hypot(v.p[0]-r.p[0],v.p[1]-r.p[1],v.p[2]-r.p[2])<300))va.push({p:r.p,a:A.ten,b:B.ten,ha:lopTuyen(A.t),hb:lopTuyen(B.t),thieu:Math.round(lim-r.d)})}}
  return{room:R,laPhong,routes3,items3,va,oW,oT};
 }
 function calcMep(d,t,p,W,H){
@@ -591,6 +595,6 @@ function makeCam(pts,iw,ih,W,H){// pts: [TL,TR,BL,BR] theo tỷ lệ 0–1
 
 
 
-const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,MAUHT,MATPHONG,caoMB,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
+const TKC={calc,pack,project,labels,LIB,DEF,FIN,MEPI,MEPR,soTem,MAUHT,MATPHONG,caoMB,LOPHT,lopTuyen,lopTB,FIT,FITHE,HE,tenFit,tenTuyen,coTuyen,ongLuon,NHOM,kt,CAY,FACES,makeCam,homMat,tpl,xepTam};
 if(typeof module!=='undefined')module.exports=TKC;else G.TKC=TKC;
 })(typeof window!=='undefined'?window:globalThis);
