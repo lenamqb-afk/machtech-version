@@ -158,6 +158,31 @@ function furnSvg(d, c, o = {}) {
   if (!o.mini && c.F) s += kichThuoc(W, H, pad, sw, ink, M, c.F);
   return s + '</svg>';
 }
+// ký hiệu minh họa thiết bị (lưới 24 × 24, C = màu thiết bị)
+const KH = {
+  oc: '<rect x="4" y="6.5" width="16" height="11" rx="3"/><circle cx="8.7" cy="12" r="2.9"/><circle cx="15.3" cy="12" r="2.9"/><circle cx="7.7" cy="12" r=".8" fill="C" stroke="none"/><circle cx="9.7" cy="12" r=".8" fill="C" stroke="none"/><circle cx="14.3" cy="12" r=".8" fill="C" stroke="none"/><circle cx="16.3" cy="12" r=".8" fill="C" stroke="none"/>',
+  ct: '<rect x="5.5" y="4" width="13" height="16" rx="2.5"/><rect x="8.5" y="7" width="7" height="10" rx="1.2"/><path d="M9.6 8.1h4.8v3.9H9.6z" fill="C" stroke="none"/>',
+  den: '<path d="M9.2 15.6C7.4 14.4 6.3 12.6 6.3 10.5a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 3.9-2.9 5.1v1.6H9.2z"/><path d="M9.6 19.3h4.8M10.6 21.2h2.8M12 2.2v1.2"/>',
+  mang: '<path d="M5 5.5h14v9.5h-3.2v3.2H8.2V15H5z"/><path d="M8.6 5.5v3.2M10.8 5.5v3.2M13.2 5.5v3.2M15.4 5.5v3.2"/>',
+  dh: '<rect x="3.5" y="5" width="17" height="8" rx="2"/><path d="M6 10.4h12"/><path d="M7.5 15.5c0 1.4 1 1.6 1 3M12 15.5c0 1.4 1 1.6 1 3M16.5 15.5c0 1.4 1 1.6 1 3"/>',
+  nl: '<path d="M4.5 9.5h8.5a3 3 0 0 1 3 3v1.3"/><path d="M4.5 7v5.2M9.6 9.5V6.6M7.4 6.4h4.4"/><path d="M16 15.8c-1 1.4-1.6 2.3-1.6 3.1a1.6 1.6 0 0 0 3.2 0c0-.8-.6-1.7-1.6-3.1z" fill="C" stroke="none"/>',
+  th: '<circle cx="12" cy="12" r="7.2"/><path d="M8.2 9.3h7.6M7.2 12h9.6M8.2 14.7h7.6"/>',
+  mgc: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M7 7.8h10M7 10.6h10M7 13.4h10M7 16.2h10"/>',
+  mgh: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 4l16 16M20 4L4 20"/>',
+  sp: '<path d="M12 3.5v6M8.3 9.5h7.4"/><circle cx="12" cy="12.4" r="1.7"/><path d="M12 15.4v2.6M9 14.8l-2.1 2.6M15 14.8l2.1 2.6M7.2 12.6l-2.6 1M16.8 12.6l2.6 1"/>',
+  tcc: '<rect x="4.5" y="3.5" width="15" height="17" rx="1.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.7"/>',
+  tdien: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M13.2 6.3 9.4 12.7h3.1l-1.6 5.3 4.3-7.2h-3.2z" fill="C" stroke="none"/>'
+};
+KH.nn = KH.nl;
+function oKH(t, x, y, s) { const it = MEPI[t], col = it ? it.col : '#666', inner = (KH[t] || `<text x="12" y="15.5" font-size="9" font-family="Arial" font-weight="700" text-anchor="middle" fill="C" stroke="none">${it ? esc(it.s) : '?'}</text>`).replace(/"C"/g, `"${col}"`);
+  return `<g transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})"><rect x="1" y="1" width="22" height="22" rx="5" fill="#fff" stroke="${col}" stroke-width="1.8"/><g fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</g></g>`; }
+const svgKH = (t, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" style="display:block">${oKH(t, 12, 12, 24)}</svg>`;
+const ANH_KH = {};
+function anhKH(t) { if (!ANH_KH[t]) { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96">${oKH(t, 12, 12, 24)}</svg>`); ANH_KH[t] = im; } return ANH_KH[t]; }
+// bán kính chạm của thiết bị trên mặt vẽ (theo cỡ ký hiệu)
+Object.keys(MEPI).forEach(t => anhKH(t));
+let selTB = null;
+const rTB = () => Math.max(D.W || 0, D.H || 0) / 38 * 1.55;
 function mepSvg(d, c, o = {}) {
   const W = c.W, H = c.H, M = Math.max(W, H), pad = o.mini ? 40 : M * .1, sw = o.mini ? 14 : M / 450, ink = o.ink || '#1d2b28', r = o.mini ? M / 22 : M / 38;
   let s = `<svg viewBox="${-pad} ${-pad} ${W + pad * 2.2} ${H + pad * 2.3}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#e9e5dd" stroke="${ink}" stroke-width="${sw}"/><line x1="${-pad * .3}" y1="${H}" x2="${W + pad * .3}" y2="${H}" stroke="${ink}" stroke-width="${sw * 1.4}"/>`;
@@ -174,7 +199,7 @@ function mepSvg(d, c, o = {}) {
   if (!o.mini) for (const j of (c2.joints || [])) { if (j.fit === 'none') continue; const q = r * .62; s += `<rect x="${j.x - q}" y="${H - j.y - q}" width="${q * 2}" height="${q * 2}" rx="${q * .3}" fill="#fff" stroke="${MEPR[j.t].col}" stroke-width="${sw * 1.4}"/><text x="${j.x}" y="${H - j.y + q * .45}" font-size="${q * 1.25}" font-family="Arial" font-weight="700" text-anchor="middle" fill="${MEPR[j.t].col}">${FIT[j.fit].s}</text>`; }
   for (const i of c2.items.filter(x => MEPI[x.t].gio)) { const z = kt(i.s), x0 = i.x - z.w / 2, y0 = H - i.y - z.h / 2; let sl = ''; for (let k = 1; k < 6; k++) sl += `<line x1="${x0 + 25}" y1="${y0 + z.h * k / 6}" x2="${x0 + z.w - 25}" y2="${y0 + z.h * k / 6}" stroke="#5f7f8c" stroke-width="${sw * .8}"/>`;
     s += `<rect x="${x0}" y="${y0}" width="${z.w}" height="${z.h}" fill="#eef3f5" stroke="${MEPI[i.t].col}" stroke-width="${sw * 2}"/>${sl}`; }
-  for (const i of c2.items) { const it = MEPI[i.t]; s += `<circle cx="${i.x}" cy="${H - i.y}" r="${r}" fill="${it.col}" stroke="#fff" stroke-width="${sw}"/><text x="${i.x}" y="${H - i.y + r * .35}" font-size="${r * .9}" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">${it.s}</text>`; if (!o.mini) s += `<text x="${i.x + r * 1.3}" y="${H - i.y - r * .9}" font-size="${r * .75}" font-family="Arial" fill="${ink}">${i.no}</text>`; }
+  for (const i of c2.items) { const tc = o.chonTB, ch = tc && tc.t === i.t && +tc.x === +i.x && +tc.y === +i.y; if (ch) s += `<circle cx="${i.x}" cy="${H - i.y}" r="${r * 2.1}" fill="none" stroke="#3d8bfd" stroke-width="${sw * 2.2}"/>`; s += oKH(i.t, i.x, H - i.y, r * 2.9); if (!o.mini) s += `<text x="${i.x + r * 1.6}" y="${H - i.y - r * 1.1}" font-size="${r * .75}" font-family="Arial" fill="${ink}">${i.no}</text>`; }
   return s; };
   const hien = o.hien || null, lop = o.lop || null;
   if (!hien && !lop) s += noiDung(c);
@@ -196,7 +221,7 @@ function veGhep(ctx, d, c, pts, Wp, Hp, sc = 1) {
   if (c.mep) { const q = (x, y) => m(x / c.W, (c.H - y) / c.H);
     for (const r of c.routes) { ctx.beginPath(); r.pts.forEach((p, i) => { const [a, b] = q(...p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 7 * sc; ctx.stroke(); ctx.strokeStyle = MEPR[r.t].col; ctx.lineWidth = 4 * sc; ctx.setLineDash(r.t.startsWith('d') || r.t === 'lan' ? [10 * sc, 6 * sc] : []); ctx.stroke(); ctx.setLineDash([]); }
     if (mRoute && d === D && mRoute.pts.length === 1) { const [a, b] = q(...mRoute.pts[0]); ctx.beginPath(); ctx.arc(a, b, 6 * sc, 0, 7); ctx.fillStyle = MEPR[mRoute.t].col; ctx.fill(); }
-    for (const i of c.items) { const [a, b] = q(i.x, i.y), it = MEPI[i.t], r = 11 * sc; ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fillStyle = it.col; ctx.fill(); ctx.lineWidth = 2 * sc; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `700 ${r * .85}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.s, a, b + 1); }
+    for (const i of c.items) { const [a, b] = q(i.x, i.y), it = MEPI[i.t], r = 11 * sc, im = anhKH(i.t); if (im.complete && im.naturalWidth) { ctx.drawImage(im, a - r * 1.25, b - r * 1.25, r * 2.5, r * 2.5); continue; } ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fillStyle = it.col; ctx.fill(); ctx.lineWidth = 2 * sc; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `700 ${r * .85}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.s, a, b + 1); }
     ctx.restore(); return; }
   const poly = (x, y, w, h) => { const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => m(a / c.W, b / c.H)); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
   for (const f of c.fills) { if (f.k === 'open') continue; poly(f.x, f.y, f.w, f.h); ctx.fillStyle = f.k === 'pano' ? 'rgba(150,160,156,.75)' : 'rgba(143,201,232,.4)'; ctx.fill(); }
@@ -389,7 +414,7 @@ let VPX = 0;
 function thanhDN(o3) {
   const b = (k, ic, tt, act, fn) => `<button class="${act ? 'act' : ''}" title="${esc(tt)}" onclick="${fn || `TK.cong('${k}')`}">${ic}</button>`;
   let h = b('sel', '✋', 'Chọn, kéo điểm', mTool === 'sel') + b('fit', '🔧', 'Phụ kiện tại điểm nối', mTool === 'fit') + b('del', '🗑', 'Xóa', mTool === 'del') + '<hr>';
-  h += Object.entries(MEPI).filter(([k]) => lopTB(k) === lopHT()).map(([k, it]) => b(k, `<i class="dot" style="background:${it.col}">${it.s}</i>`, it.n, mTool === k)).join('') + '<hr>';
+  h += Object.entries(MEPI).filter(([k]) => lopTB(k) === lopHT()).map(([k, it]) => b(k, svgKH(k, 28), it.n, mTool === k)).join('') + '<hr>';
   h += b('nhanh', '<b style="font-size:19px">┳</b><small>nhánh</small>', 'Rẽ nhánh từ ống có sẵn', mTool === 'nhanh');
   h += Object.entries(MEPR).filter(([k]) => lopTuyen(k) === lopHT()).map(([k, r]) => b('r:' + k, `<i class="ln" style="background:${r.col};height:${r.k === 'gv' || r.k === 'mc' ? 10 : r.k === 'gt' ? 8 : r.k === 'pvc' ? 6 : 4}px;${r.k === 'gt' ? 'border-radius:5px' : ''}"></i><small>${DNTEN[k]}${r.k === 'lan' ? '' : ' ' + nhanCo(k, coHT(k))}</small>`, tenTuyen(k, coHT(k)), mTool === 'r:' + k)).join('') + '<hr>';
   h += b('', '✓', 'Kết thúc tuyến', 0, 'TK.hetTuyen()') + b('', '↶', 'Hoàn tác', 0, 'TK.hoanTac()') + (o3 ? '' : '<hr>' + b('', '＋', 'Phóng to', 0, 'TK.zoomDN(1.6)') + b('', '－', 'Thu nhỏ', 0, 'TK.zoomDN(1/1.6)') + b('', '⤢', 'Xem toàn bộ', 0, 'TK.zoomDN(0)'));
@@ -412,7 +437,7 @@ function veDN() {
   $('dnSize').innerHTML = caoHtml + (tt && MEPR[tt].sizes.length ? `<label class="f">${MEPR[tt].k === 'day' ? 'Tiết diện dây (mm²)' : MEPR[tt].k === 'gv' ? 'Kích thước ống gió rộng × cao (mm)' : MEPR[tt].k === 'mc' ? 'Kích thước máng, thang cáp rộng × cao (mm)' : 'Đường kính ống (mm)'}</label><div class="tkChips">${MEPR[tt].sizes.map(v => `<button class="${String(mRoute ? coTuyen(mRoute) : coHT(tt)) === String(v) ? 'act' : ''}" onclick="TK.dnCo('${tt}','${v}')">${nhanCoDai(tt, v)}</button>`).join('')}</div>`
     : MEPI[mTool] && MEPI[mTool].sizes ? `<label class="f">Kích thước miệng gió (mm)</label><div class="tkChips">${MEPI[mTool].sizes.map(v => `<button class="${String(coHTI(mTool)) === v ? 'act' : ''}" onclick="TK.dnCoI('${mTool}','${v}')">${nhanX(v)}</button>`).join('')}</div>` : '');
   $('dnMsg').innerHTML = mRoute ? `Đang vẽ <b>${tenTuyen(mRoute.t, coTuyen(mRoute))}</b>: ${mRoute.pts.length} điểm. Bấm ✓ để kết thúc.` : rt ? `Vẽ <b>${tenTuyen(mTool.slice(2), coHT(mTool.slice(2)))}</b>: chạm điểm đầu, hoặc chạm vào ống có sẵn để rẽ nhánh.` : mTool === 'nhanh' ? '┳ Chạm vào ống hoặc dây có sẵn để chọn điểm rẽ nhánh.' : it ? `Đặt <b>${it.n}</b>: chạm lên mặt đứng hoặc ảnh.` : mTool === 'fit' ? '🔧 Chạm vào một điểm nối để chọn phụ kiện (cút, lơi, tê, van…).' : mTool === 'del' ? '🗑 Chạm thiết bị hoặc tuyến để xóa.' : '✋ Kéo thiết bị hoặc điểm của tuyến. Các tuyến nối cùng điểm đi theo.';
-  $('tkElev').innerHTML = c.ok ? mepSvg(D, c, { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT }) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
+  $('tkElev').innerHTML = c.ok ? mepSvg(D, c, { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT, chonTB: selTB }) : '<div class="muted" style="padding:12px;color:#555">Nhập rộng và cao ô tường để bắt đầu.</div>';
   const nf = (c.joints || []).filter(j => j.fit !== 'none');
   $('dnTbl').innerHTML = c.ok && (c.items.length || c.routes.length) ? '<tr><th>#</th><th>Hạng mục</th><th class="n">Cách trái</th><th class="n">Cách sàn</th><th></th></tr>' + c.items.map((i, k) => !laLop(i) ? '' : `<tr><td>${i.no}</td><td>${MEPI[i.t].n}${i.s ? `<br><select onchange="TK.coTB(${k},this.value)" style="margin-top:4px;padding:4px 6px">${MEPI[i.t].sizes.map(v => `<option value="${v}" ${v === i.s ? 'selected' : ''}>${nhanX(v)}</option>`).join('')}</select>` : ''}</td><td class="n"><input type="number" data-ix="${k}" data-f="x" value="${i.x}"></td><td class="n"><input type="number" data-ix="${k}" data-f="y" value="${i.y}"></td><td><button class="btn sm bad" onclick="TK.xoaTB(${k})">✕</button></td></tr>`).join('') + c.routes.map((r, k) => !laLop(r) ? '' : `<tr><td>T${r.no}</td><td>${esc(r.ten)}${MEPR[r.t].sizes.length ? `<br><select onchange="TK.coTuyen(${k},this.value)" style="margin-top:4px;padding:4px 6px">${MEPR[r.t].sizes.map(v => `<option value="${v}" ${String(v) === String(r.d) ? 'selected' : ''}>${nhanCoDai(r.t, v)}</option>`).join('')}</select>` : ''}</td><td class="n" colspan="2">${fmt(r.len / 1000, 2)} m · ${r.pts.length} điểm${D.p.plan ? `<br>cao độ <input type="number" style="width:70px" value="${r.off != null ? r.off : caoMB(r.t, D.p.plan.H)}" onchange="TK.caoTuyen(${k},this.value)">` : ''}</td><td><button class="btn sm bad" onclick="TK.xoaTuyen(${k})">✕</button></td></tr>`).join('')
     + nf.filter(j => lopTuyen(j.t) === lopHT()).map(j => `<tr><td><span style="display:inline-block;min-width:18px;text-align:center;border:1.5px solid ${MEPR[j.t].col};border-radius:4px;font-size:11px;font-weight:700">${FIT[j.fit].s}</span></td><td>${esc(tenFit(j.fit, j.t, j.sz))}${j.fit !== j.auto ? ' <span class="muted">(đổi tay)</span>' : ''}</td><td class="n">${fmt(j.x)}</td><td class="n">${fmt(j.y)}</td><td><button class="btn sm" onclick="TK.chonFit('${j.key}')">🔧</button></td></tr>`).join('') : '';
@@ -438,11 +463,12 @@ function ganSvgDN(sv) {
     if (ngon.size === 2) { const [a, b] = [...ngon.values()]; chum = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k: ZB.k, cx: ZB.cx, cy: ZB.cy }; keoDN = null; keoT = null; boClick = true; return; }
     const [x, y] = mmSvg(sv, e);
     if (mTool.startsWith('r:')) { keoT = { x0: e.clientX, y0: e.clientY, sx: x, sy: y, dau: mRoute ? null : batDiem(x, y, mTool.slice(2)).pt }; return; }
-    if (mTool !== 'sel') return; const T = tolDN(); let best = null, bd = T * .5;
-    (D.p.items || []).forEach(i => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; best = { x: i.x, y: i.y }; } });
-    (D.p.routes || []).filter(laLop).forEach(r => r.pts.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = { x: p[0], y: p[1] }; } }));
-    if (!best) { const rt = trungDoan(x, y, T); if (rt) { e.preventDefault(); selT = rt; keoDN = { tuyen: rt, x0: x, y0: y, p0: rt.pts.map(p => [...p]), sv, dich: 0 }; return; } if (selT) { selT = null; veDN(); return; } if (ZB.k > 1) keoDN = { pan: [e.clientX, e.clientY, ZB.cx, ZB.cy], sv }; return; } e.preventDefault();
-    { const own = (D.p.routes || []).filter(laLop).find(r => r.pts.some(p => Math.abs(p[0] - best.x) < 1 && Math.abs(p[1] - best.y) < 1)); if (own) selT = own; }
+    if (mTool !== 'sel') return; const T = tolDN(); let best = null, bd = T * .5, bi = Math.max(bd, rTB()), tb = null;
+    (D.p.items || []).forEach(i => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bi) { bi = d; best = { x: i.x, y: i.y }; tb = i; } });
+    if (!best) (D.p.routes || []).filter(laLop).forEach(r => r.pts.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = { x: p[0], y: p[1] }; } }));
+    selTB = tb; if (tb) selT = null;
+    if (!best) { const rt = trungDoan(x, y, T); if (rt) { e.preventDefault(); selT = rt; selTB = null; keoDN = { tuyen: rt, x0: x, y0: y, p0: rt.pts.map(p => [...p]), sv, dich: 0 }; return; } if (selT || selTB) { selT = null; selTB = null; veDN(); return; } if (ZB.k > 1) keoDN = { pan: [e.clientX, e.clientY, ZB.cx, ZB.cy], sv }; return; } e.preventDefault();
+    if (!tb) { const own = (D.p.routes || []).filter(laLop).find(r => r.pts.some(p => Math.abs(p[0] - best.x) < 1 && Math.abs(p[1] - best.y) < 1)); if (own) selT = own; }
     const o = best, ds = []; (D.p.items || []).forEach(i => { if (!laLop(i)) return; if (Math.abs(i.x - o.x) < 1 && Math.abs(i.y - o.y) < 1) ds.push(i); }); (D.p.routes || []).filter(laLop).forEach(r => r.pts.forEach(p => { if (Math.abs(p[0] - o.x) < 1 && Math.abs(p[1] - o.y) < 1) ds.push(p); }));
     keoDN = { ds, sv }; };
   sv.onpointermove = e => { if (ngon.has(e.pointerId)) ngon.set(e.pointerId, [e.clientX, e.clientY]);
@@ -450,12 +476,12 @@ function ganSvgDN(sv) {
       ZB.k = Math.min(30, Math.max(1, chum.k * d / Math.max(10, chum.d))); if (chum.cx == null) { const [x, y] = mmSvg(sv, { clientX: m[0], clientY: m[1] }); chum.cx = x; chum.cy = D.H - y; }
       ZB.cx = chum.cx - (m[0] - chum.m[0]) / s0; ZB.cy = chum.cy - (m[1] - chum.m[1]) / s0; apZoom(sv); try { VPX = sv.getScreenCTM().a || 0; } catch (er) { } return; }
     if (keoDN && keoDN.tuyen) { const [x, y] = mmSvg(sv, e), dx = luoi(x - keoDN.x0), dy = luoi(y - keoDN.y0); if (!dx && !dy && !keoDN.dich) return; keoDN.dich = 1; keoDN.tuyen.pts.forEach((p, i) => { p[0] = keoDN.p0[i][0] + dx; p[1] = keoDN.p0[i][1] + dy; });
-      const s = mepSvg(D, calc(D), { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT }); sv.innerHTML = s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); return; }
+      const s = mepSvg(D, calc(D), { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT, chonTB: selTB }); sv.innerHTML = s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); return; }
     if (keoDN && keoDN.pan) { const s0 = VPX || 1; ZB.cx = keoDN.pan[2] - (e.clientX - keoDN.pan[0]) / s0; ZB.cy = keoDN.pan[3] - (e.clientY - keoDN.pan[1]) / s0; apZoom(sv); return; }
     if (mTool.startsWith('r:') && ((mRoute && mRoute.pts.length) || (keoT && keoT.dau))) { const [x, y] = mmSvg(sv, e); xem(x, y); return; }
     if (!keoDN) return; let [x, y] = mmSvg(sv, e); x = Math.min(D.W, Math.max(0, luoi(x))); y = Math.min(D.H, Math.max(0, luoi(y)));
     keoDN.ds.forEach(o => { if (Array.isArray(o)) { o[0] = x; o[1] = y; } else { o.x = x; o.y = y; } });
-    const s = mepSvg(D, calc(D), { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT }); sv.innerHTML = s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); };
+    const s = mepSvg(D, calc(D), { grid: D.p.grid ?? 100, lop: lopHT(), hien: D.p.hien, chon: selT, chonTB: selTB }); sv.innerHTML = s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); };
   sv.onpointerup = sv.onpointercancel = e => { ngon.delete(e.pointerId); if (chum) { if (ngon.size < 2) chum = null; return; }
     if (keoT) { const k0 = keoT, [x, y] = mmSvg(sv, e); keoT = null; boClick = true; if (k0.dau) datDN(k0.sx, k0.sy); if (Math.hypot(e.clientX - k0.x0, e.clientY - k0.y0) > 10) datDN(x, y); else if (!k0.dau) datDN(x, y); return; }
     if (!keoDN) return; const pan = keoDN.pan; keoDN = null; if (!pan) veDN(); };
@@ -463,6 +489,12 @@ function ganSvgDN(sv) {
 // ---------------------------------------------------------------- chọn tuyến đã vẽ: đổi cỡ, chiều dài từng đoạn, di chuyển, nhân bản
 let selT = null;
 function chonTuyenHtml() {
+  if (selTB && (D.p.items || []).includes(selTB)) { const i = selTB, it = MEPI[i.t], P = D.p.plan || D.p.mat === 'T', st = D.p.grid || 100;
+    return `<div style="border:2px solid #3d8bfd;border-radius:10px;padding:10px"><div class="row" style="align-items:center;gap:8px">${svgKH(i.t, 30)}<b>${esc(it.n)}</b></div>
+    ${it.sizes ? `<label class="f">Cỡ</label><div class="tkChips">${it.sizes.map(v => `<button class="${v === i.s ? 'act' : ''}" onclick="TK.tbSua('s','${v}')">${v.replace('x', '×')}</button>`).join('')}</div>` : ''}
+    <div class="row" style="gap:6px;margin-top:8px;align-items:center"><span>${P ? 'X' : 'Cách trái'}</span><input type="number" style="width:84px" value="${Math.round(i.x)}" onchange="TK.tbSua('x',this.value)"><span>${P ? 'Y' : 'Cách sàn'}</span><input type="number" style="width:84px" value="${Math.round(i.y)}" onchange="TK.tbSua('y',this.value)"></div>
+    <label class="f">Di chuyển · bước ${st} mm (hoặc chạm giữ thiết bị rồi kéo)</label><div class="row" style="gap:6px"><button class="btn sm" onclick="TK.tbDich(-1,0)">◀</button><button class="btn sm" onclick="TK.tbDich(0,1)">▲</button><button class="btn sm" onclick="TK.tbDich(0,-1)">▼</button><button class="btn sm" onclick="TK.tbDich(1,0)">▶</button></div>
+    <div class="row" style="margin-top:8px;gap:6px"><button class="btn sm" onclick="TK.tbNoi()">➕ Kéo dây từ đây</button><button class="btn sm" onclick="TK.tbNhan()">⧉ Nhân bản</button><button class="btn sm bad" onclick="TK.tbXoa()">Xóa</button><button class="btn sm" onclick="TK.tbBo()">✕ Bỏ chọn</button></div></div>`; }
   const r = selT && (D.p.routes || []).includes(selT) ? selT : (selT = null); if (!r) return `<div class="muted">Bấm ✋ rồi chạm vào một ống, dây đã vẽ để chọn. Chạm giữ trên ống rồi kéo để di chuyển cả tuyến; kéo đầu mút để đổi điểm.</div>`;
   const m = MEPR[r.t], d = coTuyen(r), st = D.p.grid || 100, seg = [];
   for (let j = 1; j < r.pts.length; j++) { const a = r.pts[j - 1], b = r.pts[j], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.round(Math.hypot(dx, dy)), hg = Math.abs(dy) < 1 ? (dx > 0 ? 'sang phải' : 'sang trái') : Math.abs(dx) < 1 ? (dy > 0 ? (D.p.plan || D.p.mat === 'T' ? 'lên trên' : 'đi lên') : (D.p.plan || D.p.mat === 'T' ? 'xuống dưới' : 'đi xuống')) : 'xiên';
@@ -521,8 +553,8 @@ function apZoom(sv) { const vb = sv.getAttribute('data-vb0') || sv.getAttribute(
 function zoomDN(f) { ZB.k = f === 0 ? 1 : Math.min(30, Math.max(1, ZB.k * f)); if (f === 0) ZB.cx = ZB.cy = null; const sv = $('tkElev').querySelector('svg'); if (sv) { apZoom(sv); try { VPX = sv.getScreenCTM().a || 0; } catch (e) { } } }
 // bắt điểm: thiết bị → điểm nối → giữa đoạn cùng loại (tê) → vuông góc/45° → lưới
 function batDiem(x, y, t) {
-  const T = tolDN(), lp = mRoute && mRoute.pts.length ? mRoute.pts[mRoute.pts.length - 1] : null; let best = null, bd = T;
-  (D.p.items || []).forEach(i => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; best = [i.x, i.y]; } });
+  const T = tolDN(), lp = mRoute && mRoute.pts.length ? mRoute.pts[mRoute.pts.length - 1] : null; let best = null, bd = T, bi = Math.max(T, rTB());
+  (D.p.items || []).forEach(i => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bi) { bi = d; best = [i.x, i.y]; } });
   if (!best) (D.p.routes || []).filter(laLop).forEach(r => r.pts.forEach(p => { if (r === mRoute && p === lp) return; const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = [p[0], p[1]]; } }));
   if (best) return { pt: best, dinh: 1 };
   { const q = batNen(x, y, T * .8); if (q) return { pt: q, dinh: 0 }; }
@@ -550,8 +582,9 @@ function datDN(x, y) {
     if (!rr) { toast('Chạm gần ống hoặc dây có sẵn'); return; }
     hetTuyen(); mRoute = { t: rr.t, d: coHT(rr.t), pts: [best], ...(rr.off != null ? { off: rr.off } : {}) }; D.p.routes.push(mRoute); mTool = 'r:' + rr.t; toast('Đã chọn điểm rẽ nhánh. Chạm điểm tiếp theo.'); veDN(); return; }
   if (mTool === 'fit') { const c = calc(D), T = tolDN(); let b = null, bd = T; (c.joints || []).forEach(j => { if (lopTuyen(j.t) !== lopHT()) return; const d = Math.hypot(j.x - x, j.y - y); if (d < bd) { bd = d; b = j; } }); if (b) chonFit(b.key); else toast('Chạm gần một điểm nối'); return; }
-  if (mTool === 'del') { const T = tolDN(); let ii = -1, bd = T; D.p.items.forEach((i, k) => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; ii = k; } });
-    if (ii >= 0) { D.p.items.splice(ii, 1); veDN(); return; }
+  if (mTool === 'del') { const T = tolDN(); let ii = -1, bd = Math.max(T, rTB()); D.p.items.forEach((i, k) => { if (!laLop(i)) return; const d = Math.hypot(i.x - x, i.y - y); if (d < bd) { bd = d; ii = k; } });
+    if (ii >= 0) { if (D.p.items[ii] === selTB) selTB = null; D.p.items.splice(ii, 1); veDN(); return; }
+    bd = T;
     let ri = -1; D.p.routes.forEach((r, k) => { if (!laLop(r)) return; for (let j = 1; j < r.pts.length; j++) { const a = r.pts[j - 1], b = r.pts[j], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, q = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)), d = Math.hypot(a[0] + q * dx - x, a[1] + q * dy - y); if (d < bd) { bd = d; ri = k; } } });
     if (ri >= 0) { if (D.p.routes[ri] === mRoute) mRoute = null; D.p.routes.splice(ri, 1); veDN(); } else toast('Chạm gần thiết bị hoặc tuyến'); return; }
   if (mTool.startsWith('r:')) { const t = mTool.slice(2), s = batDiem(x, y, t); let [px, py] = s.pt; px = Math.min(D.W, Math.max(0, px)); py = Math.min(D.H, Math.max(0, py));
@@ -1247,6 +1280,12 @@ window.TK = {
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
   sec(el) { SEC[el.dataset.k] = !el.open; },
+  tbSua(k, v) { const i = selTB; if (!i) return; if (k === 's') i.s = v; else if (Number.isFinite(+v)) i[k] = Math.round(+v); veDN(); },
+  tbDich(dx, dy) { const i = selTB; if (!i) return; const st = D.p.grid || 100; i.x = Math.min(D.W, Math.max(0, i.x + dx * st)); i.y = Math.min(D.H, Math.max(0, i.y + dy * st)); veDN(); },
+  tbNhan() { const i = selTB; if (!i) return; const n = { ...i, x: Math.min(D.W, i.x + (D.p.grid || 100) * 3) }; delete n.no; D.p.items.push(n); selTB = n; veDN(); toast('Đã nhân bản'); },
+  tbXoa() { const a = D.p.items || [], k = a.indexOf(selTB); if (k >= 0) a.splice(k, 1); selTB = null; veDN(); },
+  tbBo() { selTB = null; veDN(); },
+  tbNoi() { const i = selTB; if (!i) return; const t = ({ nl: 'pl', nn: 'pn', th: 't60', mang: 'lan', ct: 'd15', den: 'd15', mgc: 'gv', mgh: 'gv', sp: 'cc', tcc: 'cc' })[i.t] || Object.keys(MEPR).find(r => lopTuyen(r) === lopTB(i.t)); hetTuyen(); selTB = null; mTool = 'r:' + t; mRoute = { t, d: coHT(t), pts: [[i.x, i.y]] }; D.p.routes = D.p.routes || []; D.p.routes.push(mRoute); toast('Chạm các điểm tiếp theo để kéo dây'); veDN(); },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
   lam3D, nhin3D, boChon3D() { V3.sel = null; selT = null; veDN(); }, xoa3DSel() { if (V3.sel) xoa3D(V3.sel); },
   tb3(k, v) { const s = V3.sel; if (!s || s.kind !== 'item' || !Number.isFinite(+v)) return; s.src[k] = Math.round(+v); veDN(); },
