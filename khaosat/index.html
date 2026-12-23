@@ -107,6 +107,46 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
   .bqBan{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:12px;padding:10px 12px;border-radius:12px;border:1px solid #6b4a1f;background:#2a1f12;color:#ffd08a;font-size:14px;text-align:left;cursor:pointer}
 #kbDot{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:30;background:#0b3d24;color:#7ff0b0;border:1px solid #2fc477;border-radius:14px;padding:4px 10px;font-size:12px;display:none}
 .lech{color:#ff6b5b;font-weight:700}
+/* ===== Giao diện kỹ thuật (2.0) */
+:root{--bg:#111417;--card:#181c21;--card2:#21272d;--line:#2c333b;--fg:#e4e8ec;--muted:#8a96a2;--acc:#ff8a1f;--sel:#3d8bfd;--hd:#0b0d10}
+html,body{font-size:14px}
+header{background:var(--hd);padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;gap:8px;min-height:50px}
+.logo{width:30px;height:30px;border-radius:6px;font-size:12px}
+.title{font-size:15px}.title small{font-size:11px}
+.ib{border-radius:6px;height:34px;min-width:34px;background:transparent;border:1px solid var(--line)}
+.pill{border-radius:6px;border:1px solid var(--line);background:transparent}
+main{max-width:1180px;padding:12px 12px calc(env(safe-area-inset-bottom) + 30px)}
+.card{border-radius:8px;padding:12px;margin-bottom:10px}
+.card>h2,.sec>summary h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:-2px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sec>summary{list-style:none;cursor:pointer}.sec>summary::-webkit-details-marker{display:none}
+.sec>summary h2::after{content:'▾';margin-left:auto;padding-left:8px;font-size:13px;color:var(--muted)}.sec>summary h2{display:flex;align-items:center}
+.sec:not([open])>summary h2{margin-bottom:-2px;padding-bottom:0;border-bottom:0}.sec:not([open])>summary h2::after{content:'▸'}
+.btn{border-radius:6px;padding:9px 12px;font-size:14px;border:1px solid var(--line)}
+.btn.pri{border-color:var(--acc)}.btn.bad{border-color:#5a2323}.btn.sm{padding:6px 9px;font-size:12.5px}
+input[type=text],input[type=number],textarea,select{border-radius:6px;padding:9px 10px}
+.tkChips button,.ntTab button{border-radius:6px}.seg{border-radius:7px}.seg button{border-radius:5px}
+.sheet{border-radius:12px 12px 0 0}.pg,.ct{border-radius:8px}.ct .th{border-radius:6px}
+.sechd{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:14px 2px 8px}.sechd b{color:var(--fg)}
+.rib{display:flex;gap:2px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);padding:4px 6px;flex:none;scrollbar-width:none}
+.rib::-webkit-scrollbar{display:none}
+.rib button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:60px;padding:6px 6px 4px;border:0;background:transparent;border-radius:6px;color:var(--fg);font-size:18px;line-height:1.1;cursor:pointer}
+.rib button span{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.rib button:active,.rib button:hover{background:var(--card2)}.rib button.pri span{color:var(--acc);font-weight:600}.rib button.bad span{color:#ff8d8d}
+.rib button:disabled{opacity:.35}
+.rib i.sep{flex:none;width:1px;background:var(--line);margin:6px 4px}
+.rib.inl{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.modNav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;background:var(--hd);border-top:1px solid var(--line);padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
+.modNav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:19px;line-height:1.1;border-radius:6px;cursor:pointer}
+.modNav button span{font-size:10.5px;white-space:nowrap}
+.modNav button.act{color:var(--acc);background:#ff8a1f18}.modNav button.act span{font-weight:700}
+main:has(.modNav){padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
+.ct{padding:10px}.ct .th{width:56px;height:56px}
+@media (min-width:820px){
+ .modNav{top:0;right:auto;width:84px;flex-direction:column;gap:4px;border-top:0;border-right:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 62px) 6px 10px}
+ .modNav button{flex:none;padding:10px 2px}
+ main:has(.modNav){padding-left:100px;padding-bottom:30px;max-width:none}
+ .pages{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+}
 </style>
 </head>
 <body>
@@ -124,8 +164,8 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
     <button class="ib" onclick="dongTrinhSua()">‹</button>
     <div class="title" id="edTtl">Ảnh</div>
     <button class="pill" id="lzPill2" onclick="moLaser()">📡</button>
-    <button class="ib" onclick="moMenuTrang()">⋯</button>
   </header>
+  <div class="rib" id="edRib"></div>
   <div id="cv">
     <canvas id="c"></canvas>
     <canvas id="loupe" width="312" height="312"></canvas>
@@ -159,7 +199,7 @@ table.bd{width:100%;border-collapse:collapse;font-size:14px}table.bd td{padding:
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '1.9.7';
+const PHIEN_BAN = '2.0.0';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -256,7 +296,7 @@ function veHome() {
     if (DB.cts.length) k += '<label class="f">Sao lưu công trình</label>' + DB.cts.map(c => '<button class="btn full" style="margin-bottom:6px" onclick="CT=DB.cts.find(x=>x.id===\'' + c.id + '\');xuatSaoLuu()">💾 ' + esc(c.ten) + '</button>').join('');
     $('home').innerHTML = k; return;
   }
-  let h = BQ.thanh() + '<div class="row" style="margin-bottom:12px"><button class="btn pri" onclick="taoCT()">＋ Công trình mới</button><button class="btn sm" onclick="$(\'fBk\').click()" title="Mở file sao lưu .json">📂 Mở sao lưu</button></div>';
+  let h = BQ.thanh() + '<div class="rib inl">' + nutR('＋', 'Công trình mới', 'taoCT()', 'pri') + nutR('📂', 'Mở sao lưu', "$('fBk').click()", '', 'Mở file sao lưu .json') + '</div>' + '<div class="sechd">Công trình <b>' + DB.cts.length + '</b></div>';
   if (!DB.cts.length) h += '<div class="empty">Chưa có công trình.<br>Bấm <b>＋ Công trình mới</b>, rồi chụp ảnh hiện trạng và kéo kích thước lên ảnh.</div>';
   DB.cts.slice().sort((a, b) => (b.sua || 0) - (a.sua || 0)).forEach(c => {
     const t = (c.trang || []).find(p => p.thumb);
@@ -280,12 +320,10 @@ function moCT(id) {
   if (BQ.hetHan()) { veHome(); return; }
   CT = DB.cts.find(c => c.id === id); if (!CT) return veHome();
   $('ttl').innerHTML = '<span onclick="veHome()" style="cursor:pointer">‹ ' + esc(CT.ten) + '</span><small>' + esc(CT.diaChi || 'Công trình') + '</small>';
-  let h = '<div class="row" style="margin-bottom:12px">' +
-    '<button class="btn pri" onclick="$(\'fCam\').click()">📷 Chụp ảnh</button>' +
-    '<button class="btn" onclick="$(\'fLib\').click()">🖼 Chọn ảnh</button>' +
-    '<button class="btn" onclick="trangMatBang()" title="Vẽ mặt bằng từng phòng bằng số đo tường (như MagicPlan)">🏠 Mặt bằng</button>' +
-    '<button class="btn" onclick="fCad.click()" title="Mở bản vẽ AutoCAD .dxf để đo/ghi kích thước hiện trạng lên đó">📂 File CAD</button>' +
-    '<button class="btn" onclick="trangTrang()" title="Trang giấy trắng có lưới, để vẽ phác">⬜ Vẽ tay</button></div>';
+  const coT = CT.trang.length > 0;
+  let h = '<div class="rib inl">' + nutR('📷', 'Chụp ảnh', "$('fCam').click()", 'pri') + nutR('🖼', 'Chọn ảnh', "$('fLib').click()") + nutR('🏠', 'Mặt bằng', 'trangMatBang()', '', 'Vẽ mặt bằng từng phòng bằng số đo tường') + nutR('📂', 'File CAD', 'fCad.click()', '', 'Mở bản vẽ AutoCAD .dxf để đo, ghi kích thước') + nutR('⬜', 'Vẽ tay', 'trangTrang()', '', 'Trang giấy trắng có lưới để vẽ phác')
+    + SEP + (coT ? nutR('📐', 'Xuất DXF', 'xuatDxf()', '', 'Mỗi trang thành một hình vẽ đúng kích thước đã đo (mm)') : '') + nutR('💾', 'Sao lưu', 'xuatSaoLuu()') + SEP + nutR('✏️', 'Sửa tên', 'suaCT()') + nutR('🗑', 'Xóa', 'xoaCT()', 'bad', 'Xóa công trình') + '</div>'
+    + '<div class="sechd">Trang khảo sát <b>' + CT.trang.length + '</b></div>';
   if (!CT.trang.length) h += '<div class="empty">Chụp ảnh từng mặt tường / mặt bằng, sau đó kéo nét và kích thước lên ảnh.</div>';
   h += '<div class="pages">';
   CT.trang.forEach((p, i) => {
@@ -294,11 +332,6 @@ function moCT(id) {
     h += '<div class="pg" onclick="moTrang(' + i + ')"><div class="im" style="' + (p.thumb ? 'background-image:url(' + p.thumb + ')' : '') + '">' + (p.kind === 'mb' && !p.thumb ? '🏠' : '') + '</div><div class="nm">' + esc(p.ten) + '<small>' + mo + '</small></div></div>';
   });
   h += '</div>';
-  if (CT.trang.length) h += '<div class="card" style="margin-top:14px"><h2>Xuất file</h2><div class="row">' +
-    '<button class="btn pri" onclick="xuatDxf()">📐 File AutoCAD (.dxf)</button>' +
-    '<button class="btn" onclick="xuatSaoLuu()">💾 Sao lưu</button></div>' +
-    '<div class="muted" style="margin-top:8px">Mỗi trang thành một hình vẽ đúng kích thước đã đo, đặt cạnh nhau (mm). Lớp: NET, KICH_THUOC, GHI_CHU, TUONG, CUA, PHONG…</div></div>';
-  h += '<div class="row" style="margin-top:6px"><button class="btn sm" onclick="suaCT()">✏️ Sửa tên</button><button class="btn sm bad" onclick="xoaCT()">🗑 Xóa công trình</button></div>';
   $('home').innerHTML = h;
 }
 function suaCT() {
@@ -352,7 +385,7 @@ let cadCache = null;
 async function moTrang(i) {
   PG = CT.trang[i]; IMG = null; SEL = null; pending = null; undo = []; redo = []; CADBG = null; MB = { sel: null, wall: null };
   $('tools').innerHTML = PG.kind === 'mb' ? TOOLS_MB : TOOLS_ANH; $('tools').classList.toggle('hai', PG.kind === 'mb'); $('qbar').innerHTML = ''; MB = { sel: null, wall: null }; CAD = false; cadCache = null;
-  $('edTtl').textContent = PG.ten;
+  $('edTtl').textContent = PG.ten; veRibTrang();
   $('ed').classList.add('on'); $('hdr').style.display = 'none'; $('home').style.display = 'none';
   if (PG.anh) { try { const b = await anhDoc(PG.anh); if (b) IMG = await taiAnh(URL.createObjectURL(b)); } catch (e) { toast('Không mở được ảnh'); } }
   if (PG.kind === 'cad') { try { const D = await napNenCad(PG); if (D) CADBG = chuanBiNenCad(D, PG); } catch (e) { toast('Không mở được bản vẽ nền'); } }
@@ -824,6 +857,14 @@ function veCad(fit) {
 }
 
 // ---- menu trang
+const nutR = (ic, t, fn, c, tt) => `<button class="${c || ''}" onclick="${fn}" title="${esc(tt || t)}">${ic}<span>${t}</span></button>`;
+const SEP = '<i class="sep"></i>';
+function veRibTrang() {
+  const mb = PG.kind === 'mb';
+  $('edRib').innerHTML = (mb ? nutR('🧊', 'Xem 3D', 'mo3D()') + nutR('📋', 'Diện tích', 'moBangPhong()') + SEP + nutR('📐', 'DXF', 'xuatDxf([PG])', '', 'Xuất AutoCAD mặt bằng') + nutR('🧊', 'DXF 3D', 'xuat3D()', '', 'Xuất AutoCAD 3D') + nutR('🖼', 'Ảnh PNG', 'xuatAnh()') + SEP + nutR('🧱', 'Tường ' + (PG.day || 100), 'doiDayTuong();veRibTrang()', '', 'Độ dày tường')
+    : nutR('📋', 'Số đo', 'moBangSo()', '', 'Bảng số đo') + nutR('⤢', 'Vừa màn', 'vuaKhung();VC=null;ve()') + SEP + nutR('📐', 'DXF', 'xuatDxf([PG])', '', 'Xuất AutoCAD trang này') + nutR('🖼', 'Ảnh JPG', 'xuatAnh()', '', 'Lưu ảnh có kích thước') + SEP + nutR('⚙️', 'Cài đặt', 'moCaiDat()'))
+    + nutR('✏️', 'Đổi tên', 'doiTenTrang()') + nutR('🗑', 'Xóa trang', 'xoaTrang()', 'bad');
+}
 function moMenuTrang() {
   if (PG.kind === 'mb') {
     moModal('<h2>' + esc(PG.ten) + '<button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +

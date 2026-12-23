@@ -14,13 +14,14 @@ let TAB = 'ks', TABCT = null, D = null, IMGT = null, mTool = 'oc', mRoute = null
 // ---------------------------------------------------------------- giao diện chung
 const css = document.createElement('style');
 css.textContent = `
-.tkTabs{overflow-x:auto;margin-bottom:12px}.tkTabs button{flex:1 0 auto;white-space:nowrap;padding:8px 6px;font-size:13px}
+.vtSeg{overflow-x:auto;margin-bottom:10px;scrollbar-width:none}.vtSeg button{flex:1 0 auto;white-space:nowrap;padding:8px 10px;font-size:13px}.tkTabs{overflow-x:auto;margin-bottom:12px}.tkTabs button{flex:1 0 auto;white-space:nowrap;padding:8px 6px;font-size:13px}
 .tkMini{background:#fff;display:grid;place-items:center}.tkMini svg{width:100%;height:100%}
 #tkEd{position:fixed;inset:0;z-index:11;background:var(--bg);display:none;flex-direction:column}#tkEd.on{display:flex}
 #tkEd header{position:static}#tkBody{flex:1;overflow:auto;padding:0 0 calc(env(safe-area-inset-bottom) + 20px)}
 #tkStage{background:#000;display:grid;place-items:center;position:relative}#tkCv{display:block;touch-action:none;max-width:100%}
-#tkPanel{padding:12px;max-width:900px;margin:0 auto}
-.tkChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tkChips button{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:16px;padding:7px 12px;font-size:13px;cursor:pointer}
+#tkPanel{padding:12px;max-width:900px;margin:0 auto}#tkView{padding:12px 12px 0;max-width:900px;margin:0 auto}#tkView:empty{display:none}
+@media (min-width:820px){#tkBody{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);overflow:hidden;padding:0}#tkV{overflow:auto;min-height:0;border-right:1px solid var(--line);padding-bottom:16px}#tkPanel{overflow:auto;min-height:0;max-width:none;margin:0;width:100%;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}#tkView{max-width:none}}
+.tkChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tkChips button{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer}
 .tkChips button.act{background:var(--acc);color:#111;border-color:var(--acc)}
 .tkLib{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.tkLib button{background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:6px;font-size:12px;cursor:pointer;line-height:1.25}
 .tkLib button.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.tkLib svg{width:100%;height:64px;background:#fff;border-radius:8px;display:block;margin-bottom:4px}
@@ -48,8 +49,8 @@ css.textContent = `
 #tkSheet img{max-width:100%;display:block;margin:0 auto}#tkSheet .ft{position:absolute;bottom:24px;left:44px;right:44px;font-size:11px;color:#555;display:flex;justify-content:space-between}`;
 document.head.appendChild(css);
 document.body.insertAdjacentHTML('beforeend', `
-<div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">Lưu</button><button class="ib" onclick="TK.menu()">⋯</button></header>
- <div id="tkBody"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkPanel"></div></div></div>
+<div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">💾 Lưu</button></header><div class="rib" id="tkRib"></div>
+ <div id="tkBody"><div id="tkV"><div id="tkStage"><canvas id="tkCv"></canvas></div><div id="tkView"></div></div><div id="tkPanel"></div></div></div>
 <div id="tk3"><div class="bar"><button class="btn" onclick="TK.dong3D()">✕</button><span style="flex:1"></span><button class="btn act" id="tk3A" onclick="TK.no3D(0)">Lắp</button><button class="btn" id="tk3X" onclick="TK.no3D(1)">Tách rời</button><button class="btn" id="tk3N" onclick="TK.nhan3D()">🏷</button><button class="btn" id="tk3M" onclick="TK.mau3D()">🎨</button><button class="btn" onclick="TK.goc3D()">⤢</button><button class="btn" onclick="TK.anh3D()">🖼</button></div><div id="tk3Box" style="position:absolute;inset:0"></div><div id="tk3Lab"></div><div id="tk3Sel"></div><div class="dnBar" id="tk3Tool"></div><div id="tk3Lop"></div><div class="leg" id="tk3Leg"></div></div>
 <div id="tkSheet" aria-hidden="true"></div><input type="file" id="tkFile" accept="image/*" hidden><input type="file" id="tkDxf" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden>`);
 
@@ -63,11 +64,11 @@ window.moCT = function (id) {
   else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : dsHtml(TAB));
 };
 function thanhTab() {
-  return '<div class="seg tkTabs">' + [['ks', '📷 Khảo sát'], ['cua', '🚪 Cửa'], ['nt', '🛋 Nội thất'], ['dn', '💡 Điện nước'], ['vt', '📦 Vật tư']].map(([k, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${l}</button>`).join('') + '</div>';
+  return '<nav class="modNav">' + [['ks', '📷', 'Khảo sát'], ['cua', '🚪', 'Cửa'], ['nt', '🛋', 'Nội thất'], ['dn', '💡', 'Điện nước'], ['vt', '📦', 'Vật tư']].map(([k, ic, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${ic}<span>${l}</span></button>`).join('') + '</nav>';
 }
 function dsHtml(k) {
   const L = (CT.tk || []).filter(d => kindOf(d) === k);
-  let h = `<div class="row" style="margin-bottom:12px"><button class="btn pri" onclick="TK.moi('${k}')">＋ Thiết kế ${KTEN[k]}</button></div>`;
+  let h = `<div class="rib inl">${nutR('＋', 'Thiết kế ' + KTEN[k], `TK.moi('${k}')`, 'pri')}${SEP}${nutR('📦', 'Vật tư', "TK.tab('vt')")}</div><div class="sechd">Thiết kế ${KTEN[k]} <b>${L.length}</b></div>`;
   if (!L.length) h += `<div class="empty">Chưa có thiết kế ${KTEN[k]}.<br>Bấm <b>＋</b>, chọn một trang khảo sát: ảnh, rộng × cao và 4 góc được lấy sang từ các nét đo.</div>`;
   h += '<div class="pages">' + L.map(d => { const c = calc(d); return `<div class="pg" onclick="TK.mo('${d.id}')"><div class="im tkMini">${c.ok ? elevSvg(d, c, { mini: 1, ink: '#1d2b28' }) : ''}</div><div class="nm">${esc(d.code || '?')} · ${esc(c.t.name)}<small>${esc(d.loc || '')} · ${fmt(d.W)} × ${fmt(d.H)}${+d.sets > 1 ? ' · ' + d.sets + ' bộ' : ''}${k === 'nt' && c.ok ? '<br>' + tomVan(d) : ''}</small></div></div>`; }).join('') + '</div>';
   return h;
@@ -259,20 +260,20 @@ function dongTK() {
   $('tkEd').classList.remove('on'); $('hdr').style.display = ''; $('home').style.display = '';
   if (IMGT) { URL.revokeObjectURL(IMGT.src); IMGT = null; } D = null; moCT(CT.id);
 }
-function the(t, h) { return `<div class="card"><h2>${t}</h2>${h}</div>`; }
+const SEC = {};
+function the(t, h) { return `<details class="card sec" data-k="${esc(t)}" ${SEC[t] ? '' : 'open'} ontoggle="TK.sec(this)"><summary><h2>${t}</h2></summary>${h}</details>`; }
 function veBang() {
   const k = kindOf(D), pg = trangCua(D), L = soDoTrang(pg);
-  let h = '';
-  if (IMGT) h += '<div class="muted" style="margin-bottom:10px">Kéo 4 điểm vàng tới 4 góc ô: 1 trên trái, 2 trên phải, 3 dưới trái, 4 dưới phải.' + (k === 'dn' ? ' Chạm chỗ khác trên ảnh để đặt thiết bị.' : '') + '</div>';
+  let h = '', view = '';
+  if (IMGT) view += '<div class="muted" style="margin-bottom:10px">Kéo 4 điểm vàng tới 4 góc ô: 1 trên trái, 2 trên phải, 3 dưới trái, 4 dưới phải.' + (k === 'dn' ? ' Chạm chỗ khác trên ảnh để đặt thiết bị.' : '') + '</div>';
   let so = `<div class="tk2"><div><label class="f">Rộng ô (mm)</label><input type="number" inputmode="numeric" id="tk_W" value="${D.W || ''}"></div><div><label class="f">Cao ô (mm)</label><input type="number" inputmode="numeric" id="tk_H" value="${D.H || ''}"></div>
    <div><label class="f">Mã</label><input type="text" id="tk_code" value="${esc(D.code || '')}" placeholder="${k === 'cua' ? 'D01' : k === 'nt' ? 'T01' : 'DN01'}"></div><div><label class="f">${k === 'dn' ? 'Hao hụt (%)' : 'Số bộ'}</label><input type="number" inputmode="numeric" id="tk_${k === 'dn' ? 'waste' : 'sets'}" value="${k === 'dn' ? (D.p.waste ?? 10) : (D.sets || 1)}"></div></div>
    <label class="f">Vị trí</label><input type="text" id="tk_loc" value="${esc(D.loc || '')}">`;
   if (L.length) so += '<label class="f">Lấy từ số đo của trang “' + esc(pg.ten) + '”</label>' + L.map((x, i) => `<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(x.s.name || '')} <b>${fmt(x.s.val)}</b> <span class="muted">${x.ngang ? 'ngang' : x.doc ? 'đứng' : 'xiên'}</span></span><span class="row"><button class="btn sm" onclick="TK.gan('W',${x.s.val})">Rộng</button><button class="btn sm" onclick="TK.gan('H',${x.s.val})">Cao</button>${D.tpl && tpl(D.tpl).kind === 'combo' ? `<button class="btn sm" onclick="TK.ganP('doorW',${x.s.val})">Ô đi</button><button class="btn sm" onclick="TK.ganP('winH',${x.s.val})">Cao ô bên</button>` : ''}</span></div>`).join('') + '<button class="btn sm" style="margin-top:8px" onclick="TK.layLai()">↺ Lấy lại rộng, cao và 4 góc từ trang</button>';
   else if (pg) so += '<div class="muted" style="margin-top:8px">Trang này chưa có nét kích thước nào có số đo. Nhập tay, hoặc quay lại trang khảo sát để đo.</div>';
   h += the('📏 Số đo', so);
-  if (k === 'dn') h += bangDN(); else h += bangMau() + `<div class="card"><h2>📐 Kết quả</h2><div class="tkBig" id="tkQuick"></div><div class="tkWarn" id="tkWarn"></div><div class="tkElev" id="tkElev"></div></div>` + (k === 'nt' ? '<div class="card"><h2>🪵 Ván · nẹp chỉ · phụ kiện</h2><div id="tkVan"></div></div>' : '');
-  h += `<div class="row"><button class="btn pri" onclick="TK.luu()">💾 Lưu</button><button class="btn" onclick="TK.pdf()">📄 Bản vẽ PDF</button><button class="btn" onclick="TK.mo3D()">🧊 3D</button>${k === 'cua' ? '<button class="btn" onclick="TK.tem(0)">🏷 Tem</button>' : ''}</div>`;
-  $('tkPanel').innerHTML = h; ganNhap(); veKQ();
+  if (k === 'dn') { const [v2, p2] = bangDN(); view += v2; h += p2; } else { view += `<div class="card"><h2>📐 Bản vẽ · kết quả</h2><div class="tkBig" id="tkQuick"></div><div class="tkWarn" id="tkWarn"></div><div class="tkElev" id="tkElev"></div></div>`; h += bangMau(); } h += (k === 'nt' ? '<div class="card"><h2>🪵 Ván · nẹp chỉ · phụ kiện</h2><div id="tkVan"></div></div>' : '');
+  $('tkView').innerHTML = view; $('tkPanel').innerHTML = h; ribTK(); ganNhap(); veKQ();
 }
 function bangMau() {
   const k = kindOf(D), t = tpl(D.tpl), p = { ...DEF, ...D.p };
@@ -368,10 +369,10 @@ function bangDN() {
     <label class="chk"><input type="checkbox" ${p.ortho !== false ? 'checked' : ''} onchange="TK.dnCfg('ortho',this.checked)"> Vẽ vuông góc · 45°</label>
     <label class="chk"><input type="checkbox" id="dnSnap" ${p.caoChuan !== false ? 'checked' : ''} onchange="TK.dnCfg('caoChuan',this.checked)"> Gióng theo cao chuẩn (ổ cắm 300, công tắc 1250, cấp nước 600…)</label>
     <div class="muted" style="margin-top:6px">Chọn công cụ ở thanh bên phải mặt đứng. Tuyến tự bắt dính vào thiết bị, điểm nối và giữa đoạn ống cùng hệ (thành tê, khác cỡ thành tê thu). Muốn rẽ nhánh từ ống có sẵn: bấm ┳ rồi chạm vào ống. Phụ kiện tại điểm nối tự chọn theo góc; dùng 🔧 để đổi.</div>`);
-  h += `<div class="card"><h2 style="display:flex;align-items:center;gap:8px">📐 Mặt đứng<span style="flex:1"></span><button class="btn sm pri" onclick="TK.mo3D()">🧊 Vẽ trong 3D</button></h2><div class="dnWrap"><div class="tkElev" id="tkElev"></div><div class="dnBar" id="dnBar"></div></div><div id="dnChon" style="margin-top:10px"></div></div>`;
+  const view = `<div class="card"><h2 style="display:flex;align-items:center;gap:8px">📐 ${p.plan ? 'Mặt bằng' : 'Mặt đứng'}${p.room ? ' · ' + esc(MATPHONG[mat].n) : ''}<span style="flex:1"></span><button class="btn sm pri" onclick="TK.mo3D()">🧊 Vẽ trong 3D</button></h2><div class="dnWrap"><div class="tkElev" id="tkElev"></div><div class="dnBar" id="dnBar"></div></div><div id="dnChon" style="margin-top:10px"></div></div>`;
   h += the('📋 Danh sách', '<div style="overflow-x:auto"><table class="tkTbl" id="dnTbl"></table></div>');
   h += the('📦 Vật tư', '<table class="tkTbl" id="dnAcc"></table><div class="tkWarn" id="tkWarn"></div>');
-  return h;
+  return [view, h];
 }
 const lopHT = () => LOPHT[D && D.p.lop] ? D.p.lop : 'nuoc';
 const laLop = o => (o.pts ? lopTuyen(o.t) : lopTB(o.t)) === lopHT();
@@ -580,6 +581,10 @@ async function luuTK() {
   $('tkTtl').innerHTML = esc(D.code) + '<small>' + esc(trangCua(D)?.ten || 'Không dùng ảnh') + '</small>';
   toast('Đã lưu ' + D.code); return true;
 }
+function ribTK() { const k = kindOf(D), el = $('tkRib'); if (!el) return;
+  el.innerHTML = nutR('📄', 'Bản vẽ PDF', 'TK.pdf()', 'pri') + nutR('🧊', k === 'dn' ? 'Thiết kế 3D' : 'Mô hình 3D', 'TK.mo3D()') + (k === 'cua' ? nutR('🏷', 'Tem 40×60', 'TK.tem(0)', '', 'Tem nhiệt 40 × 60') + nutR('🏷', 'Tem A4', 'TK.tem(1)', '', 'Tem A4 · 27 tem 64 × 30') : '')
+    + SEP + (IMGT ? nutR('🔍', 'Đọc số ảnh', 'TK.docLai()', '', 'Đọc lại số ghi trên ảnh') + nutR('🖼', 'Ảnh ghép', 'TK.anhGhep()') + nutR('↺', '4 điểm', 'TK.datLai()', '', 'Đặt lại 4 điểm') : '') + nutR('🔁', 'Đổi trang', 'TK.doiTrang()', '', 'Đổi trang khảo sát')
+    + (D.id ? SEP + nutR('⎘', 'Nhân bản', 'TK.nhanBan()') + nutR('🗑', 'Xóa', 'TK.xoa()', 'bad', 'Xóa thiết kế') : ''); }
 function menuTK() {
   const k = kindOf(D);
   moModal('<h2>' + esc(D.code || 'Thiết kế') + ' <button class="ib x" onclick="dongModal()">✕</button></h2><div class="menu">' +
@@ -976,7 +981,7 @@ function vatTuHtml() {
   if (!L.length) return '<div class="empty">Chưa có thiết kế nào. Vào TK Cửa, TK Nội thất hoặc TK Điện nước để tạo.</div>';
   const P = project(L, cf), K = tongKinh(P), V = tongVan(P), G = nhomPK(P), tot = P.mats.reduce((s, m) => s + m.nBars, 0);
   const chips = [['th', 'Tổng hợp'], ['sat', 'Sắt · nẹp'], ['kinh', 'Kính'], ['van', 'Ván'], ['pk', 'Phụ kiện & điện nước']];
-  let h = '<div class="tkChips" style="margin-bottom:10px">' + chips.map(([k, l]) => `<button class="${VT === k ? 'act' : ''}" onclick="TK.vt('${k}')">${l}</button>`).join('') + '</div>';
+  let h = '<div class="seg vtSeg">' + chips.map(([k, l]) => `<button class="${VT === k ? 'act' : ''}" onclick="TK.vt('${k}')">${l}</button>`).join('') + '</div>';
   const nut = (a, b) => `<div class="row" style="margin-top:10px">${a}${b || ''}</div>`;
   if (VT === 'th') {
     h += `<div class="card"><h2>📦 Tổng hợp vật tư công trình</h2><div class="tkCards">
@@ -1239,6 +1244,7 @@ window.TK = {
       toast('Đọc ảnh: ' + tomTat(r) + (gc.length ? ' · ' + gc.join(', ') : '') + (daCo ? ' · nét đo cũ của trang giữ nguyên' : ''), 7000); } catch (e) { toast('Không đọc được số trên ảnh (cần mạng lần đầu)'); } },
   mo(id) { const d = (CT.tk || []).find(x => x.id === id); if (d) moTK(d); },
   dong() { if (!D) return; const goc = D.id ? JSON.stringify((CT.tk || []).find(x => x.id === D.id)) : null; hetTuyen(); if ((D.id ? goc !== JSON.stringify(D) : (D.W || D.H)) && confirm('Lưu thay đổi trước khi đóng?')) { luuTK().then(ok => { if (ok) dongTK(); }); return; } dongTK(); },
+  sec(el) { SEC[el.dataset.k] = !el.open; },
   luu: luuTK, menu: menuTK, pdf: pdfTK, tem: temTK,
   lam3D, nhin3D, boChon3D() { V3.sel = null; selT = null; veDN(); }, xoa3DSel() { if (V3.sel) xoa3D(V3.sel); },
   tb3(k, v) { const s = V3.sel; if (!s || s.kind !== 'item' || !Number.isFinite(+v)) return; s.src[k] = Math.round(+v); veDN(); },
