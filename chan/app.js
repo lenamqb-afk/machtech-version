@@ -69,9 +69,9 @@
   function stepY(i) { const c = calc.checks[i]; const corr = (cur.corr && cur.corr[i]) || 0; if (!corr) return c.y; const L = calc.L, d = B.deviation(L.part.bends[c.step.bend]); return B.tipY(L.die, L.punch.tipRadius, L.T, Math.min(170, d + L.material.springback * d / 90 + corr)) + (c.step.yAdjust || 0); }
 
   // ------------------------------------------------------------ khung giao diện
-  const CRUMB = { lib: "Thư viện", profile: "Tạo / sửa • Biên dạng", model: "Sửa • Mô hình 3D", run: "Chạy chương trình", settings: "Cài đặt máy", manual: "Nhập tay" };
+  const CRUMB = { cab: "Tủ điện • tách tấm, trải phẳng, xuất DXF cắt CNC", lib: "Thư viện", profile: "Tạo / sửa • Biên dạng", model: "Sửa • Mô hình 3D", run: "Chạy chương trình", settings: "Cài đặt máy", manual: "Nhập tay" };
   function go(s) {
-    if (s !== "lib" && s !== "settings" && !cur) s = "lib";
+    if (s !== "lib" && s !== "settings" && s !== "cab" && !cur) s = "lib";
     if (screen === "run" && s !== "run") stopRun();
     if (screen === "model" && s !== "model") stopSim();
     if (s !== "profile") { sketch = null; pick = null; }
@@ -82,7 +82,8 @@
     render();
   }
   function header() {
-    $("crumb").innerHTML = esc(CRUMB[screen]) + (cur && screen !== "lib" && screen !== "settings" ? ` <span>• ${esc(cur.name)}${lib.includes(cur) ? "" : " (chưa lưu vào thư viện)"}</span>` : "");
+    $("crumb").innerHTML = esc(CRUMB[screen]) + (cur && screen !== "lib" && screen !== "settings" && screen !== "cab" ? ` <span>• ${esc(cur.name)}${lib.includes(cur) ? "" : " (chưa lưu vào thư viện)"}</span>` : "");
+    if (screen === "cab") { $("status").textContent = cab ? `${cab.W} × ${cab.H} × ${cab.D} mm · ${cab.T} mm ${cab.material}` : ""; return; }
     if (cur && calc) {
       const p = cur.part, L = calc.L, fin = B.finished(L);
       const xs = fin.outline.map(v => v.x), ys = fin.outline.map(v => v.y);
@@ -100,6 +101,7 @@
     else if (screen === "model") renderModel();
     else if (screen === "run") renderRun();
     else if (screen === "manual") renderManual();
+    else if (screen === "cab") renderCab();
     else renderSettings();
   }
 
@@ -1280,6 +1282,374 @@
     if (hostTools) { $("hostPunch").onclick = () => HOST.postMessage({ type: "openSettings", tab: "punch" }); $("hostDie").onclick = () => HOST.postMessage({ type: "openSettings", tab: "die" }); }
     $("settingsBody").querySelectorAll("[data-k]").forEach(el => el.onchange = () => { const k = el.dataset.k; M[k] = k === "hydraulic" ? el.value === "1" : parseFloat(el.value) || 0; save(); if (cur) recalc(false); V3.builtFor = null; });
   }
+
+  // ------------------------------------------------------------ Tủ điện: mẫu tiêu chuẩn, tách tấm, trải phẳng, lỗ / thông gió / quạt, xuất DXF cắt CNC, tạo chương trình chấn
+  const CAB_STORE = "machtech-chan-tu-dien";
+  // mẫu tủ điện tiêu chuẩn (Rộng × Cao × Sâu, dày) + lỗ thường dùng
+  const CAB_STD = [
+    { n: "Tủ nhỏ 200×300×150", W: 200, H: 300, D: 150, T: 1.0, plate: true, feats: [{ p: "day", t: "tron", d: 20.5 }] },
+    { n: "Tủ 300×400×200", W: 300, H: 400, D: 200, T: 1.0, feats: [{ p: "day", t: "tron", d: 25.5, x: -60 }, { p: "day", t: "tron", d: 25.5, x: 60 }] },
+    { n: "Tủ 400×600×200", W: 400, H: 600, D: 200, T: 1.2, feats: [{ p: "day", t: "ovan", L: 120, w: 40, rot: 0 }, { p: "than", f: 0, t: "thonggio", L: 60, w: 5, rot: 90, nx: 6, ny: 2, px: 12, py: 80, y: 80 }, { p: "than", f: 2, t: "thonggio", L: 60, w: 5, rot: 90, nx: 6, ny: 2, px: 12, py: 80, y: 80 }] },
+    { n: "Tủ 500×700×250", W: 500, H: 700, D: 250, T: 1.2, feats: [{ p: "day", t: "chunhat", w: 200, h: 80, r: 10 }, { p: "than", f: 0, t: "quat", size: 120, y: 520 }, { p: "than", f: 2, t: "thonggio", L: 60, w: 5, rot: 90, nx: 8, ny: 2, px: 12, py: 80, y: 120 }] },
+    { n: "Tủ 600×800×250", W: 600, H: 800, D: 250, T: 1.2, feats: [{ p: "day", t: "chunhat", w: 300, h: 100, r: 10 }, { p: "than", f: 0, t: "quat", size: 120, y: 620 }, { p: "than", f: 2, t: "thonggio", L: 60, w: 5, rot: 90, nx: 8, ny: 2, px: 12, py: 80, y: 140 }] },
+    { n: "Tủ 600×1000×300", W: 600, H: 1000, D: 300, T: 1.5, feats: [{ p: "day", t: "chunhat", w: 350, h: 120, r: 10 }, { p: "than", f: 0, t: "quat", size: 150, y: 800 }, { p: "than", f: 2, t: "luoi", d: 5, w: 160, h: 160, pitch: 8, y: 180 }] },
+    { n: "Tủ đứng 800×1600×400", W: 800, H: 1600, D: 400, T: 1.5, feats: [{ p: "day", t: "chunhat", w: 500, h: 150, r: 15 }, { p: "canh", t: "thonggio", L: 80, w: 6, rot: 0, nx: 3, ny: 10, px: 120, py: 14, y: 200 }, { p: "than", f: 1, t: "quat", size: 150, y: 1350 }] },
+    { n: "Tủ đứng 800×2000×600", W: 800, H: 2000, D: 600, T: 2.0, feats: [{ p: "day", t: "chunhat", w: 600, h: 250, r: 20 }, { p: "canh", t: "thonggio", L: 80, w: 6, rot: 0, nx: 3, ny: 12, px: 120, py: 14, y: 220 }, { p: "than", f: 1, t: "quat", size: 172, y: 1700 }] },
+  ];
+  // kiểu lỗ: tham số + mặc định
+  const FEAT = {
+    tron: { n: "Lỗ tròn", f: [["d", "Đường kính Ø", 20]] },
+    ovan: { n: "Lỗ ovan", f: [["L", "Dài", 40], ["w", "Rộng", 12], ["rot", "Hướng (0 ngang, 90 dọc)", 0]] },
+    chunhat: { n: "Lỗ chữ nhật", f: [["w", "Rộng", 100], ["h", "Cao", 50], ["r", "Bo góc R", 0]] },
+    thonggio: { n: "Thông gió (dãy rãnh)", f: [["L", "Dài rãnh", 60], ["w", "Rộng rãnh", 5], ["rot", "Hướng (0 ngang, 90 dọc)", 90], ["nx", "Số cột", 8], ["ny", "Số hàng", 2], ["px", "Bước cột", 12], ["py", "Bước hàng", 80]] },
+    luoi: { n: "Lưới lỗ tròn", f: [["d", "Lỗ Ø", 5], ["w", "Vùng rộng", 150], ["h", "Vùng cao", 150], ["pitch", "Bước lỗ", 8]] },
+    quat: { n: "Quạt tản nhiệt", f: [["size", "Cỡ quạt (60/80/92/120/150/172)", 120], ["screw", "Lỗ vít Ø", 4.5]] },
+  };
+  // quạt vuông chuẩn: cỡ → [khoảng cách lỗ vít, đường kính khoét]
+  const FAN = { 60: [50, 57], 80: [71.5, 76], 92: [82.5, 88], 120: [105, 114], 150: [124.5, 140], 172: [162, 165] };
+  const PANEL_KEYS = { than: "Thân", hau: "Hậu", hong: "Hông", noc: "Nóc", day: "Đáy", canh: "Cánh cửa", tam: "Tấm lắp thiết bị" };
+  function cabDefault() {
+    return { name: "Tủ điện 1", W: 600, H: 800, D: 250, T: 1.2, material: M.materials[0].name, qty: 1, body: "lien",
+      f: 20, fr: 20, fc: 25, door: true, fd: 15, gap: 2, lock: 22, lockSide: "phai", top: true, bottom: true,
+      plate: true, plateMargin: 60, fp: 15, plateHole: 8, feats: [] };
+  }
+  let cab = null;
+  function cabLoad() { try { cab = Object.assign(cabDefault(), JSON.parse(localStorage.getItem(CAB_STORE) || "null") || {}); } catch (e) { cab = cabDefault(); } if (!Array.isArray(cab.feats)) cab.feats = []; }
+  function cabSave() { try { localStorage.setItem(CAB_STORE, JSON.stringify(cab)); } catch (e) { } }
+  function cabApplyStd(s) {
+    const keep = { name: cab.name, material: cab.material, qty: cab.qty };
+    cab = Object.assign(cabDefault(), keep, { W: s.W, H: s.H, D: s.D, T: s.T, name: s.n.replace(/^Tủ (nhỏ |đứng )?/, "Tủ ") });
+    cab.feats = s.feats.map(f => { const o = Object.assign({ f: 0, x: null, y: null }, f); for (const [k, , d] of FEAT[f.t].f) if (o[k] == null) o[k] = d; return o; });
+    cabSave();
+  }
+  const DENS = n => /inox/i.test(n) ? 7.93 : /nhôm|nhom/i.test(n) ? 2.68 : 7.85;
+  const ascii = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^\x20-\x7e]/g, "");
+
+  // các tấm của tủ (kích thước ngoài, mm). segX/segY: các cạnh theo hai chiều (0 = bỏ mép), flX: đoạn X nào là mặt (có mép theo chiều Y)
+  function cabPanels(c) {
+    const P = [], T = c.T;
+    const add = (key, name, qty, segX, segY, flX, holes, note, faces) => P.push({ key, name, qty, segX, segY, flX, holes: holes || [], note: note || "", faces: faces || null });
+    if (c.body === "lien") add("than", "Thân (hông + hậu + hông)", 1, [c.fr, c.D, c.W, c.D, c.fr], [c.f, c.H, c.f], [0, 1, 1, 1, 0], [], "Chấn mép trên / dưới từng mặt trước, rồi 4 đường dọc", ["Mặt 1 (hông)", "Mặt 2 (hậu)", "Mặt 3 (hông)"]);
+    else {
+      add("hau", "Hậu", 1, [c.f, c.W, c.f], [c.f, c.H, c.f], [0, 1, 0]);
+      add("hong", "Hông (trái, phải)", 2, [c.fr, c.D, c.f], [c.f, c.H, c.f], [0, 1, 0], [], "Mép trước " + c.fr + ", mép sau " + c.f);
+    }
+    const cw = c.W + 2 * T + 1, cd = c.D + 2 * T + 1;
+    if (c.top) add("noc", "Nóc", 1, [c.fc, cw, c.fc], [c.fc, cd, c.fc], [0, 1, 0], [], "Chụp ngoài thân, hở 0.5 mm mỗi bên");
+    if (c.bottom) add("day", "Đáy", 1, [c.fc, cw, c.fc], [c.fc, cd, c.fc], [0, 1, 0]);
+    if (c.door) {
+      const dw = c.W - 2 * c.gap, dh = c.H - 2 * c.gap, hl = [];
+      if (c.lock > 0) hl.push({ t: "tron", x: c.lockSide === "trai" ? 40 : dw - 40, y: dh / 2, d: c.lock });
+      add("canh", "Cánh cửa", 1, [c.fd, dw, c.fd], [c.fd, dh, c.fd], [0, 1, 0], hl, c.lock > 0 ? `Lỗ khoá Ø${c.lock} cách mép ${c.lockSide === "trai" ? "trái" : "phải"} 40` : "");
+    }
+    if (c.plate) {
+      const pw = c.W - 2 * c.plateMargin, ph = c.H - 2 * c.plateMargin, e = 20, hl = [];
+      if (c.plateHole > 0) for (const x of [e, pw - e]) for (const y of [e, ph - e]) hl.push({ t: "tron", x, y, d: c.plateHole });
+      add("tam", "Tấm lắp thiết bị", 1, [c.fp, pw, c.fp], [c.fp, ph, c.fp], [0, 1, 0], hl);
+    }
+    return P;
+  }
+  // trải phẳng một chiều: dùng đúng cách tính phôi của phần chấn (hệ số K, bán kính theo dao / cối tự chọn)
+  function flat1D(segs, c) {
+    if (segs.length < 2) return { len: segs[0] || 0, lines: [], arcs: [], warn: [], part: null };
+    const p = B.part("x", segs.slice(), segs.slice(1).map(() => B.bend(90, true)), { thickness: c.T, material: c.material, width: 500, punchAuto: true, dieAuto: true });
+    pickTools(p);
+    const L = B.layout(p, M);
+    return { len: L.flatLength, lines: L.bendLines.slice(), arcs: L.arcLength.slice(), warn: L.warnings.slice(), part: p };
+  }
+  // hình cắt của một lỗ (toạ độ mặt: gốc = góc dưới trái mặt, nhìn từ ngoài): danh sách {c: tròn} hoặc {p: đường kín gồm đoạn thẳng / cung}
+  function featShapes(ft) {
+    const S = [], slot = (cx, cy, L, w, rot) => {
+      const r = w / 2, a = Math.max(0, L / 2 - r);
+      if (a <= 1e-6) { S.push({ c: [cx, cy, r] }); return; }
+      if (+rot === 90) S.push({ p: [{ l: [cx + r, cy - a, cx + r, cy + a] }, { a: [cx, cy + a, r, 0, 180] }, { l: [cx - r, cy + a, cx - r, cy - a] }, { a: [cx, cy - a, r, 180, 360] }] });
+      else S.push({ p: [{ l: [cx - a, cy - r, cx + a, cy - r] }, { a: [cx + a, cy, r, 270, 450] }, { l: [cx + a, cy + r, cx - a, cy + r] }, { a: [cx - a, cy, r, 90, 270] }] });
+    };
+    const rect = (cx, cy, w, h, r) => {
+      r = Math.max(0, Math.min(r || 0, w / 2, h / 2)); const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+      if (r <= 1e-6) { S.push({ p: [{ l: [x0, y0, x1, y0] }, { l: [x1, y0, x1, y1] }, { l: [x1, y1, x0, y1] }, { l: [x0, y1, x0, y0] }] }); return; }
+      S.push({ p: [{ l: [x0 + r, y0, x1 - r, y0] }, { a: [x1 - r, y0 + r, r, 270, 360] }, { l: [x1, y0 + r, x1, y1 - r] }, { a: [x1 - r, y1 - r, r, 0, 90] }, { l: [x1 - r, y1, x0 + r, y1] }, { a: [x0 + r, y1 - r, r, 90, 180] }, { l: [x0, y1 - r, x0, y0 + r] }, { a: [x0 + r, y0 + r, r, 180, 270] }] });
+    };
+    const x = ft.x, y = ft.y;
+    if (ft.t === "tron") S.push({ c: [x, y, ft.d / 2] });
+    else if (ft.t === "ovan") slot(x, y, ft.L, ft.w, ft.rot);
+    else if (ft.t === "chunhat") rect(x, y, ft.w, ft.h, ft.r);
+    else if (ft.t === "thonggio") {
+      const nx = Math.max(1, Math.round(ft.nx)), ny = Math.max(1, Math.round(ft.ny));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) slot(x + (i - (nx - 1) / 2) * ft.px, y + (j - (ny - 1) / 2) * ft.py, ft.L, ft.w, ft.rot);
+    } else if (ft.t === "luoi") {
+      const p = Math.max(ft.d + 1, ft.pitch), r = ft.d / 2, dy = p * Math.sqrt(3) / 2;
+      const nr = Math.max(1, Math.floor((ft.h - ft.d) / dy) + 1);
+      for (let j = 0; j < nr; j++) {
+        const off = j % 2 ? p / 2 : 0, nc = Math.max(1, Math.floor((ft.w - ft.d - off) / p) + 1), x0 = x - (ft.w - ft.d) / 2 + off;
+        for (let i = 0; i < nc; i++) S.push({ c: [x0 + i * p, y - (nr - 1) * dy / 2 + j * dy, r] });
+      }
+    } else if (ft.t === "quat") {
+      const fan = FAN[ft.size] || [ft.size * 0.875, ft.size * 0.95], h = fan[0] / 2;
+      S.push({ c: [x, y, fan[1] / 2] });
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) S.push({ c: [x + sx * h, y + sy * h, (ft.screw || 4.5) / 2] });
+    }
+    return S;
+  }
+  function featBox(ft) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const g = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+    for (const s of featShapes(ft)) {
+      if (s.c) { g(s.c[0] - s.c[2], s.c[1] - s.c[2]); g(s.c[0] + s.c[2], s.c[1] + s.c[2]); }
+      else for (const e of s.p) { if (e.l) { g(e.l[0], e.l[1]); g(e.l[2], e.l[3]); } else { g(e.a[0] - e.a[2], e.a[1] - e.a[2]); g(e.a[0] + e.a[2], e.a[1] + e.a[2]); } }
+    }
+    return { x0, x1, y0, y1 };
+  }
+  function featText(ft) {
+    const k = { tron: `Ø${ft.d}`, ovan: `${ft.L}×${ft.w}${+ft.rot === 90 ? " dọc" : ""}`, chunhat: `${ft.w}×${ft.h}${ft.r ? " R" + ft.r : ""}`, thonggio: `${ft.nx}×${ft.ny} rãnh ${ft.L}×${ft.w}`, luoi: `Ø${ft.d} bước ${ft.pitch}, vùng ${ft.w}×${ft.h}`, quat: `quạt ${ft.size}` }[ft.t] || "";
+    return `${FEAT[ft.t].n} ${k}`;
+  }
+
+  function panelFlat(pn, c) {
+    const keepX = pn.segX.map((v, i) => v > 0 || (i > 0 && i < pn.segX.length - 1));
+    const segX = pn.segX.filter((v, i) => keepX[i]), flX = pn.flX.filter((v, i) => keepX[i]);
+    const segY = pn.segY.filter((v, i) => v > 0 || (i > 0 && i < pn.segY.length - 1));
+    const X = flat1D(segX, c), Y = flat1D(segY, c);
+    const Lx = X.len, Ly = Y.len, n = segX.length;
+    const hasLo = segY.length >= 2 && pn.segY[0] > 0, hasHi = segY.length >= 2 && pn.segY[pn.segY.length - 1] > 0;
+    let c0 = 0, c1 = Ly;
+    if (hasLo) c0 = Y.lines[0] + Y.arcs[0] / 2;
+    if (hasHi) { const k = Y.lines.length - 1; c1 = Y.lines[k] - Y.arcs[k] / 2; }
+    const sStart = k => k === 0 ? 0 : X.lines[k - 1] + X.arcs[k - 1] / 2, sEnd = k => k === n - 1 ? Lx : X.lines[k] - X.arcs[k] / 2;
+    const iv = []; for (let k = 0; k < n; k++) if (flX[k]) iv.push([sStart(k), sEnd(k)]);
+    const pts = [[0, c0]];
+    if (hasLo) for (const [a, b] of iv) pts.push([a, c0], [a, 0], [b, 0], [b, c0]);
+    pts.push([Lx, c0], [Lx, c1]);
+    if (hasHi) for (const [a, b] of iv.slice().reverse()) pts.push([b, c1], [b, Ly], [a, Ly], [a, c1]);
+    pts.push([0, c1]);
+    const out = [];
+    for (const q of pts) { const l = out[out.length - 1]; if (!l || Math.abs(l[0] - q[0]) > 1e-6 || Math.abs(l[1] - q[1]) > 1e-6) out.push(q); }
+    if (out.length > 1 && Math.abs(out[0][0] - out[out.length - 1][0]) < 1e-6 && Math.abs(out[0][1] - out[out.length - 1][1]) < 1e-6) out.pop();
+    const bends = [];
+    X.lines.forEach((x, j) => { const fl = flX[j] && flX[j + 1]; bends.push({ x1: x, y1: fl && hasLo ? 0 : c0, x2: x, y2: fl && hasHi ? Ly : c1 }); });
+    if (segY.length >= 2) Y.lines.forEach(y => { for (const [a, b] of iv) bends.push({ x1: a, y1: y, x2: b, y2: y }); });
+    // các mặt: vùng phẳng trên phôi + ánh xạ toạ độ mặt (kích thước ngoài) → phôi, giữ đúng tâm mặt
+    const ky = hasLo ? 1 : 0, faceH = segY[ky] || Ly;
+    const yMid = segY.length >= 2 ? (hasLo && hasHi ? (Y.lines[0] + Y.lines[1]) / 2 : hasLo ? (Y.lines[0] + Ly) / 2 : Y.lines[0] / 2) : Ly / 2;
+    const faces = [];
+    for (let k = 0; k < n; k++) if (flX[k]) {
+      const xm = k === 0 ? (n > 1 ? X.lines[0] / 2 : Lx / 2) : k === n - 1 ? (X.lines[k - 1] + Lx) / 2 : (X.lines[k - 1] + X.lines[k]) / 2;
+      faces.push({ k, w: segX[k], h: faceH, x0: sStart(k), x1: sEnd(k), y0: c0, y1: c1, xm, ym: yMid });
+    }
+    const cuts = [], warn = X.warn.concat(Y.warn);
+    const place = (ft, fi) => {
+      const F0 = faces[Math.min(fi || 0, faces.length - 1)]; if (!F0) return;
+      const f = Object.assign({}, ft); if (f.x == null) f.x = F0.w / 2; if (f.y == null) f.y = F0.h / 2;
+      const dx = F0.xm - F0.w / 2, dy = F0.ym - F0.h / 2, mv = (x, y) => [x + dx, y + dy];
+      const bx = featBox(f), m = Math.max(c.T, 2);
+      if (bx.x0 + dx < F0.x0 + m || bx.x1 + dx > F0.x1 - m || bx.y0 + dy < F0.y0 + m || bx.y1 + dy > F0.y1 - m) warn.push(`${featText(f)} lấn vào vùng chấn / mép tấm`);
+      for (const s of featShapes(f)) {
+        if (s.c) { const [x, y] = mv(s.c[0], s.c[1]); cuts.push({ c: [x, y, s.c[2]] }); }
+        else cuts.push({ p: s.p.map(e => e.l ? { l: mv(e.l[0], e.l[1]).concat(mv(e.l[2], e.l[3])) } : { a: mv(e.a[0], e.a[1]).concat([e.a[2], e.a[3], e.a[4]]) }) });
+      }
+    };
+    for (const h of pn.holes) place(h, 0);
+    for (const ft of c.feats || []) {
+      if (ft.p === pn.key) place(ft, ft.f || 0);
+      // lỗ đặt trên thân liền khi chuyển sang thân rời: mặt 2 → hậu, mặt 1 / 3 → hông
+      else if (ft.p === "than" && pn.key === "hau" && (ft.f || 0) === 1) place(ft, 0);
+      else if (ft.p === "than" && pn.key === "hong" && (ft.f || 0) !== 1) place(ft, 0);
+    }
+    return { Lx, Ly, outline: out, bends, cuts, faces, X, Y, segX, segY, warn };
+  }
+  function cabCalc() { return cabPanels(cab).map(pn => Object.assign(pn, { flat: panelFlat(pn, cab) })); }
+
+  function cutPath(s, X, Y, k) {
+    const pts = [];
+    for (const e of s.p) {
+      if (e.l) pts.push([e.l[0], e.l[1]], [e.l[2], e.l[3]]);
+      else { const [cx, cy, r, a0, a1] = e.a; for (let i = 0; i <= 8; i++) { const a = (a0 + (a1 - a0) * i / 8) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } }
+    }
+    return pts.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join("") + "Z";
+  }
+  function flatSvg(fl, w = 260, h = 170) {
+    const s = Math.min((w - 20) / Math.max(1, fl.Lx), (h - 30) / Math.max(1, fl.Ly)), ox = (w - fl.Lx * s) / 2, oy = 8 + (h - 30 - fl.Ly * s) / 2;
+    const X = x => (ox + x * s).toFixed(1), Y = y => (oy + (fl.Ly - y) * s).toFixed(1);
+    let o = `<path d="${fl.outline.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join("")}Z" fill="var(--sheet)" fill-opacity=".8" stroke="var(--fg)" stroke-width=".8"/>`;
+    for (const b of fl.bends) o += `<line x1="${X(b.x1)}" y1="${Y(b.y1)}" x2="${X(b.x2)}" y2="${Y(b.y2)}" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1"/>`;
+    for (const c of fl.cuts) o += c.c ? `<circle cx="${X(c.c[0])}" cy="${Y(c.c[1])}" r="${Math.max(0.6, c.c[2] * s).toFixed(2)}" fill="var(--panel)" stroke="var(--fg)" stroke-width=".5"/>` : `<path d="${cutPath(c, X, Y)}" fill="var(--panel)" stroke="var(--fg)" stroke-width=".5"/>`;
+    o += `<text x="${w / 2}" y="${h - 6}" text-anchor="middle" font-size="11" fill="var(--fg)">${F(fl.Lx, 1)} × ${F(fl.Ly, 1)}</text>`;
+    return `<svg viewBox="0 0 ${w} ${h}">${o}</svg>`;
+  }
+
+  // DXF R12 (ASCII, mm): lớp CUT = đường cắt (ngoài + lỗ), BEND = đường chấn (không cắt), TEXT = tên tấm. Nhìn từ mặt ngoài tủ, mép gấp vào trong.
+  function dxfOf(items) {
+    const o = [];
+    const P = (...a) => { for (let i = 0; i < a.length; i += 2) o.push(String(a[i]), String(a[i + 1])); };
+    const N = v => (Math.round(v * 1000) / 1000).toString();
+    P(0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1009", 9, "$INSUNITS", 70, 4, 9, "$MEASUREMENT", 70, 1, 0, "ENDSEC");
+    P(0, "SECTION", 2, "TABLES");
+    P(0, "TABLE", 2, "LTYPE", 70, 2);
+    P(0, "LTYPE", 2, "CONTINUOUS", 70, 0, 3, "Solid line", 72, 65, 73, 0, 40, 0);
+    P(0, "LTYPE", 2, "DASHED", 70, 0, 3, "Dashed", 72, 65, 73, 2, 40, 9, 49, 6, 49, -3);
+    P(0, "ENDTAB");
+    P(0, "TABLE", 2, "LAYER", 70, 3);
+    P(0, "LAYER", 2, "CUT", 70, 0, 62, 7, 6, "CONTINUOUS");
+    P(0, "LAYER", 2, "BEND", 70, 0, 62, 3, 6, "DASHED");
+    P(0, "LAYER", 2, "TEXT", 70, 0, 62, 8, 6, "CONTINUOUS");
+    P(0, "ENDTAB", 0, "ENDSEC");
+    P(0, "SECTION", 2, "ENTITIES");
+    for (const it of items) {
+      const fl = it.flat, dx = it.dx || 0, dy = it.dy || 0;
+      const line = (lay, x1, y1, x2, y2) => P(0, "LINE", 8, lay, 10, N(x1 + dx), 20, N(y1 + dy), 30, 0, 11, N(x2 + dx), 21, N(y2 + dy), 31, 0);
+      fl.outline.forEach((p, i) => { const q = fl.outline[(i + 1) % fl.outline.length]; line("CUT", p[0], p[1], q[0], q[1]); });
+      for (const s of fl.cuts) {
+        if (s.c) P(0, "CIRCLE", 8, "CUT", 10, N(s.c[0] + dx), 20, N(s.c[1] + dy), 30, 0, 40, N(s.c[2]));
+        else for (const e of s.p) {
+          if (e.l) line("CUT", e.l[0], e.l[1], e.l[2], e.l[3]);
+          else P(0, "ARC", 8, "CUT", 10, N(e.a[0] + dx), 20, N(e.a[1] + dy), 30, 0, 40, N(e.a[2]), 50, N(((e.a[3] % 360) + 360) % 360), 51, N(((e.a[4] % 360) + 360) % 360));
+        }
+      }
+      for (const b of fl.bends) line("BEND", b.x1, b.y1, b.x2, b.y2);
+      if (it.label) P(0, "TEXT", 8, "TEXT", 10, N(dx), 20, N(dy - 20), 30, 0, 40, 10, 1, ascii(it.label));
+    }
+    P(0, "ENDSEC", 0, "EOF");
+    return o.join("\r\n") + "\r\n";
+  }
+  function saveText(name, text, mime) {
+    if (HOST) { HOST.postMessage({ type: "saveFile", name, text }); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([mime === "text/csv" ? "\ufeff" + text : text], { type: mime || "application/dxf" }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const cabFile = s => ascii(cab.name + (s ? " - " + s : "")).replace(/[\\/:*?"<>|]/g, "_").trim() || "tu-dien";
+  const cabLabel = pn => pn.name + " x" + pn.qty * cab.qty + "  " + F(pn.flat.Lx, 1) + "x" + F(pn.flat.Ly, 1) + "  T" + cab.T + " " + cab.material;
+  function cabDxfAll(list) {
+    let x = 0; const items = [];
+    for (const pn of list) { items.push({ flat: pn.flat, dx: x, dy: 0, label: cabLabel(pn) }); x += pn.flat.Lx + 60; }
+    saveText(cabFile("tat ca tam") + ".dxf", dxfOf(items));
+  }
+  function cabCsv(list) {
+    const d = DENS(cab.material), rows = [["Tấm", "Số lượng", "Phôi dài (mm)", "Phôi rộng (mm)", "Dày (mm)", "Vật liệu", "Kg / tấm", "Số lỗ cắt", "Dao", "Cối", "Ghi chú"]];
+    for (const pn of list) {
+      const f = pn.flat, kg = f.Lx * f.Ly * cab.T * d / 1e6, pp = f.X.part || f.Y.part;
+      rows.push([pn.name, pn.qty * cab.qty, F(f.Lx, 2), F(f.Ly, 2), cab.T, cab.material, F(kg, 2), f.cuts.length, pp ? pp.punch : "", pp ? pp.die : "", pn.note]);
+    }
+    saveText(cabFile("bang ke") + ".csv", rows.map(r => r.map(v => { const s = String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\r\n"), "text/csv");
+  }
+  // mỗi tấm thành chương trình chấn trong Thư viện: "(mép)" = mép trên / dưới, "(dọc)" = các đường chấn dọc
+  function cabToLib(list) {
+    let n = 0, last = null;
+    for (const pn of list) {
+      const f = pn.flat;
+      const mk = (segs, width, tag) => {
+        if (segs.length < 2) return;
+        const p = B.part(cab.name + " - " + pn.name + tag, segs.slice(), segs.slice(1).map(() => B.bend(90, true)), { thickness: cab.T, material: cab.material, width: Math.round(width) });
+        const g = newProg(p, p.name); lib.push(g); last = g; n++;
+      };
+      const faceW = Math.max(...f.faces.map(x => x.w), 1), faceH = f.faces.length ? f.faces[0].h : f.Ly;
+      if (f.segY.length >= 2) mk(f.segY, faceW, " (mép)");
+      mk(f.segX, faceH, f.segY.length >= 2 ? " (dọc)" : "");
+    }
+    if (last) { cur = last; recalc(true); }
+    save();
+    return n;
+  }
+
+  function featDialog(list, idx) {
+    const old = idx >= 0 ? cab.feats[idx] : null;
+    const ft = old ? clone(old) : { p: list[0] ? list[0].key : "than", f: 0, t: "tron", x: null, y: null };
+    for (const k in FEAT) for (const [p, , d] of FEAT[k].f) if (ft[p] == null) ft[p] = d;
+    const draw = () => {
+      const pn = list.find(p => p.key === ft.p) || list[0], faces = pn ? pn.faces || [] : [], fc = pn && pn.flat.faces[Math.min(ft.f || 0, pn.flat.faces.length - 1)];
+      modal(`<h2>${old ? "Sửa" : "Thêm"} lỗ / khoét</h2>
+        <div class="form">
+          <span>Tấm</span><select id="fP">${list.map(p => `<option value="${p.key}" ${p.key === ft.p ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+          ${faces && faces.length > 1 ? `<span>Mặt</span><select id="fF">${faces.map((n, i) => `<option value="${i}" ${i === (ft.f || 0) ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
+          <span>Kiểu</span><select id="fT">${Object.keys(FEAT).map(k => `<option value="${k}" ${k === ft.t ? "selected" : ""}>${FEAT[k].n}</option>`).join("")}</select>
+          ${FEAT[ft.t].f.map(([k, t]) => k === "size" ? `<span>${t.replace(/ \(.*/, "")}</span><select data-f="size">${Object.keys(FAN).map(z => `<option ${+z === +ft.size ? "selected" : ""}>${z}</option>`).join("")}</select>` : k === "rot" ? `<span>Hướng</span><select data-f="rot"><option value="0" ${+ft.rot === 90 ? "" : "selected"}>Ngang</option><option value="90" ${+ft.rot === 90 ? "selected" : ""}>Dọc</option></select>` : `<span>${t}</span><input type="number" step="0.5" data-f="${k}" value="${ft[k]}" ${k === "d" && ft.t === "tron" ? 'list="glands"' : ""}>`).join("")}
+          <span title="Đo từ mép trái mặt (kích thước ngoài, nhìn từ ngoài tủ) tới tâm lỗ. Để trống = giữa">Tâm X ⓘ</span><input type="number" step="0.5" id="fX" placeholder="giữa${fc ? " = " + F(fc.w / 2, 1) : ""}" value="${ft.x == null ? "" : ft.x}">
+          <span title="Đo từ mép dưới mặt tới tâm lỗ. Để trống = giữa">Tâm Y ⓘ</span><input type="number" step="0.5" id="fY" placeholder="giữa${fc ? " = " + F(fc.h / 2, 1) : ""}" value="${ft.y == null ? "" : ft.y}">
+        </div>
+        <datalist id="glands"><option value="12.5">M12</option><option value="16.5">M16</option><option value="20.5">M20</option><option value="25.5">M25</option><option value="32.5">M32</option><option value="40.5">M40</option><option value="50.5">M50</option><option value="22.5">Nút nhấn / đèn Ø22</option></datalist>
+        <div class="muted small">Mặt ${fc ? F(fc.w, 1) + " × " + F(fc.h, 1) : ""} mm, gốc ở góc dưới trái nhìn từ ngoài tủ. Lỗ ốc siết cáp: gõ Ø hoặc chọn M16, M20…</div>
+        <div class="row" style="justify-content:flex-end">${old ? '<button class="btn" id="fDel">Xoá</button>' : ""}<button class="btn" id="mNo">Huỷ</button><button class="btn pri" id="mYes">${old ? "Lưu" : "Thêm"}</button></div>`);
+      const read = () => {
+        ft.p = $("fP").value; if ($("fF")) ft.f = +$("fF").value; ft.t = $("fT").value;
+        $("modal").querySelectorAll("[data-f]").forEach(el => { ft[el.dataset.f] = parseFloat(el.value) || 0; });
+        ft.x = $("fX").value === "" ? null : parseFloat($("fX").value); ft.y = $("fY").value === "" ? null : parseFloat($("fY").value);
+      };
+      $("fP").onchange = () => { read(); ft.f = 0; draw(); };
+      $("fT").onchange = () => { read(); draw(); };
+      if ($("fF")) $("fF").onchange = () => { read(); draw(); };
+      $("mNo").onclick = closeModal;
+      if (old) $("fDel").onclick = () => { cab.feats.splice(idx, 1); cabSave(); closeModal(); renderCab(); };
+      $("mYes").onclick = () => {
+        read();
+        const keep = { p: ft.p, f: ft.f || 0, t: ft.t, x: ft.x, y: ft.y }; for (const [k] of FEAT[ft.t].f) keep[k] = ft[k];
+        if (old) cab.feats[idx] = keep; else cab.feats.push(keep);
+        cabSave(); closeModal(); renderCab();
+      };
+    };
+    draw();
+  }
+
+  function renderCab() {
+    if (!cab) cabLoad();
+    header();
+    let list = [];
+    try { list = cabCalc(); } catch (e) { console.error(e); list = []; }
+    actions([
+      { ic: "⤓", t: "DXF tất cả", tip: "Một file DXF, các tấm xếp hàng ngang (lớp CUT cắt, BEND đường chấn)", dis: !list.length, fn: () => cabDxfAll(list) },
+      { ic: "▤", t: "Bảng kê", tip: "Bảng kê tấm (CSV, mở bằng Excel)", dis: !list.length, fn: () => cabCsv(list) },
+      { ic: "＋", t: "Tạo CT chấn", tip: "Thêm chương trình chấn của từng tấm vào Thư viện", dis: !list.length, fn: () => { const n = cabToLib(list); modal(`<h2>Đã thêm ${n} chương trình chấn vào Thư viện</h2><p class="muted">Mỗi tấm có chương trình "(mép)" cho mép trên / dưới và "(dọc)" cho các đường chấn dọc. Chấn mép trước, dọc sau.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Ở lại</button><button class="btn pri" id="mYes">Mở Thư viện</button></div>`); $("mNo").onclick = closeModal; $("mYes").onclick = () => { closeModal(); go("lib"); }; } },
+      "|",
+      { ic: "◫", t: "Thêm lỗ", tip: "Lỗ tròn, ovan, chữ nhật, thông gió, lưới, quạt", dis: !list.length, fn: () => featDialog(list, -1) },
+      { ic: "↶", t: "Mặc định", fn: () => { cab = cabDefault(); cabSave(); renderCab(); } },
+    ]);
+    const num = (k, t, step = 1, tip) => `<span${tip ? ` title="${esc(tip)}"` : ""}>${t}${tip ? " ⓘ" : ""}</span><input type="number" step="${step}" data-c="${k}" value="${cab[k]}">`;
+    const chk = (k, t) => `<label class="small row" style="grid-column:1/-1"><input type="checkbox" data-c="${k}" ${cab[k] ? "checked" : ""}> ${t}</label>`;
+    const wt = list.reduce((s, pn) => s + pn.flat.Lx * pn.flat.Ly * cab.T * DENS(cab.material) / 1e6 * pn.qty, 0) * cab.qty;
+    const featsOf = key => cab.feats.map((f, i) => [f, i]).filter(([f]) => f.p === key);
+    $("cabBody").innerHTML = `
+      <div class="cabform">
+        <fieldset><legend>Mẫu tiêu chuẩn</legend><div class="form"><span>Chọn mẫu</span><select id="cStd"><option value="">— chọn để điền nhanh —</option>${CAB_STD.map((s, i) => `<option value="${i}">${esc(s.n)} · ${s.T} mm</option>`).join("")}</select></div>
+          <div class="muted small" style="margin-top:4px">Điền kích thước, độ dày, lỗ cáp ở đáy, quạt và thông gió hay dùng. Sửa tiếp bên dưới.</div></fieldset>
+        <fieldset><legend>Tủ</legend><div class="form">
+          <span>Tên</span><input data-c="name" value="${esc(cab.name)}">
+          ${num("W", "Rộng (mm)")}${num("H", "Cao (mm)")}${num("D", "Sâu (mm)")}
+          ${num("T", "Dày tôn (mm)", 0.1)}
+          <span>Vật liệu</span><select data-c="material">${M.materials.map(m => `<option ${m.name === cab.material ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>
+          ${num("qty", "Số bộ")}
+          <span>Thân tủ</span><select data-c="body"><option value="lien" ${cab.body === "lien" ? "selected" : ""}>Liền 1 tấm (hông + hậu + hông)</option><option value="roi" ${cab.body === "roi" ? "selected" : ""}>Rời (hậu + 2 hông)</option></select>
+          ${num("f", "Mép trên / dưới thân", 1, "Mép gấp vào trong ở đỉnh và đáy thân, để bắt nóc / đáy. 0 = không có")}
+          ${num("fr", "Mép trước thân", 1, "Mép gấp vào ở mặt trước, để cánh cửa đóng vào. 0 = không có")}
+        </div></fieldset>
+        <fieldset><legend>Tấm kèm theo</legend><div class="form">
+          ${chk("top", "Nóc")}${chk("bottom", "Đáy")}${num("fc", "Mép nóc / đáy", 1, "Nóc / đáy chụp ngoài thân, mép gấp xuống")}
+          ${chk("door", "Cánh cửa")}${num("fd", "Mép cánh")}${num("gap", "Khe hở cánh mỗi bên", 0.5)}${num("lock", "Lỗ khoá Ø (0 = không)")}
+          <span>Bên khoá</span><select data-c="lockSide"><option value="phai" ${cab.lockSide !== "trai" ? "selected" : ""}>Phải</option><option value="trai" ${cab.lockSide === "trai" ? "selected" : ""}>Trái</option></select>
+          ${chk("plate", "Tấm lắp thiết bị")}${num("plateMargin", "Cách thành tủ", 1, "Tấm lắp nhỏ hơn tủ mỗi bên bằng số này")}${num("fp", "Mép tấm lắp")}${num("plateHole", "Lỗ bắt góc Ø (0 = không)")}
+        </div></fieldset>
+        <div class="muted small">Tổng ${list.reduce((s, p) => s + p.qty, 0) * cab.qty} tấm, khoảng ${F(wt, 1)} kg. Phôi tính theo hệ số K và dao / cối tự chọn như phần chấn. Hình và DXF nhìn từ mặt ngoài tủ, mép gấp vào trong.</div>
+      </div>
+      <div class="cabpanels">${list.map((pn, i) => `<div class="card cabp">
+          ${flatSvg(pn.flat)}
+          <b>${esc(pn.name)} × ${pn.qty * cab.qty}</b>
+          <span class="muted small">Phôi ${F(pn.flat.Lx, 2)} × ${F(pn.flat.Ly, 2)} mm · cạnh ${pn.flat.segX.join(" / ")}${pn.flat.segY.length > 1 ? " | " + pn.flat.segY.join(" / ") : ""}</span>
+          ${pn.note ? `<span class="muted small">${esc(pn.note)}</span>` : ""}
+          ${featsOf(pn.key).map(([f, j]) => `<button class="featrow" data-fe="${j}">✎ ${esc(featText(f))}${pn.faces && pn.faces.length > 1 ? " · " + esc(pn.faces[f.f || 0] || "") : ""}${f.x != null || f.y != null ? ` · tâm ${f.x == null ? "giữa" : f.x}, ${f.y == null ? "giữa" : f.y}` : ""}</button>`).join("")}
+          ${pn.flat.warn.map(w => `<span class="small" style="color:var(--bad)">⚠ ${esc(w)}</span>`).join("")}
+          <div class="row"><button class="btn" data-add="${pn.key}">◫ Thêm lỗ</button><button class="btn" data-dxf="${i}">⤓ DXF</button></div>
+        </div>`).join("")}</div>`;
+    $("cStd").onchange = () => { const s = CAB_STD[+$("cStd").value]; if (s) { cabApplyStd(s); renderCab(); } };
+    $("cabBody").querySelectorAll("[data-c]").forEach(el => el.onchange = () => {
+      const k = el.dataset.c;
+      cab[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Math.max(0, parseFloat(el.value) || 0) : el.value;
+      if (k === "T" && cab.T <= 0) cab.T = 1;
+      cabSave(); renderCab();
+    });
+    $("cabBody").querySelectorAll("[data-fe]").forEach(b => b.onclick = () => featDialog(list, +b.dataset.fe));
+    $("cabBody").querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const L2 = list.slice().sort((a, c) => (a.key === b.dataset.add ? -1 : c.key === b.dataset.add ? 1 : 0)); featDialog(L2, -1); });
+    $("cabBody").querySelectorAll("[data-dxf]").forEach(b => b.onclick = () => { const pn = list[+b.dataset.dxf]; saveText(cabFile(ascii(pn.name)) + ".dxf", dxfOf([{ flat: pn.flat, label: cabLabel(pn) }])); });
+  }
+  window.__cab = { panels: () => cabCalc(), dxf: items => dxfOf(items), std: CAB_STD, set: o => { if (!cab) cabLoad(); Object.assign(cab, o); }, applyStd: i => { if (!cab) cabLoad(); cabApplyStd(CAB_STD[i]); } };
 
   // ------------------------------------------------------------ khởi động
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dataset.go));

@@ -185,6 +185,15 @@ pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:
 .mstep.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 
 /* cài đặt máy */
+.cab{overflow:auto;padding:12px;display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:12px;align-content:start}
+.cab fieldset{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:8px 10px;margin:0 0 10px}
+.cab legend{font-weight:600;font-size:13px;padding:0 4px}
+.cab .form input:not([type=checkbox]),.cab .form select{width:100%}
+.cab .form label.row{gap:6px;align-items:center}
+.cabpanels{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;align-content:start}
+.cabp svg{height:170px}
+.featrow{text-align:left;background:none;border:1px dashed var(--line);border-radius:5px;padding:4px 6px;font-size:12px}
+@media (max-width:760px){.cab{grid-template-columns:1fr}}
 .settings{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-content:start}
 .settings fieldset{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:8px 10px}
 .settings legend{font-weight:600;font-size:13px;padding:0 4px}
@@ -217,6 +226,7 @@ pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:
     <button data-go="model"><span class="ic">◩</span>Mô hình 3D</button>
     <button data-go="manual"><span class="ic">⌨</span>Nhập tay</button>
     <button data-go="run"><span class="ic">▶</span>Chạy</button>
+    <button data-go="cab"><span class="ic">▣</span>Tủ điện</button>
     <span class="sep"></span>
     <button data-go="settings"><span class="ic">⚙</span>Cài đặt máy</button>
   </nav>
@@ -277,6 +287,11 @@ pre{margin:0;background:var(--field);border:1px solid var(--line);border-radius:
     <!-- Nhập tay (kiểu bộ điều khiển số) -->
     <section class="scr" id="scr-manual" hidden>
       <div class="man" id="manBody"></div>
+    </section>
+
+    <!-- Tủ điện: tách tấm, trải phẳng, DXF cắt CNC -->
+    <section class="scr" id="scr-cab" hidden>
+      <div class="cab" id="cabBody"></div>
     </section>
 
     <!-- 5. Cài đặt máy -->
