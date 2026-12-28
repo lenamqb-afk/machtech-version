@@ -10,9 +10,9 @@
     "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/robot-1.0.78/Setup-MachTech-Robot-1.0.78.exe"
   },
   "chan": {
-    "version": "1.0.80",
-    "note": "Merge pull request #26 from lenamqb-afk/csv/chan",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.80/Setup-MachTech-Chan-1.0.80.exe"
+    "version": "1.0.101",
+    "note": "Chấn 1.0.34: mục Tủ điện (mẫu tiêu chuẩn, tách tấm, trải phẳng, lỗ tròn/ovan/chữ nhật/thông gió/lưới/quạt, DXF cắt CNC, bảng kê, tạo chương trình chấn)",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/chan-1.0.101/Setup-MachTech-Chan-1.0.101.exe"
   },
   "tien": {
     "version": "1.0.79",
