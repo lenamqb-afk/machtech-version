@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MachTech · Tạo key Khảo sát</title>
+<meta name="theme-color" content="#0f1720">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0f1720;--card:#17212c;--card2:#1e2a37;--line:#2a3846;--fg:#e8eef4;--muted:#8fa1b3;--acc:#ff8a1f;--ok:#2fc477;--bad:#ff5a5a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#ff8a1f,#ff5a1f);display:grid;place-items:center;font-weight:800;color:#fff;font-size:14px}
+header b{font-size:17px}header small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+main{padding:14px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px;font-family:inherit}
+input.ma{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:3px;text-transform:uppercase;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--card2);color:var(--fg);cursor:pointer}
+.btn.pri{background:var(--acc);color:#111}.btn.full{width:100%}.btn.sm{padding:7px 10px;font-size:13px}.btn.bad{background:#3a1717;color:#ff8d8d}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:16px;padding:8px 12px;font-size:14px;cursor:pointer}
+.chips button.act{background:var(--acc);color:#111;border-color:var(--acc)}
+.muted{color:var(--muted);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.key{font:600 15px/1.6 ui-monospace,Menlo,monospace;word-break:break-all;background:#0a0f14;border:1px solid var(--line);border-radius:10px;padding:12px;-webkit-user-select:all;user-select:all}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none}
+</style>
+</head>
+<body>
+<header><div class="logo">KS</div><div><b>Tạo key kích hoạt</b><small>MachTech Khảo sát · chỉ dành cho người bán</small></div></header>
+<main>
+ <div class="card" id="cKhoa"></div>
+ <div class="card" id="cTao" hidden>
+  <h2>🔑 Tạo key cho khách</h2>
+  <label>Mã máy khách gửi (8 ký tự)</label>
+  <input class="ma" id="ma" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="VD: K7M2QX9A">
+  <div class="muted" id="maMsg"></div>
+  <label>Tên khách / ghi chú</label>
+  <input id="khach" placeholder="VD: Anh Hùng – Đông Hà">
+  <label>Thời hạn</label>
+  <div class="chips" id="han"></div>
+  <input type="date" id="ngay" style="margin-top:8px" hidden>
+  <div class="muted" id="hanMsg" style="margin-top:6px"></div>
+  <div style="height:12px"></div>
+  <button class="btn pri full" id="tao">Tạo key</button>
+  <div id="kq"></div>
+ </div>
+ <div class="card" id="cLs" hidden><h2>📋 Key đã tạo trên máy này</h2><div id="ls"></div></div>
+ <p class="muted">Trang này không gửi dữ liệu đi đâu. Khóa bí mật và lịch sử chỉ lưu trên trình duyệt của máy này.</p>
+</main>
+<input type="file" id="f" accept=".json,application/json" hidden>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const toast = m => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t.h); t.h = setTimeout(() => t.style.display = 'none', 2600); };
+const APP_ID = 0x4B, B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', NGAY0 = Date.UTC(2026, 0, 1), K = 'mt_ks_khoa', KL = 'mt_ks_lichsu';
+// khóa công khai mà app Khảo sát 1.7.0 trở lên chấp nhận
+const PUB_APP = 'ZePr7H5AdKnf1r9rY1LmAFyESs7Yhoht18Afd3zKP_I';
+let khoa = null, han = 365;
+const lg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, ls = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { toast('Trình duyệt không cho lưu'); } };
+
+function b32Ma(s) { s = String(s || '').toUpperCase().replace(/[^A-Z2-9]/g, ''); let bits = 0, v = 0; const o = []; for (const ch of s) { const k = B32.indexOf(ch); if (k < 0) return null; v = (v << 5) | k; bits += 5; if (bits >= 8) { bits -= 8; o.push((v >> bits) & 255); } } return new Uint8Array(o); }
+function b32Ma_(bytes) { let bits = 0, v = 0, s = ''; for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; s += B32[(v >> bits) & 31]; } v &= (1 << bits) - 1; } if (bits > 0) s += B32[(v << (5 - bits)) & 31]; return s; }
+
+function veKhoa() {
+  const c = $('cKhoa');
+  if (!khoa) {
+    c.innerHTML = '<h2>🔐 Khóa bí mật</h2><p class="muted" style="margin-top:0">Nạp file <b>MachTech-KhaoSat-KHOA-BI-MAT.json</b> một lần trên máy này. Khóa chỉ lưu trên trình duyệt của máy, không gửi đi đâu.</p>' +
+      '<button class="btn pri full" onclick="$(\'f\').click()">📂 Nạp file khóa bí mật</button>' +
+      '<details style="margin-top:10px"><summary class="muted">Hoặc dán nội dung file</summary><textarea id="dan" rows="4" style="margin-top:8px;font:12px ui-monospace,monospace"></textarea><button class="btn full" style="margin-top:8px" onclick="napChu($(\'dan\').value)">Dùng khóa này</button></details>';
+    $('cTao').hidden = $('cLs').hidden = true; return;
+  }
+  const khop = khoa.jwk.x === PUB_APP;
+  c.innerHTML = '<h2>🔐 Khóa bí mật <span class="' + (khop ? 'ok' : 'bad') + '" style="font-size:13px;font-weight:500">' + (khop ? '✓ khớp app Khảo sát 1.7.0+' : '⚠ không khớp app') + '</span></h2>' +
+    '<div class="row"><span class="muted" style="flex:1">Đã nạp trên máy này.</span><button class="btn sm bad" onclick="xoaKhoa()">Xóa khỏi máy</button></div>' +
+    (khop ? '' : '<p class="bad" style="font-size:13px">Key tạo bằng khóa này sẽ không kích hoạt được app. Nạp đúng file khóa của Khảo sát.</p>');
+  $('cTao').hidden = $('cLs').hidden = false; veLs();
+}
+async function napChu(t) {
+  try { const j = JSON.parse(t), jwk = j.jwk || j; if (!jwk.d || jwk.crv !== 'P-256') throw 0;
+    await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    khoa = { jwk: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d } }; ls(K, JSON.stringify(khoa)); veKhoa(); toast('Đã nạp khóa');
+  } catch (e) { toast('File không phải khóa bí mật hợp lệ'); }
+}
+$('f').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => napChu(r.result); r.readAsText(f); };
+function xoaKhoa() { if (!confirm('Xóa khóa bí mật khỏi máy này? Muốn tạo key tiếp phải nạp lại file khóa.')) return; localStorage.removeItem(K); khoa = null; veKhoa(); }
+
+const HAN = [[30, '30 ngày'], [90, '3 tháng'], [180, '6 tháng'], [365, '1 năm'], [0, 'Vĩnh viễn'], [-1, 'Chọn ngày']];
+function veHan() {
+  $('han').innerHTML = HAN.map(([v, l]) => `<button class="${han === v ? 'act' : ''}" onclick="chonHan(${v})">${l}</button>`).join('');
+  $('ngay').hidden = han !== -1; const n = soNgay(); $('hanMsg').textContent = n === 65535 ? 'Dùng vĩnh viễn.' : n == null ? 'Chọn ngày hết hạn.' : 'Hết hạn cuối ngày ' + new Date(NGAY0 + n * 864e5).toLocaleDateString('vi-VN', { timeZone: 'UTC' }) + '.';
+}
+function chonHan(v) { han = v; if (v === -1 && !$('ngay').value) { const d = new Date(Date.now() + 365 * 864e5); $('ngay').value = d.toISOString().slice(0, 10); } veHan(); }
+$('ngay').onchange = veHan;
+function soNgay() { // số ngày tính từ 1/1/2026 tới ngày hết hạn (giờ Việt Nam); 65535 = vĩnh viễn
+  if (han === 0) return 65535;
+  let y, m, d;
+  if (han === -1) { if (!$('ngay').value) return null; [y, m, d] = $('ngay').value.split('-').map(Number); }
+  else { const t = new Date(Date.now() + 7 * 36e5 + han * 864e5); y = t.getUTCFullYear(); m = t.getUTCMonth() + 1; d = t.getUTCDate(); }
+  const n = Math.round((Date.UTC(y, m - 1, d) - NGAY0) / 864e5); return n >= 0 && n < 65535 ? n : null;
+}
+function maSach() { return $('ma').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+$('ma').oninput = () => { const m = maSach(), sai = m.replace(/[A-HJ-NP-Z2-9]/g, ''); $('maMsg').innerHTML = !m ? '' : sai ? '<span class="bad">Mã máy không có chữ ' + esc([...new Set(sai)].join(', ')) + ' (dễ nhầm I/1, O/0). Hỏi lại khách.</span>' : m.length !== 8 ? 'Mã máy gồm 8 ký tự (đang có ' + m.length + ').' : '<span class="ok">✓ Mã máy hợp lệ</span>'; };
+
+$('tao').onclick = async () => {
+  const ma = maSach(); if (!/^[A-HJ-NP-Z2-9]{8}$/.test(ma)) { toast('Kiểm tra lại mã máy 8 ký tự'); $('ma').focus(); return; }
+  const n = soNgay(); if (n == null) { toast('Chọn ngày hết hạn'); return; }
+  const mb = b32Ma(ma), du = new Uint8Array([APP_ID, mb[0], mb[1], mb[2], mb[3], mb[4], n >> 8, n & 255]);
+  const sk = await crypto.subtle.importKey('jwk', khoa.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const ky = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sk, du));
+  const pk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: khoa.jwk.x, y: khoa.jwk.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pk, ky, du))) { toast('Lỗi ký, thử lại'); return; }
+  const all = new Uint8Array(72); all.set(du); all.set(ky, 8);
+  const key = b32Ma_(all), hanChu = n === 65535 ? 'vĩnh viễn' : new Date(NGAY0 + n * 864e5).toLocaleDateString('vi-VN', { timeZone: 'UTC' });
+  const L = JSON.parse(lg(KL) || '[]'); L.unshift({ t: Date.now(), ma, khach: $('khach').value.trim(), han: hanChu, key }); ls(KL, JSON.stringify(L.slice(0, 300)));
+  $('kq').innerHTML = `<label>Key cho máy ${esc(ma)} · hạn ${esc(hanChu)}</label><div class="key" id="key">${key}</div><div class="row" style="margin-top:8px"><button class="btn pri" onclick="copy('${key}')">📋 Copy key</button><button class="btn" onclick="chiaSe('${key}','${esc(hanChu)}')">📤 Gửi</button></div><p class="muted">Khách mở app → 🔑 Bản quyền → dán key → Kích hoạt.</p>`;
+  veLs();
+};
+function copy(k) { if (navigator.clipboard) navigator.clipboard.writeText(k).then(() => toast('Đã copy key'), () => toast('Giữ lâu vào key để copy')); else toast('Giữ lâu vào key để copy'); }
+function chiaSe(k, h) { const t = 'Key kích hoạt MachTech Khảo sát (hạn ' + h + '):\n' + k; if (navigator.share) navigator.share({ text: t }).catch(() => { }); else copy(t); }
+function veLs() {
+  const L = JSON.parse(lg(KL) || '[]');
+  $('ls').innerHTML = L.length ? '<table><tr><th>Ngày</th><th>Mã máy</th><th>Khách</th><th>Hạn</th><th></th></tr>' + L.map((x, i) => `<tr><td>${new Date(x.t).toLocaleDateString('vi-VN')}</td><td style="font-family:ui-monospace,monospace">${esc(x.ma)}</td><td>${esc(x.khach)}</td><td>${esc(x.han)}</td><td><button class="btn sm" onclick="copy(JSON.parse(localStorage.getItem('${KL}'))[${i}].key)">Copy</button></td></tr>`).join('') + '</table>' : '<div class="muted">Chưa có.</div>';
+}
+try { khoa = JSON.parse(lg(K) || 'null'); } catch (e) { khoa = null; }
+if (!window.crypto || !crypto.subtle) document.querySelector('main').innerHTML = '<div class="card bad">Trình duyệt này không hỗ trợ ký số. Mở trang bằng Safari, Chrome hoặc Edge bản mới qua đường dẫn https.</div>';
+else { veKhoa(); veHan(); }
+</script>
+</body>
+</html>
