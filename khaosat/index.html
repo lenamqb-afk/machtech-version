@@ -199,7 +199,7 @@ main:has(.modNav){padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '2.0.2';
+const PHIEN_BAN = '2.0.3';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -758,7 +758,7 @@ function moSoDo(s, moi) {
     '<input class="bignum" id="soDo" inputmode="decimal" autocomplete="off" placeholder="' + (don === 'm' ? '0.000' : '0') + '" value="' + v + '" onkeydown="if(event.key===\'Enter\')xongSoDo(true)">' +
     '<div class="row" style="margin-top:8px"><div class="seg" style="flex:1"><button class="' + (don === 'mm' ? 'act' : '') + '" onclick="doiDonVi(\'mm\')">mm</button><button class="' + (don === 'm' ? 'act' : '') + '" onclick="doiDonVi(\'m\')">m</button></div></div>' +
     '<div class="lz ' + (LZ.ok ? 'on' : '') + '" id="soLz"><span class="dot"></span><span style="flex:1">' + (LZ.ok ? 'Bấm nút ĐO trên thước, số sẽ tự điền' : 'Chưa nối thước laser') + '</span>' +
-    (LZ.ok && LZ.dev.canTrigger && LZ.dev.canTrigger() ? '<button class="btn sm pri" onclick="doTuXa()">Đo</button>' : '') +
+    (LZ.ok && LZ.dev && LZ.dev.canTrigger && LZ.dev.canTrigger() ? '<button class="btn sm pri" onclick="doTuXa()">Đo</button>' : '') +
     (!LZ.ok ? '<button class="btn sm" onclick="dongModal();moLaser()">Nối</button>' : '') + '</div>' +
     (LZ.cho != null ? '<button class="btn full" onclick="$(\'soDo\').value=soHien(LZ.cho);xongSoDo(true)">Dùng số vừa đo: ' + soHien(LZ.cho) + '</button>' : '') +
     '<div class="row"><button class="btn" style="flex:1" onclick="xongSoDo(false)">' + (moi ? 'Bỏ qua' : 'Đóng') + '</button><button class="btn pri" style="flex:2" onclick="xongSoDo(true)">✓ Lưu</button></div>' +
@@ -1426,7 +1426,7 @@ function lzVaoO(mm) { // trả về true nếu đã điền vào ô
   if (typeof O_LZ.oninput === 'function') O_LZ.oninput();
   return true;
 }
-const dongLz = () => '<div class="lz ' + (LZ.ok ? 'on' : '') + '"><span class="dot"></span><span style="flex:1">' + (LZ.ok ? 'Chạm vào ô, bấm ĐO trên thước: số tự điền rồi sang ô kế' : 'Chưa nối thước laser (vẫn gõ tay được)') + '</span>' + (LZ.ok && LZ.dev.canTrigger && LZ.dev.canTrigger() ? '<button class="btn sm pri" onclick="doTuXa()">Đo</button>' : '') + (!LZ.ok ? '<button class="btn sm" onclick="moLaser()">Nối</button>' : '') + '</div>';
+const dongLz = () => '<div class="lz ' + (LZ.ok ? 'on' : '') + '"><span class="dot"></span><span style="flex:1">' + (LZ.ok ? 'Chạm vào ô, bấm ĐO trên thước: số tự điền rồi sang ô kế' : 'Chưa nối thước laser (vẫn gõ tay được)') + '</span>' + (LZ.ok && LZ.dev && LZ.dev.canTrigger && LZ.dev.canTrigger() ? '<button class="btn sm pri" onclick="doTuXa()">Đo</button>' : '') + (!LZ.ok ? '<button class="btn sm" onclick="moLaser()">Nối</button>' : '') + '</div>';
 
 // ---- tạo phòng mới
 let PM = { kieu: 'cn', walls: [{ len: null, turn: 90 }] };
@@ -1844,7 +1844,7 @@ const LZ = { dev: null, ok: false, log: [], cho: null, mau: [], gia: false };
 function lzLog(s, cls) { LZ.log.push([new Date().toLocaleTimeString('vi-VN'), s, cls || '']); if (LZ.log.length > 300) LZ.log.shift(); const t = $('lzTerm'); if (t) veLzLog(); }
 function veLzLog() { const t = $('lzTerm'); if (!t) return; t.innerHTML = LZ.log.map(l => '<div class="' + l[2] + '">' + l[0] + ' ' + esc(l[1]) + '</div>').join(''); t.scrollTop = 1e9; }
 function capNhatPill() {
-  const on = LZ.ok, n = on ? (LZ.gia ? 'giả lập' : (LZ.dev.name() || 'đã nối')) : 'chưa nối';
+  const on = LZ.ok, n = on ? (LZ.gia ? 'giả lập' : ((LZ.dev && LZ.dev.name()) || 'đã nối')) : 'chưa nối';
   $('lzPill').textContent = '📡 ' + (on ? n : 'Chưa nối'); $('lzPill').classList.toggle('on', on);
   $('lzPill2').textContent = on ? '📡 ✓' : '📡'; $('lzPill2').classList.toggle('on', on);
 }
@@ -1853,14 +1853,15 @@ async function noiThuoc() {
   if (!navigator.bluetooth) { toast('Hãy mở trang này bằng app Bluefy trên iPhone (Safari không có Bluetooth)', 5000); return; }
   const d = new KS.LaserBle(s => lzLog(s));
   d.onState = on => { LZ.ok = on; capNhatPill(); if (!on) toast('Mất kết nối thước'); if ($('lzBody')) veLaser(); };
-  d.onRaw = (bytes, chr, r) => lzLog('← ' + KS.hex(bytes) + (r ? '  = ' + Math.round(r.mm) + ' mm (' + r.how + ')' : ''), r ? 'm' : '');
+  d.onRaw = (bytes, chr, r) => lzLog('← ' + (chr ? chr.substr(4, 4).toUpperCase() + ': ' : '') + KS.hex(bytes) + (r ? '  = ' + Math.round(r.mm) + ' mm (' + r.how + ')' : ''), r ? 'm' : '');
   d.onMeasure = (mm, how) => nhanSoDo(mm, how);
   try {
     lzLog('Đang tìm thước…');
-    await d.connect(); LZ.dev = d; LZ.gia = false;
+    LZ.dev = d; LZ.gia = false; // gán trước: connect() gọi onState(true) ngay khi xong
+    await d.connect();
     try { const r = JSON.parse(localStorage.getItem(luatKey())); if (r) { d.rule = r; lzLog('Dùng cách đọc đã học: ' + KS.ruleText(r)); } } catch (e) { }
     LZ.ok = true; capNhatPill(); toast('Đã nối ' + d.name()); if ($('lzBody')) veLaser();
-  } catch (e) { lzLog(e.message, 'e'); toast(e.message, 4000); }
+  } catch (e) { lzLog(e.message, 'e'); toast(e.message, 4000); if (LZ.dev === d && !d.connected) { LZ.dev = null; LZ.ok = false; capNhatPill(); } }
 }
 function thuocGia() {
   LZ.dev = { name: () => 'Giả lập', canTrigger: () => true, trigger: async () => setTimeout(() => nhanSoDo(500 + Math.round(Math.random() * 4500), 'giả lập'), 400), close: async () => { } };
