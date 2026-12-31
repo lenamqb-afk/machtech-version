@@ -223,7 +223,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 'use strict';
-var PHIEN_BAN = '1.5.0', NATIVE = !!window.MT_NATIVE, HOTLINE = '0911337373', KEY = 'banhang_v1';
+var PHIEN_BAN = '1.6.0', NATIVE = !!window.MT_NATIVE, IOS_APP = NATIVE && window.MT_NATIVE_OS === 'ios', HOTLINE = '0911337373', KEY = 'banhang_v1';
 /* ================= Tiện ích ================= */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -1053,14 +1053,15 @@ function inTemThu() {
 }
 function veMayIn() {
   var c = db.cfg.mayIn, t = temCfg(), ble = MAYIN.coBLE(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
-  var KIEU = [['ble', 'Bluetooth (BLE)', 'Máy in nhiệt Bluetooth đời mới (BLE). Chạy trong app Android, Chrome Android hoặc máy tính. iPhone chưa hỗ trợ trong bản web.'],
-    ['wifi', 'WiFi / mạng LAN', 'Máy in nhiệt có cổng mạng hoặc WiFi (cổng 9100). Điện thoại và máy in phải chung mạng WiFi. Chỉ có trong app cài trên Android.'],
+  var KIEU = [['ble', 'Bluetooth (BLE)', 'Máy in nhiệt Bluetooth đời mới (BLE). Chạy trong app cài đặt (Android, iPhone), Chrome Android hoặc máy tính. Bản web trên iPhone chưa hỗ trợ.'],
+    ['wifi', 'WiFi / mạng LAN', 'Máy in nhiệt có cổng mạng hoặc WiFi (cổng 9100). Điện thoại và máy in phải chung mạng WiFi. Chỉ có trong app cài đặt.'],
     ['rawbt', 'Qua app RawBT (Android)', 'Android: cài app RawBT miễn phí, trong RawBT chọn máy in Bluetooth thường, WiFi (LAN) hoặc USB. App bán hàng gửi hóa đơn sang RawBT để in.'],
     ['he', 'In qua hệ thống (WiFi/AirPrint)', 'Dùng hộp thoại in của điện thoại/máy tính: AirPrint trên iPhone, dịch vụ in trên Android, hoặc máy in đã cài trên máy tính.']];
+  if (IOS_APP) KIEU = KIEU.filter(function (k) { return k[0] !== 'rawbt'; });
   return { notab: 1, html: tieuDe('Máy in hóa đơn') + '<div class="wrap" style="padding-bottom:30px">' +
     '<div class="sec"><h3>Kiểu kết nối</h3></div><div class="card list">' + KIEU.map(function (k) {
       var khong = (k[0] === 'ble' && !ble) || (k[0] === 'wifi' && !NATIVE);
-      return '<button class="it" data-kieu="' + k[0] + '"' + (khong ? ' style="opacity:.55"' : '') + '><div class="av ' + (c.kieu === k[0] ? 'c2' : '') + '">' + (c.kieu === k[0] ? '✓' : '') + '</div><div class="mid"><b>' + k[1] + '</b><span>' + (khong ? (k[0] === 'wifi' ? 'Cần app Android' : 'Trình duyệt này không có Bluetooth') : k[0] === 'wifi' && c.ip ? 'Máy in ' + esc(c.ip) + ':' + (c.port || 9100) : k[0] === 'ble' && c.ten ? 'Máy: ' + esc(c.ten) + (MAYIN.daNoi() ? ' · đang kết nối' : '') : k[0] === 'rawbt' && ios ? 'Chỉ có trên Android' : '') + '</span></div>' + tip(k[2]) + '</button>';
+      return '<button class="it" data-kieu="' + k[0] + '"' + (khong ? ' style="opacity:.55"' : '') + '><div class="av ' + (c.kieu === k[0] ? 'c2' : '') + '">' + (c.kieu === k[0] ? '✓' : '') + '</div><div class="mid"><b>' + k[1] + '</b><span>' + (khong ? (k[0] === 'wifi' ? 'Cần app cài đặt' : 'Trình duyệt này không có Bluetooth') : k[0] === 'wifi' && c.ip ? 'Máy in ' + esc(c.ip) + ':' + (c.port || 9100) : k[0] === 'ble' && c.ten ? 'Máy: ' + esc(c.ten) + (MAYIN.daNoi() ? ' · đang kết nối' : '') : k[0] === 'rawbt' && ios ? 'Chỉ có trên Android' : '') + '</span></div>' + tip(k[2]) + '</button>';
     }).join('') + '</div>' +
     (c.kieu === 'ble' ? '<button class="btn line full" id="miChon" style="margin-top:4px">' + ic('print') + (c.ten ? 'Đổi / kết nối lại máy in' : 'Tìm máy in Bluetooth') + '</button>' : '') +
     (c.kieu === 'wifi' ? '<div class="card pad" style="margin-top:4px"><div class="row"><label class="f" style="flex:2"><span>IP máy in ' + tip('Xem trên tờ tự kiểm tra của máy in (giữ nút FEED khi bật máy). VD: 192.168.1.100') + '</span><input id="miIp" inputmode="decimal" value="' + esc(c.ip || '') + '" placeholder="192.168.1.100"></label><label class="f"><span>Cổng</span><input id="miPort" inputmode="numeric" value="' + (c.port || 9100) + '"></label></div></div>' : '') +
@@ -1528,6 +1529,7 @@ var AI = (function () {
     sheet('<h2><span>Cài đặt trợ lý AI</span><button class="ib" onclick="dongSheet()">✕</button></h2>' +
       '<label class="f"><span>Khóa AI ' + tip('Dán khóa Gemini (bắt đầu AIza…, miễn phí) hoặc khóa Claude (sk-ant-…, trả phí). Khóa chỉ lưu trên máy này.') + '</span><input id="akK" type="password" autocomplete="off" placeholder="AIza… hoặc sk-ant-…" value="' + esc(k) + '"></label>' +
       '<p class="small muted" style="margin:-4px 0 12px">Lấy khóa miễn phí: mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập Gmail, bấm <b>Create API key</b>, chép rồi dán vào đây.</p>' +
+      '<p class="small" style="margin:0 0 8px;padding:10px 12px;border-radius:12px;background:var(--pri-soft)">Khi bạn hỏi, câu hỏi' + (guiSoLieu() ? ' và bản tóm tắt số liệu cửa hàng' : '') + ' được gửi tới máy chủ AI của Google (Gemini) hoặc Anthropic (Claude) để trả lời. Không gửi số điện thoại, địa chỉ khách.</p>' +
       '<label class="sw"><span>Gửi kèm số liệu cửa hàng ' + tip('Bật để AI trả lời được về doanh thu, hàng, nợ, giao hàng. App gửi bản tóm tắt (không gửi số điện thoại, địa chỉ khách) tới máy chủ AI của Google hoặc Anthropic.') + '</span><input type="checkbox" id="akS"' + (guiSoLieu() ? ' checked' : '') + '></label>' +
       '<div class="row"><button class="btn gray" id="akX">Xóa khóa</button><button class="btn" id="akOk">Lưu</button></div>', function (m) {
       $('#akOk', m).onclick = function () {

@@ -1,6 +1,7 @@
 /* Bán Hàng MachTech – cầu nối native (Android/iOS qua Capacitor).
    WebView không có Web Bluetooth, không mở được cổng TCP và không tải file như trình duyệt,
    nên app gọi các hàm dưới đây khi chạy trong app cài đặt. */
+import { Capacitor } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { TcpSocket, DataEncoding } from 'capacitor-tcp-socket';
 import { Share } from '@capacitor/share';
@@ -62,3 +63,4 @@ window.NativeShare = async function ({ data, ten, text }) {
   return Share.share({ text });
 };
 window.MT_NATIVE = true;
+window.MT_NATIVE_OS = Capacitor.getPlatform();  // 'android' | 'ios'
