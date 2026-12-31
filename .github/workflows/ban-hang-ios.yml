@@ -52,6 +52,9 @@ jobs:
           $PB -c "Delete :UISupportedInterfaceOrientations" "$P" 2>/dev/null || true
           $PB -c "Add :UISupportedInterfaceOrientations array" "$P"
           $PB -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$P"
+          # SwiftSocket (của capacitor-tcp-socket) khai SWIFT_VERSION 3, Xcode mới không nhận: ép 5.0
+          ruby -i -pe '$_ += "  installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings[\"SWIFT_VERSION\"] = \"5.0\" if t.name == \"SwiftSocket\" } }\n" if $_ =~ /^post_install do \|installer\|/' ios/App/Podfile
+          grep -n -A3 "post_install" ios/App/Podfile
           npx cap sync ios
       - name: Kiểm tra biên dịch (không ký)
         if: env.HAS_KEY != 'true' || inputs.upload != true
