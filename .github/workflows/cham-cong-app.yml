@@ -52,10 +52,10 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
-            "${AUTH[@]}" archive | tail -30
-          # Sign the archive with a cloud-managed Apple Distribution certificate
-          # (needs an Admin API key; no registered devices needed).
+            CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive | tail -30
+          # Automatic signing: archive is signed for development (needs >=1 device
+          # registered in the developer account), export re-signs it with a
+          # cloud-managed Apple Distribution certificate (needs an Admin API key).
           test -d "$RUNNER_TEMP/App.xcarchive" || { echo "Archive failed"; exit 1; }
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
