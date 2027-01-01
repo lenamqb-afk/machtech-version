@@ -1,8 +1,8 @@
 {
   "machtech": {
-    "version": "1.0.105",
-    "note": "Merge pull request #37 from lenamqb-afk/feature/stepcam-post",
-    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/machtech-1.0.105/Setup-MachTech-1.0.105.exe"
+    "version": "1.0.107",
+    "note": "Merge pull request #38 from lenamqb-afk/feature/rtcp",
+    "url": "https://github.com/lenamqb-afk/machtech-version/releases/download/machtech-1.0.107/Setup-MachTech-1.0.107.exe"
   },
   "robot": {
     "version": "1.0.105",
