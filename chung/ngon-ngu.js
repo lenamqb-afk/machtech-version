@@ -26,7 +26,7 @@
       if (list) for (var j = 0; j < list.length; j++) {
         var k = list[j], seg = s.substr(i, k.length);
         if (seg.length !== k.length) continue;
-        if (k.length < 5 && k.indexOf(' ') < 0 && !/\d\s*$/.test(out) && !/^\s*\d/.test(s.substr(i + k.length))) continue; /* từ ngắn đơn lẻ (có, vào, ngày...) chỉ dịch khi đứng sau số */
+        if (k.length < 5 && k.indexOf(' ') < 0 && !(window.I18N_CANVAS && seg === k) && !/\d\s*$/.test(out) && !/^\s*\d/.test(s.substr(i + k.length))) continue; /* từ ngắn đơn lẻ (có, vào, ngày...) chỉ dịch khi đứng sau số */
         if (seg !== k && (seg.charAt(0).toLowerCase() !== k.charAt(0).toLowerCase() || seg.slice(1) !== k.slice(1))) continue;
         var after = s.charAt(i + k.length);
         if (after && LET.test(after) && LET.test(k.charAt(k.length - 1))) continue;
@@ -37,7 +37,8 @@
     return hit ? out : s;
   }
   function T(s) {
-    if (L !== 'en' || !s || !VI.test(s)) return s;
+    if (L !== 'en' || !s) return s;
+    if (!VI.test(s)) { /* chữ Việt không dấu (Thu chi, Xem 3D): chỉ dịch khi khớp trọn */ var k0 = s.trim(); return D.hasOwnProperty(k0) ? s.replace(k0, D[k0]) : s; }
     if (cache.hasOwnProperty(s)) return cache[s];
     var t = s.trim(), r = s;
     var m = /^([^0-9A-Za-zÀ-ỹđĐ]*)([\s\S]*?)([^0-9A-Za-zÀ-ỹđĐ]*)$/.exec(t);

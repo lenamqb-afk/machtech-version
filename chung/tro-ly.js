@@ -9,7 +9,7 @@
   var C = null, root = null, host = null, chat = [], ban = false, gi = 0, ID = '', lan = 0, SP = null;
   var GEM = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'], CLAUDE = 'claude-opus-5-6';
   var KK = 'machtech_ai_key', CU = ['bh_ai_key', 'td_ai_key', 'mtauto_ai_key']; /* khóa đã nhập ở app MachTech khác cùng địa chỉ thì dùng lại */
-  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return ''; }
+  function ls(k, v) { var M = window.MTAI_LS; if (M) { if (v === undefined) return M.get(k) || ''; M.set(k, v); return ''; } try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return ''; }
   function en() { return window.I18N && window.I18N.lang ? window.I18N.lang === 'en' : ls('machtech_lang') === 'en'; }
   function L(v, e) { return en() ? e : v; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -47,8 +47,9 @@
     return L('Lỗi AI (', 'AI error (') + st + ') ' + m;
   }
   function goi(url, h, body) {
-    var ac = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 90000);
     h['content-type'] = 'application/json';
+    if (window.MTAI_GOI) return window.MTAI_GOI(url, h, body); /* app gói sẵn (SketchUp) tự gọi mạng: trả về {st, ok, j} */
+    var ac = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 90000);
     return fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: ac ? ac.signal : undefined }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { clearTimeout(t); return { st: r.status, ok: r.ok, j: j }; });
     }, function (e) { clearTimeout(t); throw e; });
@@ -94,7 +95,7 @@
     chat.push({ r: 'u', t: cau }); ban = true; luu(); ve();
     var ms = chat.filter(function (x) { return !x.loi; }).slice(-12), lg = [], luot = lan;
     ms.forEach(function (x) { if (!lg.length && x.r !== 'u') return; var c = lg[lg.length - 1]; if (c && c.r === x.r) c.t += '\n' + x.t; else lg.push({ r: x.r, t: x.t }); });
-    var p; try { var sys = heThong(); p = SP ? hoiSample(sys, lg) : claude(k) ? hoiClaude(k, sys, lg) : gemini(k, sys, lg, gi); } catch (e) { p = Promise.reject(e); }
+    var p; try { p = Promise.resolve(C.truoc && guiDL() ? C.truoc() : 0).then(function () { var sys = heThong(); return SP ? hoiSample(sys, lg) : claude(k) ? hoiClaude(k, sys, lg) : gemini(k, sys, lg, gi); }); } catch (e) { p = Promise.reject(e); }
     p.then(function (t) { return { r: 'ai', t: t }; }, function (e) {
       var m = e && e.message || ''; return { r: 'ai', loi: 1, t: !m || e.name === 'AbortError' || e.name === 'TypeError' ? L('Không kết nối được máy chủ AI. Kiểm tra mạng rồi thử lại.', 'Could not reach the AI server. Check the network and try again.') : m };
     }).then(function (x) { if (luot !== lan) return; chat.push(x); ban = false; luu(); ve(); });
@@ -103,7 +104,7 @@
   /* ---- Giao diện ---- */
   var SAO = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18.5 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
   var CSS = ':host{all:initial}*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.nen{position:fixed;inset:0;z-index:2147483000;background:rgba(10,16,24,.45);display:flex;justify-content:flex-end}' +
+    '.nen{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:rgba(10,16,24,.45);display:flex;justify-content:flex-end}' +
     '.hop{--c:#0f5fd6;--bg:#f4f6f9;--card:#fff;--fg:#17202a;--mu:#5d6b7a;--line:#d9e0e8;display:flex;flex-direction:column;width:100%;max-width:460px;height:100%;background:var(--bg);color:var(--fg);font-size:15px;line-height:1.5;box-shadow:-8px 0 30px rgba(0,0,0,.25)}' +
     '@media(prefers-color-scheme:dark){.hop{--bg:#12181f;--card:#1d2630;--fg:#e8eef4;--mu:#9aa8b6;--line:#33404d}}' +
     'header{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--card);border-bottom:1px solid var(--line)}header b{flex:1;font-size:16.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -128,13 +129,13 @@
     String(s).split('\n').forEach(function (l) {
       if (/^\s*```/.test(l)) { dong(); if (code) { out.push('<pre>' + esc(code.join('\n')) + '</pre>'); code = null; } else code = []; return; }
       if (code) { code.push(l); return; }
-      var nut = [], le = l.replace(/\[\[(\w+)(?:\|([^\]]*))?\]\]/g, function (m, k, t) { if (C.lenh && Object.prototype.hasOwnProperty.call(C.lenh, k)) nut.push([k, (t || '').trim()]); return ''; });
+      var nut = [], le = l.replace(/\[\[(\w+)(?:\|([^\]]*))?\]\]/g, function (m, k, t) { if (C.lenh && Object.prototype.hasOwnProperty.call(C.lenh, k) && (!C.lenh[k].ten || C.lenh[k].ten((t || '').trim()))) nut.push([k, (t || '').trim()]); return ''; });
       if (le.trim()) {
         var e = esc(le), m = e.match(/^\s*([-*•]|\d+[.)])\s+(.*)$/), hd = e.match(/^\s*#{1,4}\s+(.*)$/);
         if (m) { var t = /\d/.test(m[1]) ? 'ol' : 'ul'; if (li !== t) { dong(); out.push('<' + t + (t === 'ol' ? ' start="' + parseInt(m[1], 10) + '"' : '') + '>'); li = t; } out.push('<li>' + chu(m[2]) + '</li>'); }
         else { dong(); out.push(hd ? '<b class="h">' + chu(hd[1]) + '</b>' : '<p>' + chu(e) + '</p>'); }
       }
-      nut.forEach(function (n) { dong(); var c = C.lenh[n[0]]; out.push('<button class="lenh" data-l="' + esc(n[0]) + '" data-t="' + esc(n[1]) + '">' + esc(L(c.nhan[0], c.nhan[1]) + (n[1] ? ': ' + n[1] : '')) + '</button>'); });
+      nut.forEach(function (n) { dong(); var c = C.lenh[n[0]]; out.push('<button class="lenh" data-l="' + esc(n[0]) + '" data-t="' + esc(n[1]) + '">' + esc(L(c.nhan[0], c.nhan[1]) + (n[1] ? ': ' + (c.ten ? c.ten(n[1]) : n[1]) : '')) + '</button>'); });
     });
     dong(); if (code && code.length) out.push('<pre>' + esc(code.join('\n')) + '</pre>');
     return out.join('');
@@ -177,7 +178,7 @@
     if (!b) return;
     if (b.dataset.h) return hoi(b.textContent);
     if (b.dataset.c) { var t = chat[+b.dataset.c].t; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = L('Đã chép', 'Copied'); }, function () { b.textContent = L('Không chép được', 'Copy failed'); }); return; }
-    if (b.dataset.l) { var c = C.lenh[b.dataset.l]; dong(); try { c.chay(b.dataset.t); } catch (er) { console.error(er); } return; }
+    if (b.dataset.l) { var c = C.lenh[b.dataset.l]; if (!c.giuMo) dong(); try { c.chay(b.dataset.t); } catch (er) { console.error(er); } return; }
     var v = b.dataset.v;
     if (v === 'x') dong(); else if (v === 'cd') caiDat(); else if (v === 've') ve(); else if (v === 'gui') gui();
     else if (v === 'moi') { lan++; chat = []; ban = false; luu(); ve(); }
@@ -205,7 +206,8 @@
     if (!host.isConnected) document.body.appendChild(host);
     ve(); if (cau) hoi(cau); else if (chat.length || key()) { var o = q('textarea'); if (o && !('ontouchstart' in window)) o.focus(); }
   }
-  function dong() { if (host) host.remove(); }
+  function dong() { if (C && C.khiDong) return C.khiDong(); if (host) host.remove(); }
+  document.addEventListener('keydown', function (e) { if (host && host.isConnected && e.key === 'Escape') { e.stopPropagation(); dong(); } }, true);
   /* Đọc nhanh những gì đang hiện trên màn hình: ô nhập "nhãn: giá trị" và chữ. Dùng làm nguCanh cho app có dữ liệu nằm trong màn hình */
   function manHinh(goc, max) {
     var ra = [], n = 0, bo = { SCRIPT: 1, STYLE: 1, SVG: 1, CANVAS: 1, NOSCRIPT: 1 }; max = max || 12000;

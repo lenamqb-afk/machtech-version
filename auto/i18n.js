@@ -161,7 +161,7 @@
     ai_setup_title: ['Cài đặt API key', 'API key setup'],
     ai_setup_help: ['Mỗi máy dùng API key riêng. Dùng Gemini (Google, có bản miễn phí) hoặc Claude (Anthropic). Key chỉ lưu tại máy này, không gửi đi đâu ngoài nhà cung cấp AI.',
       'Each device uses its own API key. Use Gemini (Google, has a free tier) or Claude (Anthropic). The key is stored only on this device, sent only to the AI provider.'],
-    ai_key_ph: ['Dán API key (AIza… cho Gemini, sk-ant-… cho Claude)', 'Paste API key (AIza… for Gemini, sk-ant-… for Claude)'],
+    ai_key_ph: ['Dán API key (AQ.… cho Gemini, sk-ant-… cho Claude)', 'Paste API key (AQ.… for Gemini, sk-ant-… for Claude)'],
     ai_get_gemini: ['Lấy key Gemini miễn phí', 'Get a free Gemini key'],
     ai_save_key: ['Lưu key', 'Save key'],
     ai_clear_key: ['Xóa key', 'Remove key'],

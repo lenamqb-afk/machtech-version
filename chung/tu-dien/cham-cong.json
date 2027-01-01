@@ -977,5 +977,19 @@
 "1. Mở link này trên máy tính bảng/điện thoại đặt ở công trình (Safari hoặc Chrome):": "1. Open this link on the tablet/phone placed at the site (Safari or Chrome):",
 "2. Thêm vào màn hình chính, mở app, cho phép dùng camera.": "2. Add it to the home screen, open the app and allow the camera.",
 "3. Để máy cắm sạc, camera trước hướng vào người chấm công.": "3. Keep the device charging, front camera facing the person clocking in.",
-"Trợ lý AI": "AI assistant"
+"Trợ lý AI": "AI assistant",
+"VAO": "IN",
+"RA": "OUT",
+"Thu chi": "Income & expenses",
+"Chung": "General",
+"－ Ghi chi": "－ Expense",
+"＋ Ghi thu": "＋ Income",
+"Ra ca": "Clock out",
+"✓ Xong": "✓ Done",
+"Xong": "Done",
+"ra ca": "clock out",
+"Ra ca.": "Clock out.",
+"Sai": "Wrong",
+"Tổng thu": "Total income",
+"Tổng chi": "Total expense"
 }

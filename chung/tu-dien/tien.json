@@ -234,5 +234,12 @@
 "Dao 2 lệch âm = nằm phía đầu phôi so với dao 1. X+/Z+ = dao đi ra xa phôi.": "A negative tool 2 offset means it sits on the stock start side of tool 1. X+/Z+ = tool moves away from the stock.",
 "Tải .nc": "Download .nc",
 "MachTech Tiện bản web 1.0.7 · Đường dao cùng thuật toán với bản Windows · Hỗ trợ 0911337373": "MachTech Lathe web version 1.0.7 · Same tool paths as the Windows version · Support 0911337373",
-"Trợ lý AI": "AI assistant"
+"Trợ lý AI": "AI assistant",
+"bản web": "web version",
+"Đường dao cùng thuật toán với bản Windows": "Same tool path engine as the Windows version",
+"Hỗ trợ": "Support",
+"Tinh": "Finishing",
+"Dao 2 tinh (Z)": "Tool 2 finishing (Z)",
+"Dao 1 (X)": "Tool 1 (X)",
+"Dao 2 (Z)": "Tool 2 (Z)"
 }

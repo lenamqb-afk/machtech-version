@@ -601,5 +601,10 @@
 "Cài đặt AI": "AI settings",
 "Nói": "Speak",
 "Dán khóa Gemini (bắt đầu AQ. hoặc AIza, miễn phí) hoặc khóa Claude (sk-ant-…, trả phí). Khóa chỉ lưu trên máy này.": "Paste a Gemini key (starts with AQ. or AIza, free) or a Claude key (sk-ant-…, paid). The key stays on this device only.",
-"Khóa phải bắt đầu bằng AQ., AIza hoặc sk-ant-": "The key must start with AQ., AIza or sk-ant-"
+"Khóa phải bắt đầu bằng AQ., AIza hoặc sk-ant-": "The key must start with AQ., AIza or sk-ant-",
+"Chung": "General",
+"Thu chi": "Income & expenses",
+"Xong": "Done",
+"In": "Print",
+"In tem": "Print label"
 }

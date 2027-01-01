@@ -438,5 +438,16 @@
 "gồm cả": "including",
 "lỗi hình học:": "geometry error:",
 ": không đọc được (": ": cannot read (",
-"Trợ lý AI": "AI assistant"
+"Trợ lý AI": "AI assistant",
+"Lỗ tròn": "Round hole",
+"cắt giao ống": "tube intersection cut",
+"tại": "at",
+"dùng phôi": "stock used",
+"dư": "left",
+"Khung dai": "Long frame",
+"Khung ngan": "Short frame",
+"Cao h": "Height h",
+"Cau kien 1": "Part 1",
+"cat chung": "common cut",
+"Ong D60 cat giao": "Tube D60 intersection cut"
 }

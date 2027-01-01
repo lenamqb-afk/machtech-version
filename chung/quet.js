@@ -32,7 +32,7 @@ function moi(files) {
 }
 function dich(D) { // chạy đúng bộ dịch thật với lang=en
   const src = fs.readFileSync(path.join(__dirname, 'ngon-ngu.js'), 'utf8').replace('__TU_DIEN__', () => JSON.stringify(D));
-  const w = {}, doc = { documentElement: {}, addEventListener() { }, body: null, readyState: 'loading', title: '' };
+  const w = { I18N_CANVAS: 0 }, doc = { documentElement: {}, addEventListener() { }, body: null, readyState: 'loading', title: '' };
   new Function('window', 'localStorage', 'document', 'MutationObserver', 'Document', 'location', src)(w, { getItem: () => 'en' }, doc, class { observe() { } }, class { }, {});
   return w.I18N.t;
 }

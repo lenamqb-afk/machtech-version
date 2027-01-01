@@ -15,6 +15,10 @@ def gan(ten, f):
     h = re.sub(r'<script id="mt-(?:i18n|ai)">.*?</script>\n?', '', h, flags=re.S)
     m = re.search(r'<meta charset[^>]*>\n', h) or re.search(r'<title>.*?</title>\n', h)
     h = h[:m.end()] + i18n + h[m.end():]
+    if ten == 'chan' and 'MTAI.open' not in h:  # bản web Chấn chép từ repo machtech: thêm nút ở thanh bên
+        a = '    <span class="sep"></span>\n    <button data-go="settings">'; assert h.count(a) == 1
+        h = h.replace(a, '    <span class="sep"></span>\n    <button type="button" onclick="MTAI.open()"><span class="ic">✦</span>Trợ lý AI</button>\n'
+            '    <button type="button" data-noi18n onclick="I18N.set(I18N.lang===\'en\'?\'vi\':\'en\')"><span class="ic">🌐</span><span>VI / EN</span></button>\n    <button data-go="settings">')
     if ai:
         k = '<script id="mt-ai">\n' + (doc(G + '/tro-ly.js').rstrip() + '\n' + doc(f'{G}/cau-hinh/{ten}.js').rstrip()).replace('</script', '<\\/script') + '\n</script>\n'
         i = h.rfind('</body>'); h = h[:i] + k + h[i:] if i >= 0 else h.rstrip('\n') + '\n' + k

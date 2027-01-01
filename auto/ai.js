@@ -7,12 +7,12 @@
     get(k, d) { try { const v = localStorage.getItem('mtauto_ai_' + k); return v == null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('mtauto_ai_' + k, v); } catch (e) {} },
   };
-  const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
 
   function provider(key) {
     key = (key || '').trim();
     if (/^sk-ant-/.test(key)) return 'claude';
-    if (/^AIza/.test(key)) return 'gemini';
+    if (/^(AQ\.|AIza)/.test(key)) return 'gemini'; // khóa Google tạo từ 28/5/2026 bắt đầu bằng AQ.
     return key ? 'gemini' : null;   // mặc định coi là Gemini
   }
 
@@ -20,7 +20,7 @@
     const body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
+      generationConfig: { maxOutputTokens: 8192 },
     };
     const models = model ? [model, ...GEMINI_MODELS] : GEMINI_MODELS;
     let lastErr = 'Lỗi không rõ';
@@ -30,8 +30,8 @@
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() }, body: JSON.stringify(body),
         });
         const j = await r.json();
-        if (!r.ok) { lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (/not found|not supported|NOT_FOUND|models\//i.test(lastErr)) continue; throw new Error(lastErr); }
-        const t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts.map(p => p.text || '').join('');
+        if (!r.ok) { lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if ([404, 429].includes(r.status) || r.status >= 500 || /not found|not supported|no longer available|models\//i.test(lastErr)) continue; throw new Error(lastErr); }
+        const t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
         if (t) return t;
         if (j.candidates && j.candidates[0] && j.candidates[0].finishReason) { lastErr = 'Bị chặn: ' + j.candidates[0].finishReason; continue; }
         lastErr = 'Trả lời rỗng'; continue;
