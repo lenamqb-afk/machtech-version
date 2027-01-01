@@ -1,0 +1,135 @@
+# Build "Chấm Công MachTech" for iOS (App Store / TestFlight) and Android.
+# iOS upload needs these repository secrets (Settings > Secrets and variables > Actions):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contents of the AuthKey_XXXX.p8 file), APPLE_TEAM_ID
+# Without them the job only checks that the iOS project compiles.
+name: Cham Cong app
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Gửi bản iOS lên App Store Connect (TestFlight)'
+        type: boolean
+        default: false
+      udid:
+        description: 'UDID iPhone cần đăng ký vào tài khoản (để trống nếu đã có)'
+        type: string
+        default: ''
+  push:
+    branches: [cham-cong, claude/project-thread-h8p7vn]
+    paths: ['cham-cong/**', 'app-store/**', '.github/workflows/cham-cong-app.yml']
+
+concurrency:
+  group: cham-cong-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26-intel
+    defaults: { run: { working-directory: app-store } }
+    env:
+      HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version (macos-26 default = stable Xcode 26.x; App Store needs iOS 26 SDK, rejects beta Xcode)
+        run: xcodebuild -version
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app-store/package-lock.json }
+      - run: npm ci
+      - run: npm run www && npx cap sync ios
+      - name: Compile check (no signing)
+        if: env.HAS_KEY != 'true' || inputs.upload != true
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -30
+      - name: Register iPhone in developer account (App Store Connect API)
+        if: env.HAS_KEY == 'true' && inputs.udid != ''
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          UDID: ${{ inputs.udid }}
+        run: |
+          python3 -m pip install -q --break-system-packages 'pyjwt[crypto]' requests || python3 -m pip install -q 'pyjwt[crypto]' requests
+          python3 - <<'PY'
+          import os, time, jwt, requests
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"},
+                           os.environ["ASC_KEY_P8"], algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          h = {"Authorization": "Bearer " + tok}
+          udid = os.environ["UDID"].strip()
+          r = requests.get("https://api.appstoreconnect.apple.com/v1/devices", params={"filter[udid]": udid}, headers=h)
+          r.raise_for_status()
+          if r.json()["data"]:
+              print("Device already registered")
+          else:
+              r = requests.post("https://api.appstoreconnect.apple.com/v1/devices", headers=h, json={"data": {"type": "devices",
+                  "attributes": {"name": "iPhone 13 Pro Max", "platform": "IOS", "udid": udid}}})
+              print(r.status_code, r.text[:300]); r.raise_for_status()
+          PY
+      - name: Archive and upload to App Store Connect
+        if: env.HAS_KEY == 'true' && inputs.upload == true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive | tail -30
+          # Automatic signing: archive is signed for development (needs >=1 device
+          # registered in the developer account), export re-signs it with a
+          # cloud-managed Apple Distribution certificate (needs an Admin API key).
+          test -d "$RUNNER_TEMP/App.xcarchive" || { echo "Archive failed"; exit 1; }
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}"
+          rm -f "$KEY"
+
+  android:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    defaults: { run: { working-directory: app-store } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app-store/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run www && npx cap sync android
+      - run: cd android && ./gradlew assembleDebug --no-daemon -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChamCong-Android-apk
+          path: app-store/android/app/build/outputs/apk/debug/app-debug.apk
+      # Link tải cố định cho máy Android (bản thử, chưa ký Google Play):
+      # https://github.com/<repo>/releases/download/chamcong-android/ChamCong.apk
+      - name: Publish APK download link
+        if: github.ref == 'refs/heads/cham-cong'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ChamCong.apk
+          VER=$(node -p "require('./package.json').version")
+          if gh release view chamcong-android >/dev/null 2>&1; then
+            gh release upload chamcong-android ChamCong.apk --clobber
+            gh release edit chamcong-android --title "Chấm Công Tính Lương Android $VER (bản thử)"
+          else
+            gh release create chamcong-android ChamCong.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Chấm Công Tính Lương Android $VER (bản thử)" \
+              --notes "File cài thử cho máy Android. Tải ChamCong.apk, mở file, cho phép cài từ nguồn này."
+          fi

@@ -1,0 +1,96 @@
+# Build "Bán Hàng MachTech" cho iPhone (App Store / TestFlight).
+# Gửi lên App Store Connect cần các secret của kho (Settings > Secrets and variables > Actions),
+# dùng chung với app Chấm Công: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (nội dung file AuthKey_XXXX.p8), APPLE_TEAM_ID
+# Chưa có secret thì chỉ kiểm tra biên dịch (không ký).
+name: Ban Hang iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Gửi bản iOS lên App Store Connect (TestFlight)'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-mw3h17]
+    paths:
+      - 'ban-hang/**'
+      - 'ban-hang-native/**'
+      - '.github/workflows/ban-hang-ios.yml'
+
+concurrency:
+  group: ban-hang-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    defaults: { run: { working-directory: ban-hang-native } }
+    env:
+      HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Cài gói, gom web
+        run: npm ci && node assemble.mjs
+      - name: Tạo dự án iOS, icon, quyền
+        run: |
+          npx cap add ios
+          A=ios/App/App
+          cp ios-res/AppIcon-1024.png $A/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          for f in $A/Assets.xcassets/Splash.imageset/*.png; do cp ios-res/splash.png "$f"; done
+          P=$A/Info.plist; PB=/usr/libexec/PlistBuddy
+          set_str() { $PB -c "Delete :$1" "$P" 2>/dev/null || true; $PB -c "Add :$1 string $2" "$P"; }
+          set_str CFBundleDisplayName "Bán Hàng"
+          set_str NSBluetoothAlwaysUsageDescription "Kết nối máy in hóa đơn Bluetooth để in hóa đơn và tem giao hàng."
+          set_str NSLocalNetworkUsageDescription "Gửi hóa đơn tới máy in WiFi/mạng LAN trong cửa hàng."
+          set_str NSMicrophoneUsageDescription "Nói câu hỏi cho Trợ lý AI thay vì gõ phím."
+          set_str NSSpeechRecognitionUsageDescription "Chuyển giọng nói thành chữ khi hỏi Trợ lý AI."
+          $PB -c "Delete :ITSAppUsesNonExemptEncryption" "$P" 2>/dev/null || true
+          $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$P"
+          $PB -c "Delete :UISupportedInterfaceOrientations" "$P" 2>/dev/null || true
+          $PB -c "Add :UISupportedInterfaceOrientations array" "$P"
+          $PB -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$P"
+          # SwiftSocket (của capacitor-tcp-socket) khai SWIFT_VERSION 3, Xcode mới không nhận: ép 5.0
+          ruby -i -pe '$_ += "  installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings[\"SWIFT_VERSION\"] = \"5.0\" if t.name == \"SwiftSocket\" } }\n" if $_ =~ /^post_install do \|installer\|/' ios/App/Podfile
+          grep -n -A3 "post_install" ios/App/Podfile
+          npx cap sync ios
+      - name: Kiểm tra biên dịch (không ký)
+        if: env.HAS_KEY != 'true' || inputs.upload != true
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            TARGETED_DEVICE_FAMILY=1 MARKETING_VERSION=$(node -p "require('./package.json').version") \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Đóng gói và gửi lên App Store Connect
+        if: env.HAS_KEY == 'true' && inputs.upload == true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic TARGETED_DEVICE_FAMILY=1 \
+            MARKETING_VERSION=$(node -p "require('./package.json').version") CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            "${AUTH[@]}" archive | tail -30
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}"
+          rm -f "$KEY"

@@ -1,0 +1,5 @@
+# KHÔNG commit khóa riêng và dữ liệu license
+private.pem
+*.pem
+licenses.json
+node_modules/

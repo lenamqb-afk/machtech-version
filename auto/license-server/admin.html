@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MachTech Auto – Quản lý bản quyền</title>
+<style>
+:root{--bg:#0f1720;--card:#17212c;--line:#2a3846;--fg:#e8eef4;--muted:#8fa1b3;--acc:#ff8a1f;--ok:#2fc477;--bad:#ff5a5a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;padding:16px;max-width:820px;margin:0 auto}
+h1{font-size:19px}h2{font-size:15px;color:var(--muted);margin-top:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+input,select{width:100%;background:#0f1720;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:10px;font-size:15px}
+button{background:var(--acc);color:#111;border:0;border-radius:9px;padding:11px 16px;font-weight:700;font-size:15px;cursor:pointer;margin-top:10px}
+button.sec{background:#1e2a37;color:var(--fg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:120px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
+.key{font-family:ui-monospace,monospace;font-weight:700;color:var(--acc)}
+.rv{color:var(--bad)}.ac{color:var(--ok)}
+.made{background:#0f2a1c;border:1px solid #1f6b43;border-radius:8px;padding:10px;margin-top:10px;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-all}
+.msg{font-size:13px;margin-top:8px}.msg.e{color:var(--bad)}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>MachTech Auto · Quản lý bản quyền</h1>
+<div class="card">
+  <div class="row">
+    <div><label>Địa chỉ máy chủ key</label><input id="url" placeholder="https://license.machtech.vn"></div>
+    <div><label>Mật khẩu quản trị</label><input id="tok" type="password" placeholder="ADMIN_TOKEN"></div>
+  </div>
+  <small>Lưu trên máy này để lần sau khỏi nhập lại.</small>
+  <div><button class="sec" onclick="saveCfg()">Lưu & kiểm tra kết nối</button></div>
+  <div class="msg" id="cfgMsg"></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Tạo key mới</h2>
+  <div class="row">
+    <div><label>Số ngày dùng (từ lúc kích hoạt)</label><input id="days" type="number" value="365"></div>
+    <div><label>Số máy cho phép / key</label><input id="maxd" type="number" value="1"></div>
+    <div><label>Tạo bao nhiêu key</label><input id="count" type="number" value="1"></div>
+  </div>
+  <label>Ghi chú (tên khách, SĐT…)</label><input id="note" placeholder="VD: Gara Minh – 0901...">
+  <button onclick="create()">Tạo key</button>
+  <div class="made" id="made" style="display:none"></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Danh sách key <button class="sec" style="float:right;margin:0" onclick="list()">Tải lại</button></h2>
+  <div id="list"><small>Bấm "Tải lại".</small></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let URL_ = localStorage.getItem('mta_lic_url') || '', TOK_ = localStorage.getItem('mta_lic_tok') || '';
+$('url').value = URL_; $('tok').value = TOK_;
+function api(path, method, bodyObj) {
+  return fetch(URL_.replace(/\/+$/, '') + path, { method: method || 'GET', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': TOK_ }, body: bodyObj ? JSON.stringify(bodyObj) : undefined }).then(r => r.json());
+}
+async function saveCfg() {
+  URL_ = $('url').value.trim(); TOK_ = $('tok').value.trim();
+  localStorage.setItem('mta_lic_url', URL_); localStorage.setItem('mta_lic_tok', TOK_);
+  const m = $('cfgMsg'); m.textContent = 'Đang kiểm tra…'; m.className = 'msg';
+  try { const r = await api('/health'); m.textContent = r.ok ? ('Kết nối OK · máy chủ bản quyền (grace ' + r.grace + ' ngày)') : 'Máy chủ trả lời lạ'; list(); }
+  catch (e) { m.textContent = 'Không kết nối được máy chủ. Kiểm tra địa chỉ.'; m.className = 'msg e'; }
+}
+async function create() {
+  if (!URL_) return saveCfg();
+  const r = await api('/admin/create', 'POST', { days: +$('days').value, maxDevices: +$('maxd').value, count: +$('count').value, note: $('note').value });
+  const el = $('made'); el.style.display = 'block';
+  if (r.ok) { el.textContent = 'Key mới (gửi cho khách):\n' + r.keys.join('\n'); list(); }
+  else el.textContent = 'Lỗi: ' + (r.error || 'không rõ');
+}
+async function list() {
+  if (!URL_) return;
+  try {
+    const r = await api('/admin/keys');
+    if (!r.ok) { $('list').innerHTML = '<small class="rv">' + (r.error || 'lỗi') + '</small>'; return; }
+    if (!r.keys.length) { $('list').innerHTML = '<small>Chưa có key nào.</small>'; return; }
+    $('list').innerHTML = '<table><tr><th>Key</th><th>Ngày</th><th>Máy</th><th>Trạng thái</th><th>Ghi chú</th><th></th></tr>' +
+      r.keys.map(k => '<tr><td class="key">' + k.key + '</td><td>' + (k.expDate ? 'đến ' + new Date(k.expDate * 1000).toLocaleDateString('vi-VN') : k.days + ' ngày') + '</td><td>' + k.devices + '/' + k.maxDevices + '</td><td class="' + (k.status === 'revoked' ? 'rv' : 'ac') + '">' + (k.status === 'revoked' ? 'Thu hồi' : 'Hoạt động') + '</td><td>' + (k.note || '') + '</td><td><button class="sec" style="margin:0;padding:5px 9px" onclick="toggle(\'' + k.key + '\',\'' + k.status + '\')">' + (k.status === 'revoked' ? 'Mở lại' : 'Thu hồi') + '</button></td></tr>').join('') + '</table>';
+  } catch (e) { $('list').innerHTML = '<small class="rv">Không kết nối được.</small>'; }
+}
+async function toggle(key, status) {
+  await api(status === 'revoked' ? '/admin/unrevoke' : '/admin/revoke', 'POST', { key });
+  list();
+}
+if (URL_ && TOK_) saveCfg();
+</script>
+</body>
+</html>
