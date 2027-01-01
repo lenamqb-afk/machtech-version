@@ -77,7 +77,9 @@
   }
   window.I18N = {
     lang: L, t: T,
-    set: function (l) { try { localStorage.setItem(KEY, l === 'en' ? 'en' : 'vi'); } catch (e) {} location.reload(); },
+    set: function (l) { l = l === 'en' ? 'en' : 'vi'; var ok = 0; try { localStorage.setItem(KEY, l); ok = localStorage.getItem(KEY) === l; } catch (e) {}
+      if (ok || l === 'vi') location.reload(); /* trang không được lưu (khung artifact): dịch ngay tại chỗ, tải lại là về tiếng Việt */
+      else if (L !== 'en') { L = window.I18N.lang = 'en'; cache = {}; bat(); } },
     /* nút chọn ngôn ngữ để chèn vào màn hình cài đặt */
     html: function (cls) {
       return '<div data-noi18n class="' + (cls || '') + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
@@ -86,7 +88,8 @@
         '<button type="button" onclick="I18N.set(\'en\')" style="padding:6px 12px;border-radius:8px;border:1px solid #8884;' + (L === 'en' ? 'background:#1976d2;color:#fff' : 'background:transparent;color:inherit') + '">English</button></div>';
     }
   };
-  if (L !== 'en') return;
+  if (L === 'en') bat();
+  function bat() {
   try { document.documentElement.lang = 'en'; } catch (e) {}
   var A = window.alert, C = window.confirm, P = window.prompt;
   window.alert = function (m) { return A.call(window, T(String(m))); };
@@ -113,6 +116,7 @@
   mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR.concat(['value']) });
   function first() { walk(document.body); if (document.title) document.title = T(document.title); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', first); else first();
+  }
 })();
 </script>
 
