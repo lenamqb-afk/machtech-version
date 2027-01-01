@@ -1,5 +1,5 @@
 // Bộ nhớ đệm để app mở được khi mất mạng. Đổi số phiên bản khi cập nhật app.
-var CACHE = 'chamcong-v26';
+var CACHE = 'chamcong-v27';
 var CACHE_MAT = 'chamcong-face-1.7.15'; // bộ nhận diện khuôn mặt (~8 MB), giữ qua các bản cập nhật
 var FILES = ['./index.html', './manifest.json', './icon-180.png', './icon-192.png',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
