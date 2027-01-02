@@ -191,7 +191,7 @@ function calc(d){
   if(fj===90){fbar('Bao đứng',H,90,90,'trái',0,0,ff,H);fbar('Bao đứng',H,90,90,'phải',W-ff,0,ff,H);
    fbar('Bao ngang',IW,90,90,'trên',ff,0,IW,ff);if(sides===4)fbar('Bao ngang',IW,90,90,'dưới',ff,H-ff,IW,ff)}
   else{const b=sides===4?45:90;fbar('Bao đứng',H,45,b,'trái',0,0,ff,H);fbar('Bao đứng',H,45,b,'phải',W-ff,0,ff,H);
-   fbar('Bao ngang',W,45,45,'trên',ff,0,IW,ff);if(sides===4)fbar('Bao ngang',W,45,45,'dưới',ff,H-ff,IW,ff)}
+   fbar('Bao ngang',W,45,45,'trên',0,0,W,ff);if(sides===4)fbar('Bao ngang',W,45,45,'dưới',0,H-ff,W,ff)}
   leafSet(t.kind,t.n,{x:ff,y:ff,w:IW,h:IH},'');
  } else {
   // Khung chung: dựng theo cửa đi bên trái, đổi bên ở cuối
@@ -201,11 +201,11 @@ function calc(d){
   // góc ngoài (trên trái, trên phải, dưới phải ô bên, dưới trái cửa đi khi 4 cạnh) ghép 45° nếu chọn; chỗ trụ giữa luôn 90°
   const m=fj===45, s4=sides===4, A=m?45:90, ww=W-mx-2*ff;
   fbar('Bao đứng',H,A,s4?A:90,'trái',0,0,ff,H);
-  fbar('Bao ngang',m?W:W-2*ff,A,A,'trên',ff,0,W-2*ff,ff);
+  fbar('Bao ngang',m?W:W-2*ff,A,A,'trên',m?0:ff,0,m?W:W-2*ff,ff);
   fbar('Trụ giữa',H-ff,90,90,'giữa',mx,ff,ff,H-ff);
   fbar('Bao đứng',Hw,A,A,'phải',W-ff,0,ff,Hw);
-  fbar('Bao ngang',m?ww+ff:ww,90,A,'dưới ô bên',mx+ff,Hw-ff,ww,ff);
-  if(s4) fbar('Bao ngang',m?mx:mx-ff,A,90,'dưới cửa đi',ff,H-ff,mx-ff,ff);
+  fbar('Bao ngang',m?ww+ff:ww,90,A,'dưới ô bên',mx+ff,Hw-ff,m?ww+ff:ww,ff);
+  if(s4) fbar('Bao ngang',m?mx:mx-ff,A,90,'dưới cửa đi',m?0:ff,H-ff,m?mx:mx-ff,ff);
   out.IW=W-2*ff; out.IH=H-ff*(s4?2:1);
   leafSet('swing',1,{x:ff,y:ff,w:mx-ff,h:H-ff*(s4?2:1)},'Cửa đi',{hinge:p.hinge});
   const R2={x:mx+ff,y:ff,w:ww,h:Hw-2*ff};
