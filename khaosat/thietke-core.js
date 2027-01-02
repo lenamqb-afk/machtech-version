@@ -61,7 +61,7 @@ function calc(d){
  if(t.kind==='furn') return calcFurn(d,t,p,W,H);
  if(t.kind==='mep') return calcMep(d,t,p,W,H);
  const ff=num(p.frameFace), fd=num(p.frameDepth), lf=num(p.leafFace), ld=num(p.leafDepth);
- const sides=t.kind==='combo'?3:(+p.frameSides===4?4:3);
+ const sides=+p.frameSides===4?4:3;
  const out={ok:W>0&&H>0,t,p,W,H,sides,parts:[],pieces:[],glass:[],acc:[],bars:[],fills:[],leaves:[],warn:[],dims:[]};
  if(!out.ok) return out;
  const fprof=`${ff} × ${fd}`, lprof=`${lf} × ${ld}`, bw=num(p.beadW), bd=num(p.beadD), bprof=`${bw} × ${bd}`;
@@ -185,7 +185,7 @@ function calc(d){
   acc('Tay nắm',meet?2:Math.max(1,n-1),'cái');acc('Ray trên',tracks,'thanh',{len:r1(R.w)});acc('Ray dưới',tracks,'thanh',{len:r1(R.w)});
  }
 
- const fj=+p.frameJoint===45&&t.kind!=='combo'?45:90;
+ const fj=+p.frameJoint===45?45:90; out.fj=fj;
  if(t.kind!=='combo'){
   const IW=W-2*ff, IH=H-ff*(sides===4?2:1); out.IW=IW; out.IH=IH;
   if(fj===90){fbar('Bao đứng',H,90,90,'trái',0,0,ff,H);fbar('Bao đứng',H,90,90,'phải',W-ff,0,ff,H);
@@ -198,13 +198,16 @@ function calc(d){
   const D=num(p.doorW), incl=!!+p.mullionIncl, Hw=num(p.winH), mx=incl?D-ff:D;
   if(!(D>2*ff&&D<W-2*ff)) out.warn.push('Rộng ô đi không hợp lệ');
   if(!(Hw>2*ff&&Hw<=H)) out.warn.push('Cao ô bên không hợp lệ');
-  fbar('Bao đứng',H,90,90,'trái',0,0,ff,H);
-  fbar('Bao ngang',W-2*ff,90,90,'trên',ff,0,W-2*ff,ff);
+  // góc ngoài (trên trái, trên phải, dưới phải ô bên, dưới trái cửa đi khi 4 cạnh) ghép 45° nếu chọn; chỗ trụ giữa luôn 90°
+  const m=fj===45, s4=sides===4, A=m?45:90, ww=W-mx-2*ff;
+  fbar('Bao đứng',H,A,s4?A:90,'trái',0,0,ff,H);
+  fbar('Bao ngang',m?W:W-2*ff,A,A,'trên',ff,0,W-2*ff,ff);
   fbar('Trụ giữa',H-ff,90,90,'giữa',mx,ff,ff,H-ff);
-  fbar('Bao đứng',Hw,90,90,'phải',W-ff,0,ff,Hw);
-  const ww=W-mx-2*ff; fbar('Bao ngang',ww,90,90,'dưới ô bên',mx+ff,Hw-ff,ww,ff);
-  out.IW=W-2*ff; out.IH=H-ff;
-  leafSet('swing',1,{x:ff,y:ff,w:mx-ff,h:H-ff},'Cửa đi',{hinge:p.hinge});
+  fbar('Bao đứng',Hw,A,A,'phải',W-ff,0,ff,Hw);
+  fbar('Bao ngang',m?ww+ff:ww,90,A,'dưới ô bên',mx+ff,Hw-ff,ww,ff);
+  if(s4) fbar('Bao ngang',m?mx:mx-ff,A,90,'dưới cửa đi',ff,H-ff,mx-ff,ff);
+  out.IW=W-2*ff; out.IH=H-ff*(s4?2:1);
+  leafSet('swing',1,{x:ff,y:ff,w:mx-ff,h:H-ff*(s4?2:1)},'Cửa đi',{hinge:p.hinge});
   const R2={x:mx+ff,y:ff,w:ww,h:Hw-2*ff};
   if(t.part==='fix') leafSet('fix',0,R2,'Ô fix'); else leafSet('slide',2,R2,'Cửa sổ',{tracks:2,meet:false});
   out.combo={D,incl,Hw,sill:H-Hw,rest:W-D,mx};

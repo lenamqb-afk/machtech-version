@@ -63,4 +63,11 @@ t('cả phòng: tuyến tường nối lên trần thành cút, báo va chạm, 
   assert.ok(c.warn.some(w => /Va chạm: Ống PPR D25.*Ống gió vuông 600×300/.test(w)));
   assert.ok(c.acc.some(a => a.name === 'Ống thép mạ kẽm PCCC DN50')); assert.ok(c.acc.some(a => a.name === 'Đầu phun sprinkler'));
 });
+t('khung chung cửa đi + ô fix: 4 cạnh, góc khung 45°', () => {
+  const c = T.calc({ W: 2640, H: 2730, tpl: 'chung_fix', p: { doorW: 850, winH: 2730, mullionIncl: 1, frameSides: 4, frameJoint: 45 } });
+  assert.strictEqual(c.sides, 4); assert.strictEqual(c.fj, 45);
+  const bao = c.parts.filter(q => /^Bao|^Trụ/.test(q.name));
+  assert.strictEqual(bao.length, 6); assert.ok(bao.some(q => q.len === 2640 && q.a1 === 45 && q.a2 === 45));
+  assert.ok(bao.some(q => q.name === 'Trụ giữa' && q.a1 === 90)); assert.strictEqual(Math.round(c.dims[0].leafH), 2662);
+});
 console.log(n + ' bài kiểm tra đạt');
