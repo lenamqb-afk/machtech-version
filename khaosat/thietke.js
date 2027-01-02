@@ -15,6 +15,9 @@ let TAB = 'ks', TABCT = null, D = null, IMGT = null, mTool = 'oc', mRoute = null
 const css = document.createElement('style');
 css.textContent = `
 .vtSeg{overflow-x:auto;margin-bottom:10px;scrollbar-width:none}.vtSeg button{flex:1 0 auto;white-space:nowrap;padding:8px 10px;font-size:13px}.tkTabs{overflow-x:auto;margin-bottom:12px}.tkTabs button{flex:1 0 auto;white-space:nowrap;padding:8px 6px;font-size:13px}
+.hsItem{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}.hsItem input{width:20px;height:20px;flex:none;margin-top:2px}.hsItem small{display:block;color:var(--muted);font-size:12px}
+.hsOpt{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13.5px}.hsOpt label{display:flex;gap:6px;align-items:center}.hsOpt input{width:18px;height:18px}
+.pycTbl td{vertical-align:top}.pycTbl td:first-child{width:28px;padding-right:0}.pycTbl input[type=checkbox]{width:20px;height:20px}.pycTbl input{padding:6px 8px;font-size:14px}.pycGc{width:100%;margin-top:4px;font-size:12.5px!important;padding:4px 8px!important;background:transparent!important}
 .tkMini{background:#fff;display:grid;place-items:center}.tkMini svg{width:100%;height:100%}
 #tkEd{position:fixed;inset:0;z-index:11;background:var(--bg);display:none;flex-direction:column}#tkEd.on{display:flex}
 #tkEd header{position:static}#tkBody{flex:1;overflow:auto;padding:0 0 calc(env(safe-area-inset-bottom) + 20px)}
@@ -63,10 +66,10 @@ window.moCT = function (id) {
   _moCT(id);
   if (!CT) return;
   if (TAB === 'ks') $('home').insertAdjacentHTML('afterbegin', thanhTab());
-  else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : dsHtml(TAB));
+  else $('home').innerHTML = thanhTab() + (TAB === 'vt' ? vatTuHtml() : TAB === 'hs' ? hsGiaoDien() : dsHtml(TAB));
 };
 function thanhTab() {
-  return '<nav class="modNav">' + [['ks', '📷', 'Khảo sát'], ['cua', '🚪', 'Cửa'], ['nt', '🛋', 'Nội thất'], ['dn', '💡', 'Điện nước'], ['vt', '📦', 'Vật tư']].map(([k, ic, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${ic}<span>${l}</span></button>`).join('') + '</nav>';
+  return '<nav class="modNav">' + [['ks', '📷', 'Khảo sát'], ['cua', '🚪', 'Cửa'], ['nt', '🛋', 'Nội thất'], ['dn', '💡', 'Điện nước'], ['vt', '📦', 'Vật tư'], ['hs', '📤', 'Hồ sơ']].map(([k, ic, l]) => `<button class="${TAB === k ? 'act' : ''}" onclick="TK.tab('${k}')">${ic}<span>${l}</span></button>`).join('') + '</nav>';
 }
 function dsHtml(k) {
   const L = (CT.tk || []).filter(d => kindOf(d) === k);
@@ -649,10 +652,15 @@ async function anhGhep(d, maxW) { const pg = trangCua(d); if (!pg || !pg.anh) re
 const bangCat = c => `<table><tr><th>Chi tiết</th><th>Mặt × sâu</th><th>Dài</th><th>SL/bộ</th><th>Hai đầu</th></tr>${c.pieces.map(p => `<tr><td>${p.name}${p.zone ? ' · ' + esc(p.zone) : ''}</td><td>${p.prof}</td><td>${fmt(p.len, 1)}</td><td>${p.qty}</td><td>${p.a1}° / ${p.a2}°</td></tr>`).join('')}</table>`;
 const GCOL = { frame: '#4b5a56', leaf: '#2f8f6f', bead: '#3b7f9a', div: '#c97c2a', nan: '#c97c2a', glass: '#8fc9e8', pano: '#9aa5a1' }, GTEN = { frame: 'Khung bao', leaf: 'Khung cánh', bead: 'Nẹp kính', div: 'Thanh chia', nan: 'Nan', glass: 'Kính', pano: 'Pano' };
 async function pdfTK() {
-  if (!(await luuTK())) return; const d = D, c = calc(d), p = c.p, sets = +d.sets || 1, ten = `ban-ve-${slug(d.code)}-${slug(CT.ten)}.pdf`;
+  if (!(await luuTK())) return; const ten = `ban-ve-${slug(D.code)}-${slug(CT.ten)}.pdf`;
   toast('Đang dựng bản vẽ…', 8000);
-  const el = await svgPng(elevSvg(d, c, { ink: '#111' })), comp = await anhGhep(d, 1600).catch(() => null), compU = comp ? comp.toDataURL('image/jpeg', .88) : null;
-  const a3 = await chup3D(d, 0).catch(() => null), x3 = c.mep ? null : await chup3D(d, 1, !c.furn);
+  await taoPDF(await trangBanVe(D), ten);
+}
+// các trang bản vẽ sản xuất của một thiết kế (o.anh = false: bỏ ảnh ghép và 3D cho nhanh)
+async function trangBanVe(d, o = {}) {
+  const c = calc(d), p = c.p, sets = +d.sets || 1, coAnh = o.anh !== false;
+  const el = await svgPng(elevSvg(d, c, { ink: '#111' })), comp = coAnh ? await anhGhep(d, 1600).catch(() => null) : null, compU = comp ? comp.toDataURL('image/jpeg', .88) : null;
+  const a3 = coAnh ? await chup3D(d, 0).catch(() => null) : null, x3 = c.mep || !coAnh ? null : await chup3D(d, 1, !c.furn).catch(() => null);
   const tong = c.mep ? 3 : 4;
   const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Mã: <b>${esc(d.code)}</b>${d.loc ? ' · Vị trí: <b>' + esc(d.loc) + '</b>' : ''} · ${sets} bộ · Đơn vị mm · ${new Date().toLocaleDateString('vi-VN')}</p>`;
   const ft = n => `<div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
@@ -678,7 +686,7 @@ async function pdfTK() {
       `<div class="pg">${hd('2 · PHỐI CẢNH')}${compU ? `<img src="${compU}" style="max-height:470px">` : '<p>Chưa có ảnh.</p>'}<h2>Mô hình 3D · ${esc(p.material)} ${esc(p.color)}</h2>${a3 ? `<img src="${a3}" style="max-height:${compU ? 380 : 720}px">` : ''}${ft(2)}</div>`,
       `<div class="auto">${hd('3 · TÁCH RỜI · ĐÁNH SỐ CHI TIẾT')}${x3 ? `<img src="${x3}" style="max-height:640px">` : ''}${bangTachRoi(c)}${ft(3)}</div>`,
       `<div class="pg">${hd('4 · SẢN XUẤT')}${bangCat(c)}<p>Tổng ${c.count} chi tiết/bộ, ${c.count * sets} tem. Thanh ghép 45° đo theo cạnh ngoài dài nhất.</p><h2>Vật tư cho ${sets} bộ (cây ${P.L} mm, mạch cưa ${P.k} mm)</h2><table><tr><th>Quy cách</th><th>Số đoạn</th><th>Dài thực (m)</th><th>Số cây</th></tr>${P.mats.map(m => `<tr><td>${esc(tenNhom(m))}</td><td>${m.count}</td><td>${fmt(m.total / 1000, 2)}</td><td><b>${m.nBars}</b></td></tr>`).join('')}</table>${P.acc.length ? `<h2>Phụ kiện</h2><table>${P.acc.map(a => `<tr><td>${esc(a.name)}</td><td>${fmt(a.qty, 1)} ${esc(a.unit)}</td><td>${a.len ? 'dài ' + fmt(a.len, 1) : esc(a.size || '')}</td></tr>`).join('')}</table>` : ''}<p style="margin-top:10px"><b>Lưu ý:</b> xác nhận số đo, vật liệu và phụ kiện tại công trình trước khi cắt.</p>${ft(4)}</div>`]; }
-  await taoPDF(pages, ten);
+  return pages;
 }
 
 // ---------------------------------------------------------------- 3D
@@ -1258,6 +1266,142 @@ $('tkFile').onchange = async e => {
 };
 
 // ---------------------------------------------------------------- lệnh gọi từ giao diện
+// ---------------------------------------------------------------- HỒ SƠ GỬI ĐI: bản vẽ sản xuất – lắp dựng cho thợ, phiếu yêu cầu vật tư
+const HS = { loai: 'all', anh: false, lap: true, vt: true };
+function hsCf() { const g = DB.cfg.hs = DB.cfg.hs || {}; return g; }
+function hsCT() { const h = CT.hs = CT.hs || {}; h.bo = h.bo || {}; return h; }
+function hsDs() { const h = hsCT(); return (CT.tk || []).filter(d => (HS.loai === 'all' || kindOf(d) === HS.loai)); }
+function hsChon() { const h = hsCT(); return hsDs().filter(d => !h.bo[d.id]); }
+const KIEU_TEN = d => { const c = calc(d); return c.t ? c.t.name : ''; };
+const NHOM_TEN = { cua: 'Cửa', nt: 'Nội thất', dn: 'Điện nước' };
+const NGAY = () => new Date().toLocaleDateString('vi-VN');
+const LAP = {
+  cua: ['Đo lại ô chờ: rộng, cao và 2 đường chéo. Lệch quá 5 mm thì báo lại trước khi lắp.', 'Đặt khung, căn thẳng đứng và thăng bằng (nivo hoặc máy laser), chèn nêm giữ.', 'Bắt vít nở hoặc pát liên kết: cách góc 150–200 mm, khoảng cách giữa các điểm không quá 600 mm.', 'Chèn foam hoặc vữa khe hở, bắn silicon chống thấm mặt ngoài.', 'Lắp cánh, kính, phụ kiện; chỉnh khe hở đều, cánh đóng mở êm, khóa vào ngàm.', 'Vệ sinh, bóc màng bảo vệ, chụp ảnh hoàn thiện, bàn giao.'],
+  nt: ['Kiểm tra tường, sàn phẳng; vị trí ổ điện, ống nước phía sau tủ.', 'Lắp thùng theo thứ tự trên bản vẽ, cân chỉnh chân cho thăng bằng.', 'Liên kết các thùng với nhau, bắt vít vào tường (tủ treo dùng ke hoặc ray treo chịu lực).', 'Lắp mặt đá hoặc nóc, ván chân, nẹp kết thúc.', 'Lắp cánh, ngăn kéo, tay nắm; chỉnh bản lề cho khe đều 2–3 mm.', 'Bắn silicon khe sát tường, vệ sinh, chụp ảnh hoàn thiện, bàn giao.'],
+  dn: ['Đánh dấu tuyến ống, dây và vị trí thiết bị theo cao độ trên bản vẽ.', 'Cắt rãnh, đi ống và dây đúng chủng loại, tiết diện; không nối dây trong ống.', 'Cố định ống, hộp đế. Ống cấp nước thử áp 1,5 lần áp làm việc, giữ ít nhất 30 phút trước khi trát.', 'Kiểm tra thông mạch, cách điện; đánh số dây tại tủ điện.', 'Chụp ảnh toàn bộ tuyến trước khi trát để lưu hồ sơ.', 'Lắp thiết bị, thử vận hành, bàn giao.']
+};
+function hsGiaoDien() {
+  const h = hsCT(), cf = hsCf(), ds = hsDs(), chon = hsChon(), all = CT.tk || [];
+  if (!all.length) return '<div class="empty">Chưa có thiết kế nào.<br>Vào <b>Cửa</b>, <b>Nội thất</b> hoặc <b>Điện nước</b> để thiết kế, xong quay lại đây để gửi bản vẽ cho thợ và phiếu vật tư.</div>';
+  const dem = k => all.filter(d => kindOf(d) === k).length;
+  const chips = [['all', 'Tất cả ' + all.length], ...['cua', 'nt', 'dn'].filter(k => dem(k)).map(k => [k, NHOM_TEN[k] + ' ' + dem(k)])];
+  let s = `<div class="rib inl">${nutR('📐', 'Bản vẽ gửi thợ', 'TK.hsXuat()', 'pri', 'Bản vẽ sản xuất + lắp dựng, một file PDF')}${nutR('📋', 'Phiếu vật tư', 'TK.pycXuat(1)', '', 'Phiếu yêu cầu vật tư PDF')}${SEP}${nutR('💾', 'Sao lưu', 'xuatSaoLuu(0)')}</div>`;
+  s += `<div class="tkChips">${chips.map(([k, l]) => `<button class="${HS.loai === k ? 'act' : ''}" onclick="TK.hsLoai('${k}')">${l}</button>`).join('')}</div>`;
+  s += `<div class="card"><h2>Chọn hạng mục <span class="muted" style="font-weight:400">${chon.length}/${ds.length}</span> <button class="btn sm" style="float:right" onclick="TK.hsTatCa()">${chon.length === ds.length ? 'Bỏ chọn hết' : 'Chọn hết'}</button></h2>`
+    + ds.map(d => `<label class="hsItem"><input type="checkbox" ${h.bo[d.id] ? '' : 'checked'} onchange="TK.hsBo('${d.id}',!this.checked)"><span><b>${esc(d.code || '?')}</b> ${esc(KIEU_TEN(d))}<small>${esc(NHOM_TEN[kindOf(d)])}${d.loc ? ' · ' + esc(d.loc) : ''} · ${fmt(d.W)} × ${fmt(d.H)} · ${+d.sets || 1} bộ</small></span></label>`).join('') + '</div>';
+  s += `<details class="card sec" open><summary><h2>📐 Bản vẽ sản xuất – lắp dựng</h2></summary>
+    <div class="tk2"><div><label class="f">Gửi cho</label><input type="text" value="${esc(h.guiCho || '')}" placeholder="Tổ thợ / xưởng" onchange="TK.hsSet('guiCho',this.value)"></div><div><label class="f">Người lập</label><input type="text" value="${esc(cf.nguoi || '')}" onchange="TK.hsCfg('nguoi',this.value)"></div></div>
+    <label class="f">Ghi chú cho thợ</label><input type="text" value="${esc(h.ghiChu || '')}" placeholder="VD: lắp xong trước 15/1, màu theo mẫu đã duyệt" onchange="TK.hsSet('ghiChu',this.value)">
+    <div class="hsOpt"><label><input type="checkbox" ${HS.lap ? 'checked' : ''} onchange="TK.hsOpt('lap',this.checked)"> Trang lắp dựng</label><label><input type="checkbox" ${HS.vt ? 'checked' : ''} onchange="TK.hsOpt('vt',this.checked)"> Kèm phiếu cắt, vật tư</label><label><input type="checkbox" ${HS.anh ? 'checked' : ''} onchange="TK.hsOpt('anh',this.checked)"> Ảnh hiện trạng + 3D ${info('Thêm ảnh ghép và mô hình 3D mỗi hạng mục. File nặng và xuất chậm hơn.')}</label></div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.hsXuat()">📄 Xuất PDF gửi thợ</button><button class="btn" onclick="TK.hsTin()">💬 Tin nhắn kèm</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">${h.lan ? 'Đã phát hành ' + h.lan + ' lần, lần gần nhất ' + new Date(h.ngay).toLocaleString('vi-VN') + '. Lần tới ghi “Lần ' + (h.lan + 1) + '”.' : 'Chưa phát hành lần nào.'}</div></details>`;
+  s += pycGiaoDien();
+  return s;
+}
+// ---- bản vẽ sản xuất – lắp dựng
+function trangLap(d, n, thumb) {
+  const k = kindOf(d), c = calc(d), p = c.p || {}, sets = +d.sets || 1, pg = trangCua(d);
+  const info = [['Vị trí', d.loc || '—'], ['Trang khảo sát', pg ? pg.ten : '—'], ['Kích thước theo số đo', `${fmt(d.W)} × ${fmt(d.H)} mm`], ['Số bộ', sets]];
+  if (k === 'nt' && c.F) info.push(['Vị trí đặt', `cách trái ${fmt(c.F.X)}, cách sàn ${fmt(c.F.Y)}${c.F.Z ? ', nhô/lùi ' + fmt(c.F.Z) : ''}`]);
+  if (k === 'cua' && (c.t.kind === 'swing' || c.t.kind === 'combo')) info.push(['Hướng mở (ngoài nhìn vào)', `bản lề ${p.hinge === 'L' ? 'trái' : 'phải'}, ${p.swing === 'in' ? 'mở vào trong' : 'mở ra ngoài'}`]);
+  if (k === 'dn') info.push(['Khối lượng tuyến', (c.routes || []).map(r => `${MEPR[r.t].n} ${fmt(r.len / 1000, 2)} m`).join('; ') || '—']);
+  return `<div class="pg"><h1>LẮP DỰNG · ${esc(d.code)}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · ${esc(KIEU_TEN(d))} · Đơn vị mm</p>
+    <table>${info.map(([a, b]) => `<tr><td style="width:190px;color:#555">${esc(a)}</td><td><b>${esc(String(b))}</b></td></tr>`).join('')}</table>
+    ${thumb ? `<h2>Hiện trạng tại vị trí lắp</h2><img src="${thumb}" style="max-height:330px">` : ''}
+    <h2>Trình tự lắp</h2><ol style="margin:0;padding-left:20px">${LAP[k].map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ol>
+    <p style="margin-top:8px"><b>Lưu ý:</b> sai khác giữa bản vẽ và hiện trạng phải báo lại trước khi gia công, lắp đặt.</p>
+    <table style="margin-top:22px;border:0"><tr>${['Thợ nhận bản vẽ', 'Ngày lắp xong', 'Nghiệm thu'].map(t => `<td style="border:0;text-align:center;width:33%">${t}<br><br><br><br>…………………………</td>`).join('')}</tr></table>
+    <div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}</span></div></div>`;
+}
+async function hsXuat() {
+  const L = hsChon(); if (!L.length) { toast('Chưa chọn hạng mục nào'); return; }
+  const h = hsCT(), cf = hsCf(), lan = (h.lan || 0) + 1, ngay = NGAY();
+  toast('Đang dựng hồ sơ ' + L.length + ' hạng mục…', 15000);
+  const giu = D, pages = [];
+  try {
+    for (const d of L) {
+      D = d; if (d.p && d.p.plan) { try { await taiNen(d.p.plan.nenId); } catch (e) { } }
+      let pp = await trangBanVe(d, { anh: HS.anh });
+      if (!HS.anh) pp = pp.filter(x => !/· (PHỐI CẢNH|ẢNH GHÉP · 3D)<\/h1>|3 · TÁCH RỜI<\/h1>/.test(x));
+      pages.push(...pp);
+      if (HS.lap) { const pg = trangCua(d); pages.push(trangLap(d, 0, pg && pg.thumb)); }
+    }
+  } finally { D = giu; }
+  if (HS.vt) { const kc = cauHinh(), P = project(L, kc), hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b> · Ngày ${ngay} · Đơn vị mm</p>`;
+    ['sat', 'kinh', 'van', 'pk'].filter(x => x === 'sat' ? P.mats.length : x === 'kinh' ? P.glass.length : x === 'van' ? P.van.length : P.acc.length).forEach(x => { const q = phan(P, x, kc); pages.push(`<div class="auto">${hd(TEN_PHAN[x])}${q.html}</div>`, ...q.extra); }); }
+  // đánh số trang liên tục, trang 1 là bìa
+  let so = 1; const tong = pages.length + 1;
+  const ds = pages.map(x => { so++; return x.replace(/<span>Trang [^<]*<\/span><\/div>/, `<span>Trang ${so}</span></div>`); });
+  const tt = {}; so = 1; pages.forEach(x => { so++; const m = x.match(/<h1>([^<]*)<\/h1>/); const code = L.find(d => m && m[1].includes(' ' + d.code) || (m && m[1].endsWith(d.code))); if (code && !tt[code.id]) tt[code.id] = so; });
+  const bia = `<div class="pg"><div style="display:flex;justify-content:space-between;font-size:12px;color:#555"><span>${esc(cf.cty || NCC)}</span><span>Lần ${lan} · ${ngay}</span></div>
+    <h1 style="font-size:26px;margin-top:26px;text-align:center">HỒ SƠ SẢN XUẤT – LẮP DỰNG</h1><p style="text-align:center;font-size:15px;margin:4px 0 18px"><b>${esc(CT.ten)}</b>${CT.diaChi ? '<br>' + esc(CT.diaChi) : ''}</p>
+    <table><tr><td style="width:150px;color:#555">Gửi cho</td><td><b>${esc(h.guiCho || '')}</b></td></tr><tr><td style="color:#555">Người lập</td><td>${esc(cf.nguoi || '')}</td></tr><tr><td style="color:#555">Ngày phát hành</td><td>${ngay} · lần ${lan}</td></tr>${h.ghiChu ? `<tr><td style="color:#555">Ghi chú</td><td><b>${esc(h.ghiChu)}</b></td></tr>` : ''}</table>
+    <h2>Danh mục hạng mục (${L.length})</h2><table><tr><th>STT</th><th>Mã</th><th>Hạng mục</th><th>Vị trí</th><th>Kích thước</th><th>Bộ</th></tr>${L.map((d, i) => `<tr><td>${i + 1}</td><td><b>${esc(d.code)}</b></td><td>${esc(NHOM_TEN[kindOf(d)])} · ${esc(KIEU_TEN(d))}</td><td>${esc(d.loc || '')}</td><td>${fmt(d.W)} × ${fmt(d.H)}</td><td>${+d.sets || 1}</td></tr>`).join('')}</table>
+    <h2>Quy định chung</h2><ol style="margin:0;padding-left:20px;font-size:12.5px"><li>Kích thước ghi bằng mm, đo tại hiện trạng. Kiểm tra lại ô chờ trước khi gia công.</li><li>Sai khác giữa bản vẽ và hiện trạng phải báo người lập trước khi làm.</li><li>Vật liệu, màu sắc, phụ kiện theo bản vẽ; thay đổi phải được đồng ý.</li><li>Bản vẽ lần mới thay thế lần trước. Hủy bản cũ tránh nhầm.</li></ol>
+    <table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;width:50%">Người lập<br><br><br><br>${esc(cf.nguoi || '…………………………')}</td><td style="border:0;text-align:center">Thợ / xưởng nhận<br><br><br><br>…………………………</td></tr></table>
+    <div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)}</span><span>Trang 1</span></div></div>`;
+  await taoPDF([bia, ...ds], `ho-so-sx-lap-dung-${slug(CT.ten)}-lan${lan}.pdf`);
+  h.lan = lan; h.ngay = Date.now(); CT.sua = Date.now(); luu(); if (TAB === 'hs') moCT(CT.id);
+}
+function hsTinText() {
+  const h = hsCT(), L = hsChon(), lan = h.lan || 1;
+  return `${h.guiCho ? 'Gửi ' + h.guiCho + ',\n' : ''}Hồ sơ sản xuất – lắp dựng công trình ${CT.ten}${CT.diaChi ? ' (' + CT.diaChi + ')' : ''}, lần ${lan}, ngày ${NGAY()}:\n` + L.map((d, i) => `${i + 1}. ${d.code} ${KIEU_TEN(d)}${d.loc ? ' – ' + d.loc : ''}: ${fmt(d.W)}×${fmt(d.H)} mm, ${+d.sets || 1} bộ`).join('\n') + (h.ghiChu ? '\nGhi chú: ' + h.ghiChu : '') + '\nKiểm tra lại ô chờ trước khi gia công, sai khác báo lại. Nhận được vui lòng xác nhận.';
+}
+async function chiaSeChu(t) { try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(t); toast('Đã chép tin nhắn, dán vào Zalo'); } catch (e) { moModal('<h2>Tin nhắn <button class="ib x" onclick="dongModal()">✕</button></h2><textarea style="width:100%;height:260px">' + esc(t) + '</textarea>'); } }
+// ---- phiếu yêu cầu vật tư
+function pycDongTuDong(L) {
+  const kc = cauHinh(), P = project(L, kc), G = nhomPK(P), out = [];
+  P.mats.forEach(m => out.push({ key: 'sat|' + tenNhom(m) + '|' + m.color, nhom: 'Sắt hộp, nhôm, nẹp', ten: tenNhom(m), qc: `${m.color || ''} · cây ${fmt(P.L)} mm`.replace(/^ · /, ''), dvt: 'cây', sl: m.nBars, dung: '', gc: `${m.count} đoạn, ${fmt(m.total / 1000, 1)} m` }));
+  P.glass.forEach(g => out.push({ key: 'kinh|' + g.type + g.color + g.thk + '|' + g.w + 'x' + g.h, nhom: 'Kính', ten: `${/^kính/i.test(g.type) ? '' : 'Kính '}${g.type} ${g.color} ${fmt(g.thk, 1)} mm`, qc: `${fmt(g.w, 1)} × ${fmt(g.h, 1)}`, dvt: 'tấm', sl: g.qty, dung: byCsvT(g.by), gc: `${fmt(g.area, 2)} m² · ${kc.giaCongKinh || ''}` }));
+  P.van.forEach(v => out.push({ key: 'van|' + v.mat + v.t + v.mau, nhom: 'Ván', ten: `Ván ${v.mat} ${fmt(v.t)} mm`, qc: `${v.mau} · ${kc.tamW} × ${kc.tamH}`, dvt: 'tấm', sl: v.xep.sheets.length, dung: '', gc: `${v.qty} chi tiết, ${fmt(v.area, 1)} m²` }));
+  const V = tongVan(P); if (V.nep > 0) out.push({ key: 'nep', nhom: 'Ván', ten: 'Nẹp chỉ cạnh', qc: 'theo màu ván', dvt: 'm', sl: Math.ceil(V.nep), dung: '', gc: 'đã cộng hao hụt 10%' });
+  [['Phụ kiện cửa', G.cua], ['Phụ kiện nội thất', G.nt], ['Vật tư điện nước', G.dn]].forEach(([t, A]) => A.forEach(a => { if (/^Nẹp chỉ/.test(a.name)) return; out.push({ key: 'pk|' + a.name + '|' + (a.len || a.size || ''), nhom: t, ten: a.name, qc: a.len ? 'dài ' + fmt(a.len, 1) : (a.size || ''), dvt: a.unit, sl: Math.round(a.qty * 100) / 100, dung: byCsvT(a.by), gc: a.note || '' }); }));
+  return out;
+}
+const byCsvT = by => Object.keys(by || {}).join(', ');
+function pycCT() { const q = CT.pyc = CT.pyc || {}; q.sua = q.sua || {}; q.them = q.them || []; CT.pycDs = CT.pycDs || []; return q; }
+function pycSo() { const d = new Date(), y = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); return 'PYC-' + y + '-' + String((CT.pycDs || []).length + 1).padStart(2, '0'); }
+function pycDong() { const q = pycCT(); return [...pycDongTuDong(hsChon()).map(r => ({ ...r, ...(q.sua[r.key] || {}) })), ...q.them.map((r, i) => ({ nhom: 'Khác', dung: '', gc: '', ...r, key: 'them|' + i, them: i }))]; }
+let PYCK = [];
+function pycGiaoDien() {
+  const q = pycCT(), cf = hsCf(), R = pycDong(), dem = R.filter(r => !r.bo).length; PYCK = R.map(r => r.key);
+  let nhom = '';
+  const rows = R.map(r => { const hd = r.nhom !== nhom ? `<tr><td colspan="3" class="muted" style="padding-top:8px;font-weight:600">${esc(nhom = r.nhom)}</td></tr>` : '';
+    return hd + `<tr style="${r.bo ? 'opacity:.4' : ''}"><td style="width:26px"><input type="checkbox" ${r.bo ? '' : 'checked'} onchange="TK.pycSua(${PYCK.indexOf(r.key)},'bo',!this.checked)"></td><td>${r.them != null ? `<input type="text" value="${esc(r.ten || '')}" placeholder="Tên vật tư" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'ten',this.value)"><input type="text" value="${esc(r.qc || '')}" placeholder="Quy cách" style="margin-top:4px" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'qc',this.value)">` : `<b>${esc(r.ten)}</b><small class="muted" style="display:block">${esc([r.qc, r.gc].filter(Boolean).join(' · '))}</small>`}<input type="text" class="pycGc" value="${esc(r.ghi || '')}" placeholder="Ghi chú" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'ghi',this.value)"></td><td style="width:108px"><div style="display:flex;gap:4px;align-items:center"><input type="number" inputmode="decimal" value="${r.sl}" style="width:64px;text-align:right" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'sl',this.value)">${r.them != null ? `<input type="text" value="${esc(r.dvt || '')}" placeholder="ĐVT" style="width:40px" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'dvt',this.value)">` : `<span class="muted">${esc(r.dvt)}</span>`}</div></td></tr>`; }).join('');
+  return `<details class="card sec" open><summary><h2>📋 Phiếu yêu cầu vật tư</h2></summary>
+    <div class="tk2"><div><label class="f">Số phiếu</label><input type="text" value="${esc(q.so || pycSo())}" onchange="TK.pycSet('so',this.value)"></div><div><label class="f">Ngày cần có</label><input type="date" value="${esc(q.ngayCan || '')}" onchange="TK.pycSet('ngayCan',this.value)"></div>
+    <div><label class="f">Người đề nghị</label><input type="text" value="${esc(q.nguoi || cf.nguoi || '')}" onchange="TK.pycSet('nguoi',this.value)"></div><div><label class="f">Gửi tới</label><input type="text" value="${esc(q.guiToi || cf.guiToi || '')}" placeholder="Kho / phòng vật tư / NCC" onchange="TK.pycSet('guiToi',this.value)"></div></div>
+    <label class="f">Giao tại</label><input type="text" value="${esc(q.giaoTai != null ? q.giaoTai : CT.diaChi || '')}" onchange="TK.pycSet('giaoTai',this.value)">
+    <label class="f">Số lượng theo ${hsChon().length} hạng mục đã chọn · ${dem} dòng ${info('Số lượng tự tính từ thiết kế. Sửa số, bỏ tick dòng đã có trong kho, thêm dòng vật tư khác. Bấm ↺ để tính lại.')}</label>
+    ${R.length ? `<div style="overflow-x:auto"><table class="tkTbl pycTbl">${rows}</table></div>` : '<div class="muted">Các hạng mục đã chọn chưa có vật tư.</div>'}
+    <div class="row" style="margin-top:8px"><button class="btn sm" onclick="TK.pycThem()">＋ Thêm dòng</button><button class="btn sm" onclick="TK.pycLai()">↺ Tính lại</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.pycXuat(1)">📄 Phiếu PDF</button><button class="btn" onclick="TK.pycXuat(0)">📊 Excel</button><button class="btn" onclick="TK.pycTin()">💬 Tin nhắn</button></div>
+    ${CT.pycDs.length ? '<label class="f">Phiếu đã xuất</label>' + CT.pycDs.slice().reverse().map((x, j) => { const i = CT.pycDs.length - 1 - j; return `<div class="slRow"><div style="flex:1;min-width:0"><b>${esc(x.so)}</b><span class="muted">${new Date(x.ngay).toLocaleString('vi-VN')} · ${x.dong.length} dòng${x.guiToi ? ' · ' + esc(x.guiToi) : ''}</span></div><button class="btn sm" onclick="TK.pycCu(${i},1)">📄</button><button class="btn sm" onclick="TK.pycCu(${i},0)">📊</button></div>`; }).join('') : ''}</details>`;
+}
+function pycBan() { const q = pycCT(), cf = hsCf(); return { so: q.so || pycSo(), ngay: Date.now(), ngayCan: q.ngayCan || '', nguoi: q.nguoi || cf.nguoi || '', guiToi: q.guiToi || cf.guiToi || '', giaoTai: q.giaoTai != null ? q.giaoTai : CT.diaChi || '', dong: pycDong().filter(r => !r.bo && (r.ten || '').trim() && +r.sl > 0).map(r => ({ nhom: r.nhom, ten: r.ten, qc: r.qc || '', dvt: r.dvt || '', sl: +r.sl, dung: r.dung || '', gc: [r.ghi, r.gc].filter(Boolean).join(' · ') })) }; }
+const ngayVN = s => s ? s.split('-').reverse().join('/') : '';
+async function pycIn(b, laPdf) {
+  const cf = hsCf(), ten = slug(b.so) + '-' + slug(CT.ten);
+  if (!b.dong.length) { toast('Phiếu chưa có dòng vật tư nào'); return false; }
+  if (!laPdf) { const r = [['PHIẾU YÊU CẦU VẬT TƯ'], ['Số', b.so], ['Ngày', new Date(b.ngay).toLocaleDateString('vi-VN')], ['Công trình', CT.ten], ['Giao tại', b.giaoTai], ['Người đề nghị', b.nguoi], ['Gửi tới', b.guiToi], ['Ngày cần có', ngayVN(b.ngayCan)], [], ['STT', 'Nhóm', 'Tên vật tư', 'Quy cách', 'ĐVT', 'Số lượng', 'Dùng cho', 'Ghi chú']];
+    b.dong.forEach((x, i) => r.push([i + 1, x.nhom, x.ten, x.qc, x.dvt, phay(x.sl), x.dung, x.gc])); await guiFile(new Blob([csv(r)], { type: 'text/csv' }), ten + '.csv'); return true; }
+  let nhom = '', i = 0;
+  const rows = b.dong.map(x => (x.nhom !== nhom ? `<tr><td colspan="7" style="background:#f1f1f1;font-weight:700">${esc(nhom = x.nhom)}</td></tr>` : '') + `<tr><td style="text-align:center">${++i}</td><td><b>${esc(x.ten)}</b></td><td>${esc(x.qc)}</td><td style="text-align:center">${esc(x.dvt)}</td><td style="text-align:right;font-size:14px"><b>${fmt(x.sl, 2)}</b></td><td>${esc(x.dung)}</td><td>${esc(x.gc)}</td></tr>`).join('');
+  const page = `<div class="auto"><div style="display:flex;justify-content:space-between;font-size:12px"><span><b>${esc(cf.cty || NCC)}</b></span><span>Số: <b>${esc(b.so)}</b><br>Ngày: ${new Date(b.ngay).toLocaleDateString('vi-VN')}</span></div>
+    <h1 style="text-align:center;margin:14px 0 10px">PHIẾU YÊU CẦU VẬT TƯ</h1>
+    <table style="margin-bottom:10px"><tr><td style="width:120px;color:#555">Công trình</td><td><b>${esc(CT.ten)}</b></td><td style="width:110px;color:#555">Người đề nghị</td><td><b>${esc(b.nguoi)}</b></td></tr><tr><td style="color:#555">Giao tại</td><td>${esc(b.giaoTai)}</td><td style="color:#555">Gửi tới</td><td>${esc(b.guiToi)}</td></tr><tr><td style="color:#555">Ngày cần có</td><td><b>${ngayVN(b.ngayCan) || '…………'}</b></td><td style="color:#555">Số dòng</td><td>${b.dong.length}</td></tr></table>
+    <table style="border:1px solid #999"><tr style="background:#e8e8e8"><th style="width:32px">STT</th><th>Tên vật tư</th><th>Quy cách</th><th style="width:44px">ĐVT</th><th style="width:70px;text-align:right">Số lượng</th><th>Dùng cho</th><th>Ghi chú</th></tr>${rows}</table>
+    <p style="margin-top:8px;font-size:12px">Số lượng tính từ thiết kế, đã làm tròn lên theo cây, tấm nguyên. Kho/NCC kiểm tra tồn và báo lại nếu thiếu hoặc thay thế chủng loại.</p>
+    <table style="margin-top:22px;border:0"><tr>${['Người đề nghị', 'Kỹ thuật / giám sát', 'Thủ kho', 'Duyệt'].map((t, j) => `<td style="border:0;text-align:center;width:25%">${t}<br><span style="font-size:11px;color:#777">(ký, ghi rõ họ tên)</span><br><br><br><br>${j === 0 ? esc(b.nguoi) : ''}</td>`).join('')}</tr></table></div>`;
+  await taoPDF([page], ten + '.pdf'); return true;
+}
+async function pycXuat(laPdf) {
+  const b = pycBan(); if (!(await pycIn(b, laPdf))) return;
+  const q = pycCT(), cu = CT.pycDs.find(x => x.so === b.so); if (cu) Object.assign(cu, b); else CT.pycDs.push(b);
+  q.so = ''; q.sua = {}; q.them = []; CT.sua = Date.now(); luu(); if (TAB === 'hs') moCT(CT.id);
+}
+function pycTinText(b) { return `PHIẾU YÊU CẦU VẬT TƯ ${b.so}\nCông trình: ${CT.ten}${b.giaoTai ? '\nGiao tại: ' + b.giaoTai : ''}${b.ngayCan ? '\nCần có: ' + ngayVN(b.ngayCan) : ''}${b.nguoi ? '\nNgười đề nghị: ' + b.nguoi : ''}\n` + b.dong.map((x, i) => `${i + 1}. ${x.ten}${x.qc ? ' (' + x.qc + ')' : ''}: ${fmt(x.sl, 2)} ${x.dvt}`).join('\n'); }
+
 window.TK = {
   tab(k) { TAB = k; moCT(CT.id); },
   moi(k) {
@@ -1339,6 +1483,16 @@ window.TK = {
   cfgS(k, v) { cauHinh()[k] = String(v || ''); luu(); },
   vt(k) { VT = k; moCT(CT.id); },
   xuatVan,
-  xuatVT, xuatKinh
+  xuatVT, xuatKinh,
+  hsLoai(k) { HS.loai = k; moCT(CT.id); }, hsBo(id, v) { const h = hsCT(); if (v) h.bo[id] = 1; else delete h.bo[id]; luu(); moCT(CT.id); },
+  hsTatCa() { const h = hsCT(), ds = hsDs(), het = hsChon().length === ds.length; ds.forEach(d => { if (het) h.bo[d.id] = 1; else delete h.bo[d.id]; }); luu(); moCT(CT.id); },
+  hsSet(k, v) { hsCT()[k] = v; luu(); }, hsCfg(k, v) { hsCf()[k] = v; luu(); }, hsOpt(k, v) { HS[k] = v; },
+  hsXuat, hsTin() { chiaSeChu(hsTinText()); },
+  pycSet(k, v) { pycCT()[k] = v; if (k === 'nguoi' || k === 'guiToi') hsCf()[k] = v; luu(); },
+  pycSua(key, k, v) { if (typeof key === 'number') key = PYCK[key]; if (!key) return; const q = pycCT(); if (key.startsWith('them|')) { const r = q.them[+key.slice(5)]; if (!r) return; if (k === 'bo' && v) { q.them.splice(+key.slice(5), 1); } else r[k] = k === 'sl' ? +v : v; } else { const o = q.sua[key] = q.sua[key] || {}; o[k] = k === 'sl' ? +v : v; } luu(); if (k === 'bo') moCT(CT.id); },
+  pycThem() { pycCT().them.push({ ten: '', qc: '', dvt: '', sl: 1 }); luu(); moCT(CT.id); },
+  pycLai() { const q = pycCT(); q.sua = {}; luu(); moCT(CT.id); toast('Đã tính lại số lượng theo thiết kế'); },
+  pycXuat, pycTin() { const b = pycBan(); if (!b.dong.length) { toast('Phiếu chưa có dòng vật tư nào'); return; } chiaSeChu(pycTinText(b)); },
+  pycCu(i, laPdf) { const b = CT.pycDs[i]; if (b) pycIn(b, laPdf); }
 };
 })();

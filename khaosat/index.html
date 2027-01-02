@@ -135,6 +135,7 @@ input[type=text],input[type=number],textarea,select{border-radius:6px;padding:9p
 .rib button:disabled{opacity:.35}
 .rib i.sep{flex:none;width:1px;background:var(--line);margin:6px 4px}
 .rib.inl{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.slRow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.slRow span{display:block;font-size:12px}
 .modNav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;background:var(--hd);border-top:1px solid var(--line);padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
 .modNav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:19px;line-height:1.1;border-radius:6px;cursor:pointer}
 .modNav button span{font-size:10.5px;white-space:nowrap}
@@ -199,7 +200,7 @@ main:has(.modNav){padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '2.0.3';
+const PHIEN_BAN = '2.1.0';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -288,15 +289,16 @@ const BQ = (() => {
   return { batDau, hetHan, thanh, mo, manKhoa, nhap, copy, trangThai, docKey, maMay };
 })();
 
+function nhacSaoLuu() { if (!DB.cts.length) return ''; const t = slCuoi(), moiSua = Math.max(0, ...DB.cts.map(c => c.sua || 0)); if (t && (t > moiSua || Date.now() - t < 7 * 864e5)) return ''; return '<button class="bqBan" onclick="moSaoLuu()">💾 <span style="flex:1">' + (t ? 'Đã ' + Math.floor((Date.now() - t) / 864e5) + ' ngày chưa sao lưu.' : 'Chưa sao lưu dữ liệu lần nào.') + ' Chạm để sao lưu.</span>›</button>'; }
 function veHome() {
   $('ttl').innerHTML = 'MachTech Khảo sát<small>Đo vẽ hiện trạng → AutoCAD</small>';
   CT = null;
   if (BQ.hetHan()) {
     let k = BQ.manKhoa();
-    if (DB.cts.length) k += '<label class="f">Sao lưu công trình</label>' + DB.cts.map(c => '<button class="btn full" style="margin-bottom:6px" onclick="CT=DB.cts.find(x=>x.id===\'' + c.id + '\');xuatSaoLuu()">💾 ' + esc(c.ten) + '</button>').join('');
+    if (DB.cts.length) k += '<label class="f">Sao lưu công trình</label>' + DB.cts.map(c => '<button class="btn full" style="margin-bottom:6px" onclick="CT=DB.cts.find(x=>x.id===\'' + c.id + '\');xuatSaoLuu(0)">💾 ' + esc(c.ten) + '</button>').join('');
     $('home').innerHTML = k; return;
   }
-  let h = BQ.thanh() + '<div class="rib inl">' + nutR('＋', 'Công trình mới', 'taoCT()', 'pri') + nutR('📂', 'Mở sao lưu', "$('fBk').click()", '', 'Mở file sao lưu .json') + '</div>' + '<div class="sechd">Công trình <b>' + DB.cts.length + '</b></div>';
+  let h = BQ.thanh() + '<div class="rib inl">' + nutR('＋', 'Công trình mới', 'taoCT()', 'pri') + nutR('💾', 'Sao lưu', 'moSaoLuu()', '', 'Sao lưu tất cả / từng công trình, khôi phục từ file') + nutR('📂', 'Khôi phục', "$('fBk').click()", '', 'Mở file sao lưu .json') + '</div>' + nhacSaoLuu() + '<div class="sechd">Công trình <b>' + DB.cts.length + '</b></div>';
   if (!DB.cts.length) h += '<div class="empty">Chưa có công trình.<br>Bấm <b>＋ Công trình mới</b>, rồi chụp ảnh hiện trạng và kéo kích thước lên ảnh.</div>';
   DB.cts.slice().sort((a, b) => (b.sua || 0) - (a.sua || 0)).forEach(c => {
     const t = (c.trang || []).find(p => p.thumb);
@@ -321,8 +323,8 @@ function moCT(id) {
   CT = DB.cts.find(c => c.id === id); if (!CT) return veHome();
   $('ttl').innerHTML = '<span onclick="veHome()" style="cursor:pointer">‹ ' + esc(CT.ten) + '</span><small>' + esc(CT.diaChi || 'Công trình') + '</small>';
   const coT = CT.trang.length > 0;
-  let h = '<div class="rib inl">' + nutR('📷', 'Chụp ảnh', "$('fCam').click()", 'pri') + nutR('🖼', 'Chọn ảnh', "$('fLib').click()") + nutR('🏠', 'Mặt bằng', 'trangMatBang()', '', 'Vẽ mặt bằng từng phòng bằng số đo tường') + nutR('📂', 'File CAD', 'fCad.click()', '', 'Mở bản vẽ AutoCAD .dxf để đo, ghi kích thước') + nutR('⬜', 'Vẽ tay', 'trangTrang()', '', 'Trang giấy trắng có lưới để vẽ phác')
-    + SEP + (coT ? nutR('📐', 'Xuất DXF', 'xuatDxf()', '', 'Mỗi trang thành một hình vẽ đúng kích thước đã đo (mm)') : '') + nutR('💾', 'Sao lưu', 'xuatSaoLuu()') + SEP + nutR('✏️', 'Sửa tên', 'suaCT()') + nutR('🗑', 'Xóa', 'xoaCT()', 'bad', 'Xóa công trình') + '</div>'
+  let h = '<div class="rib inl">' + nutR('📷', 'Chụp ảnh', "$('fCam').click()", 'pri') + nutR('🖼', 'Chọn ảnh', "$('fLib').click()") + nutR('💾', 'Sao lưu', 'xuatSaoLuu(0)', '', 'Sao lưu công trình này ra file .json (kèm ảnh, thiết kế)') + nutR('🏠', 'Mặt bằng', 'trangMatBang()', '', 'Vẽ mặt bằng từng phòng bằng số đo tường') + nutR('📂', 'File CAD', 'fCad.click()', '', 'Mở bản vẽ AutoCAD .dxf để đo, ghi kích thước') + nutR('⬜', 'Vẽ tay', 'trangTrang()', '', 'Trang giấy trắng có lưới để vẽ phác')
+    + SEP + (coT ? nutR('📐', 'Xuất DXF', 'xuatDxf()', '', 'Mỗi trang thành một hình vẽ đúng kích thước đã đo (mm)') : '') + SEP + nutR('✏️', 'Sửa tên', 'suaCT()') + nutR('🗑', 'Xóa', 'xoaCT()', 'bad', 'Xóa công trình') + '</div>'
     + '<div class="sechd">Trang khảo sát <b>' + CT.trang.length + '</b></div>';
   if (!CT.trang.length) h += '<div class="empty">Chụp ảnh từng mặt tường / mặt bằng, sau đó kéo nét và kích thước lên ảnh.</div>';
   h += '<div class="pages">';
@@ -1624,21 +1626,61 @@ function xuatAnh() {
   SEL = old;
   c.toBlob(b => guiFile(b, tenFile(CT.ten + '-' + PG.ten) + '.jpg'), 'image/jpeg', 0.9);
 }
-async function xuatSaoLuu() {
-  toast('Đang gói ảnh…');
-  const c = JSON.parse(JSON.stringify(CT)); c.anh = {};
-  for (const p of CT.trang) if (p.anh) { const b = await anhDoc(p.anh); if (b) c.anh[p.anh] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); }
-  guiFile(new Blob([JSON.stringify({ app: 'mt-khaosat', v: PHIEN_BAN, ct: c })], { type: 'application/json' }), tenFile(CT.ten) + '.json');
+// ------------------------------------------------------------ SAO LƯU / KHÔI PHỤC
+// File .json gồm dữ liệu công trình + mọi ảnh, bản vẽ CAD, nền mặt bằng (IndexedDB) mà công trình dùng.
+const K_SL = 'ks_sao_luu_cuoi';
+function slCuoi() { try { return +localStorage.getItem(K_SL) || 0; } catch (e) { return 0; } }
+async function idbKhoa() { const d = await moIdb(); return new Promise(res => { const r = d.transaction('anh').objectStore('anh').getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); }); }
+const blobUrl = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); });
+async function goiSaoLuu(cts) {
+  const keys = await idbKhoa(), blobs = {}; let n = 0;
+  for (const c of cts) { const js = JSON.stringify(c); for (const k of keys) if (!blobs[k] && js.includes('"' + k + '"')) { const b = await anhDoc(k); if (b) { blobs[k] = await blobUrl(b); n++; } } }
+  return { app: 'mt-khaosat', kieu: 2, v: PHIEN_BAN, ngay: Date.now(), cfg: DB.cfg, cts: JSON.parse(JSON.stringify(cts)), blobs, soFile: n };
+}
+async function xuatSaoLuu(tatCa) {
+  const cts = tatCa ? DB.cts : CT ? [CT] : [];
+  if (!cts.length) { toast('Chưa có công trình để sao lưu'); return; }
+  toast('Đang gói dữ liệu và ảnh…', 8000);
+  try {
+    const g = await goiSaoLuu(cts), d = new Date(), ngay = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    const ten = (tatCa ? 'khao-sat-tat-ca-' + cts.length + '-ct' : tenFile(cts[0].ten)) + '-' + ngay + '.json';
+    await guiFile(new Blob([JSON.stringify(g)], { type: 'application/json' }), ten);
+    try { localStorage.setItem(K_SL, String(Date.now())); } catch (e) { }
+    toast('Đã sao lưu ' + cts.length + ' công trình, ' + g.soFile + ' ảnh/bản vẽ'); if ($('mdl').classList.contains('on') && $('slBox')) moSaoLuu();
+  } catch (e) { toast('Sao lưu lỗi: ' + e.message, 5000); }
+}
+function moSaoLuu() {
+  const t = slCuoi(), tuoi = t ? Math.floor((Date.now() - t) / 864e5) : -1;
+  const dong = c => '<div class="slRow"><div style="flex:1;min-width:0"><b>' + esc(c.ten) + '</b><span class="muted">' + (c.trang || []).length + ' trang · ' + (c.tk || []).length + ' thiết kế · sửa ' + new Date(c.sua || c.ngay).toLocaleDateString('vi-VN') + '</span></div><button class="btn sm" onclick="CT=DB.cts.find(x=>x.id===\'' + c.id + '\');xuatSaoLuu(0)">💾</button></div>';
+  moModal('<h2>💾 Sao lưu & khôi phục <button class="ib x" onclick="dongModal()">✕</button></h2><div id="slBox">'
+    + '<div class="lz ' + (tuoi >= 0 && tuoi < 7 ? 'on' : '') + '" style="margin-bottom:10px"><span class="dot"></span><span>' + (t ? 'Lần sao lưu gần nhất: ' + new Date(t).toLocaleString('vi-VN') + (tuoi >= 7 ? ' (' + tuoi + ' ngày trước, nên sao lưu lại)' : '') : 'Chưa sao lưu lần nào trên máy này') + '</span></div>'
+    + '<button class="btn pri full" onclick="xuatSaoLuu(1)"' + (DB.cts.length ? '' : ' disabled') + '>💾 Sao lưu tất cả (' + DB.cts.length + ' công trình)</button>'
+    + '<button class="btn full" style="margin-top:8px" onclick="$(\'fBk\').click()">📂 Khôi phục từ file sao lưu</button>'
+    + '<p class="muted" style="font-size:12.5px">File .json gồm số đo, thiết kế, ảnh, bản vẽ CAD. Lưu vào Tệp/iCloud Drive/Google Drive hoặc gửi Zalo cho chính mình. Dữ liệu trong trình duyệt có thể mất khi xóa lịch sử hoặc đổi máy.</p>'
+    + (DB.cts.length ? '<label class="f">Sao lưu từng công trình</label>' + DB.cts.slice().sort((a, b) => (b.sua || 0) - (a.sua || 0)).map(dong).join('') : '') + '</div>');
 }
 $('fBk').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()); if (!j.ct) throw new Error('không phải file sao lưu');
-    const c = j.ct; const anh = c.anh || {}; delete c.anh;
-    for (const id in anh) { const b = await (await fetch(anh[id])).blob(); await anhLuu(id, b); }
-    if (DB.cts.some(x => x.id === c.id)) c.id = uid();
-    DB.cts.push(c); luu(); toast('Đã mở "' + c.ten + '"'); moCT(c.id);
-  } catch (err) { toast('Lỗi: ' + err.message); }
+    toast('Đang đọc file sao lưu…', 8000);
+    const j = JSON.parse(await f.text()); let cts, blobs = {};
+    if (j.kieu === 2 && Array.isArray(j.cts)) { cts = j.cts; blobs = j.blobs || {}; }
+    else if (j.ct) { cts = [j.ct]; blobs = j.ct.anh || {}; delete j.ct.anh; }
+    else throw new Error('không phải file sao lưu Khảo sát');
+    for (const id in blobs) { try { const b = await (await fetch(blobs[id])).blob(); await anhLuu(id, b); } catch (er) { } }
+    let moi = 0, thay = 0, trung = 0;
+    for (const c of cts) {
+      const i = DB.cts.findIndex(x => x.id === c.id);
+      if (i < 0) { DB.cts.push(c); moi++; continue; }
+      const cu = DB.cts[i];
+      if ((cu.sua || 0) === (c.sua || 0)) { trung++; continue; }
+      if ((c.sua || 0) > (cu.sua || 0)) { DB.cts[i] = c; thay++; }
+      else { c.id = uid(); c.ten += ' (bản sao lưu)'; DB.cts.push(c); moi++; }
+    }
+    luu(); dongModal();
+    toast('Khôi phục: ' + moi + ' mới' + (thay ? ', ' + thay + ' cập nhật bản mới hơn' : '') + (trung ? ', ' + trung + ' đã có' : ''), 5000);
+    if (cts.length === 1) moCT(DB.cts.find(x => x.id === cts[0].id) ? cts[0].id : DB.cts[DB.cts.length - 1].id); else veHome();
+  } catch (err) { toast('Lỗi: ' + err.message, 5000); }
 };
 
 
