@@ -197,7 +197,7 @@
     let ox = 0;
     for (const pg of pages) {
       if (pg.kind === 'mb') { // mặt bằng
-        const P = planDrawing(pg.rooms || [], { day: pg.day || 100, title: pg.name, noiThat: pg.noiThat });
+        const P = planDrawing(pg.rooms || [], { day: pg.day || 100, title: pg.name, phuDe: opts.phuDe, noiThat: pg.noiThat });
         const b = boxOf(P); mergeShift(D, P, ox - b.x0, -b.y0); ox += (b.x1 - b.x0) + opts.gap; continue;
       }
       const bg = pg.cad && opts.bg && opts.bg[pg.id];
@@ -237,6 +237,7 @@
         const q = T(aff(t)); D.texts.push({ x: q.x, y: q.y, h: th, s: t.s, rot: 0, layer: 'GHI_CHU', align: 0 });
       }
       D.texts.push({ x: ox, y: -th * 6, h: th * 1.6, s: pg.name || 'Trang', rot: 0, layer: 'TIEU_DE', align: 0 });
+      if (opts.phuDe) D.texts.push({ x: ox, y: -th * 8.5, h: th, s: opts.phuDe, rot: 0, layer: 'TIEU_DE', align: 0 });
       ox += (maxx - minx) + Math.max(opts.gap, size * 0.3);
     }
     return D;
@@ -781,6 +782,7 @@
     }
     ntDrawing(opts.noiThat, D, th);
     if (opts.title) D.texts.push({ x: minx, y: miny - th * 7, h: th * 1.6, s: opts.title, rot: 0, layer: 'TIEU_DE', align: 0 });
+    if (opts.phuDe) D.texts.push({ x: minx, y: miny - th * 9.5, h: th, s: opts.phuDe, rot: 0, layer: 'TIEU_DE', align: 0 });
     return D;
   }
 

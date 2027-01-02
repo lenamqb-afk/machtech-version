@@ -40,7 +40,7 @@ h2{font-size:16px;margin:0 0 10px}
 .pg .nm{padding:7px 9px;font-size:13px}
 .pg .nm small{display:block;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
-input[type=text],input[type=number],textarea,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px;font-family:inherit}
+input[type=text],input[type=number],input[type=tel],input[type=email],textarea,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px;font-size:16px;font-family:inherit}
 label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .info{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--card2);color:var(--muted);font-size:11px;font-weight:700;cursor:help;margin-left:4px;vertical-align:middle;font-style:normal}
 /* trình sửa */
@@ -123,7 +123,7 @@ main{max-width:1180px;padding:12px 12px calc(env(safe-area-inset-bottom) + 30px)
 .sec:not([open])>summary h2{margin-bottom:-2px;padding-bottom:0;border-bottom:0}.sec:not([open])>summary h2::after{content:'▸'}
 .btn{border-radius:6px;padding:9px 12px;font-size:14px;border:1px solid var(--line)}
 .btn.pri{border-color:var(--acc)}.btn.bad{border-color:#5a2323}.btn.sm{padding:6px 9px;font-size:12.5px}
-input[type=text],input[type=number],textarea,select{border-radius:6px;padding:9px 10px}
+input[type=text],input[type=number],input[type=tel],input[type=email],textarea,select{border-radius:6px;padding:9px 10px}
 .tkChips button,.ntTab button{border-radius:6px}.seg{border-radius:7px}.seg button{border-radius:5px}
 .sheet{border-radius:12px 12px 0 0}.pg,.ct{border-radius:8px}.ct .th{border-radius:6px}
 .sechd{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:14px 2px 8px}.sechd b{color:var(--fg)}
@@ -135,6 +135,7 @@ input[type=text],input[type=number],textarea,select{border-radius:6px;padding:9p
 .rib button:disabled{opacity:.35}
 .rib i.sep{flex:none;width:1px;background:var(--line);margin:6px 4px}
 .rib.inl{border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.dvLogo{width:120px;height:80px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;cursor:pointer;background:#fff;overflow:hidden;color:#667}.dvLogo img{max-width:100%;max-height:100%}
 .slRow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.slRow span{display:block;font-size:12px}
 .modNav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;background:var(--hd);border-top:1px solid var(--line);padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
 .modNav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:19px;line-height:1.1;border-radius:6px;cursor:pointer}
@@ -200,7 +201,7 @@ main:has(.modNav){padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
 <script src="khaosat-core.js"></script>
 <script>
 'use strict';
-const PHIEN_BAN = '2.1.2';
+const PHIEN_BAN = '2.2.0';
 const HOTLINE = '0911 337 373';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -289,6 +290,27 @@ const BQ = (() => {
   return { batDau, hetHan, thanh, mo, manKhoa, nhap, copy, trangThai, docKey, maMay };
 })();
 
+// ------------------------------------------------------------ ĐƠN VỊ SỬ DỤNG: in lên bản vẽ, phiếu, file DXF
+function DV() { return (DB.cfg && DB.cfg.dv) || {}; }
+function dvTen() { return DV().ten || ''; }
+function dvDong() { const d = DV(); return [d.ten, d.sdt ? 'ĐT ' + d.sdt : ''].filter(Boolean).join(' · '); }
+const DV_O = [['ten', 'Tên đơn vị *', 'VD: Công ty TNHH Nội thất Hùng Phát'], ['dc', 'Địa chỉ', ''], ['sdt', 'Điện thoại', ''], ['email', 'Email', ''], ['mst', 'Mã số thuế', ''], ['web', 'Website / Zalo OA', ''], ['nguoi', 'Người đại diện / lập bản vẽ', '']];
+function moDonVi() {
+  const d = DV();
+  moModal('<h2>🏢 Đơn vị sử dụng <button class="ib x" onclick="dongModal()">✕</button></h2><p class="muted" style="margin-top:0;font-size:13px">In ở đầu mọi bản vẽ PDF, hồ sơ gửi thợ, phiếu vật tư, phiếu đặt hàng và khung tên file DXF.</p>'
+    + '<div class="dvLogo" onclick="$(\'fLogo\').click()">' + (d.logo ? '<img src="' + d.logo + '">' : '<span>＋ Logo</span>') + '</div>' + (d.logo ? '<button class="btn sm" style="margin:6px 0" onclick="dvXoaLogo()">Bỏ logo</button>' : '')
+    + DV_O.map(([k, l, ph]) => '<label class="f">' + l + '</label><input type="' + (k === 'email' ? 'email' : k === 'sdt' ? 'tel' : 'text') + '" id="dv_' + k + '" value="' + esc(d[k] || '') + '" placeholder="' + esc(ph) + '">').join('')
+    + '<div style="height:12px"></div><button class="btn pri full" onclick="luuDonVi()">Lưu</button>');
+}
+function luuDonVi() { const d = Object.assign({}, DV()); DV_O.forEach(([k]) => { d[k] = ($('dv_' + k).value || '').trim(); }); if (!d.ten) { toast('Nhập tên đơn vị'); return; } DB.cfg.dv = d; luu(); dongModal(); toast('Đã lưu thông tin đơn vị'); if (CT) moCT(CT.id); else veHome(); }
+function dvXoaLogo() { const d = Object.assign({}, DV()); DV_O.forEach(([k]) => { const el = $('dv_' + k); if (el) d[k] = el.value.trim(); }); delete d.logo; DB.cfg.dv = d; luu(); moDonVi(); }
+const fLogo = document.createElement('input'); fLogo.type = 'file'; fLogo.accept = 'image/*'; fLogo.id = 'fLogo'; fLogo.hidden = true; document.body.appendChild(fLogo);
+fLogo.onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const u = URL.createObjectURL(f), im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }), k = Math.min(1, 480 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    const d = Object.assign({}, DV()); DV_O.forEach(([kk]) => { const el = $('dv_' + kk); if (el) d[kk] = el.value.trim(); }); d.logo = c.toDataURL('image/png'); DB.cfg.dv = d; luu(); moDonVi();
+  } catch (er) { toast('Không đọc được ảnh logo'); } };
+function nhacDonVi() { return dvTen() ? '' : '<button class="bqBan" onclick="moDonVi()">🏢 <span style="flex:1">Chưa có thông tin đơn vị sử dụng. Chạm để nhập tên, logo, địa chỉ in lên bản vẽ và phiếu.</span>›</button>'; }
 function nhacSaoLuu() { if (!DB.cts.length) return ''; const t = slCuoi(), moiSua = Math.max(0, ...DB.cts.map(c => c.sua || 0)); if (t && (t > moiSua || Date.now() - t < 7 * 864e5)) return ''; return '<button class="bqBan" onclick="moSaoLuu()">💾 <span style="flex:1">' + (t ? 'Đã ' + Math.floor((Date.now() - t) / 864e5) + ' ngày chưa sao lưu.' : 'Chưa sao lưu dữ liệu lần nào.') + ' Chạm để sao lưu.</span>›</button>'; }
 function veHome() {
   $('ttl').innerHTML = 'MachTech Khảo sát<small>Đo vẽ hiện trạng → AutoCAD</small>';
@@ -298,7 +320,7 @@ function veHome() {
     if (DB.cts.length) k += '<label class="f">Sao lưu công trình</label>' + DB.cts.map(c => '<button class="btn full" style="margin-bottom:6px" onclick="CT=DB.cts.find(x=>x.id===\'' + c.id + '\');xuatSaoLuu(0)">💾 ' + esc(c.ten) + '</button>').join('');
     $('home').innerHTML = k; return;
   }
-  let h = BQ.thanh() + '<div class="rib inl">' + nutR('＋', 'Công trình mới', 'taoCT()', 'pri') + nutR('💾', 'Sao lưu', 'moSaoLuu()', '', 'Sao lưu tất cả / từng công trình, khôi phục từ file') + nutR('📂', 'Khôi phục', "$('fBk').click()", '', 'Mở file sao lưu .json') + '</div>' + nhacSaoLuu() + '<div class="sechd">Công trình <b>' + DB.cts.length + '</b></div>';
+  let h = BQ.thanh() + '<div class="rib inl">' + nutR('＋', 'Công trình mới', 'taoCT()', 'pri') + nutR('💾', 'Sao lưu', 'moSaoLuu()', '', 'Sao lưu tất cả / từng công trình, khôi phục từ file') + nutR('📂', 'Khôi phục', "$('fBk').click()", '', 'Mở file sao lưu .json') + SEP + nutR('🏢', 'Đơn vị', 'moDonVi()', '', 'Thông tin đơn vị sử dụng: tên, logo, địa chỉ, SĐT in lên bản vẽ, phiếu') + '</div>' + nhacDonVi() + nhacSaoLuu() + '<div class="sechd">Công trình <b>' + DB.cts.length + '</b></div>';
   if (!DB.cts.length) h += '<div class="empty">Chưa có công trình.<br>Bấm <b>＋ Công trình mới</b>, rồi chụp ảnh hiện trạng và kéo kích thước lên ảnh.</div>';
   DB.cts.slice().sort((a, b) => (b.sua || 0) - (a.sua || 0)).forEach(c => {
     const t = (c.trang || []).find(p => p.thumb);
@@ -837,7 +859,7 @@ function veCad(fit) {
   const d = window.devicePixelRatio || 1;
   if (!cadCache) {
     const bg = {}; if (CADBG) bg[PG.id] = CADBG.D;
-    const D = KS.drawingFromPages([Object.assign({}, PG, { name: PG.ten })], { step45: DB.cfg.bat45, bg, dungSai: dungSai() });
+    const D = KS.drawingFromPages([Object.assign({}, PG, { name: PG.ten })], { step45: DB.cfg.bat45, bg, dungSai: dungSai(), phuDe: [CT && CT.ten, dvDong(), new Date().toLocaleDateString('vi-VN')].filter(Boolean).join(' · ') });
     const sol = PG.cad ? KS.cadSolve(PG) : KS.solvePage(PG, { step45: DB.cfg.bat45 });
     const bx = KS.boxOf(D);
     cadCache = { D, sol, box: [bx.x0, bx.y0, bx.x1, bx.y1] }; fit = true;
@@ -915,6 +937,7 @@ async function xoaTrang() {
 }
 function moCaiDat() {
   moModal('<h2>⚙️ Cài đặt vẽ <button class="ib x" onclick="dongModal()">✕</button></h2>' +
+    '<button class="btn full" style="margin-bottom:10px" onclick="moDonVi()">🏢 Đơn vị sử dụng' + (dvTen() ? ': <b>' + esc(dvTen()) + '</b>' : ' (chưa nhập)') + '</button>' +
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.hoiNet ? 'checked' : '') + ' onchange="DB.cfg.hoiNet=this.checked;luu()"> Hỏi số đo sau mỗi nét ' + info('Tắt nếu muốn vẽ hết nét trước rồi chạm từng nét để nhập số đo.') + '</label>' +
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.tuXacNhan ? 'checked' : '') + ' onchange="DB.cfg.tuXacNhan=this.checked;luu()"> Tự lưu khi thước gửi số ' + info('Số từ thước laser được điền và lưu ngay, không cần bấm Lưu.') + '</label>' +
     '<label class="chk"><input type="checkbox" ' + (DB.cfg.bat45 ? 'checked' : '') + ' onchange="DB.cfg.bat45=this.checked;cadCache=null;luu()"> Bắt cả góc 45° ' + info('Nét gần 45° được dựng đúng 45°. Mặc định chỉ bắt ngang/dọc.') + '</label>' +
@@ -1608,7 +1631,7 @@ async function xuatDxf(pages) {
   if (!pages.some(p => p.segs.length || (p.rooms || []).length || p.kind === 'cad')) { toast('Chưa có nét nào để xuất'); return; }
   const bg = {};
   for (const p of pages) if (p.kind === 'cad') { try { bg[p.id] = (CADBG && PG === p) ? CADBG.D : await napNenCad(p); } catch (e) { } }
-  const dxf = KS.pagesToDxf(pages.map(p => Object.assign({}, p, { name: p.ten })), { step45: DB.cfg.bat45, bg, dungSai: dungSai() });
+  const dxf = KS.pagesToDxf(pages.map(p => Object.assign({}, p, { name: p.ten })), { step45: DB.cfg.bat45, bg, dungSai: dungSai(), phuDe: [CT && CT.ten, dvDong(), new Date().toLocaleDateString('vi-VN')].filter(Boolean).join(' · ') });
   guiFile(new Blob([dxf], { type: 'application/dxf' }), tenFile(CT.ten + (pages.length === 1 ? '-' + pages[0].ten : '')) + '.dxf');
 }
 function xuatAnh() {

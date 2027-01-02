@@ -51,7 +51,7 @@ css.textContent = `
 #tkSheet{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111;font:13px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:text}
 #tkSheet .pg{width:794px;height:1123px;padding:40px 44px;overflow:hidden;position:relative;background:#fff;border:0;border-radius:0;cursor:default}#tkSheet .auto{width:794px;padding:40px 44px;background:#fff}
 #tkSheet h1{font-size:22px;margin:0 0 4px}#tkSheet h2{font-size:16px;margin:12px 0 6px}#tkSheet table{width:100%;border-collapse:collapse;font-size:12px}#tkSheet th,#tkSheet td{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left;color:#111}
-#tkSheet img{max-width:100%;display:block;margin:0 auto}#tkSheet .ft{position:absolute;bottom:24px;left:44px;right:44px;font-size:11px;color:#555;display:flex;justify-content:space-between}`;
+#tkSheet img{max-width:100%;display:block;margin:0 auto}#tkSheet .dvHd{position:absolute;top:9px;left:44px;right:44px;height:26px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #bbb;font-size:10.5px;line-height:1.2;color:#333}#tkSheet .dvHd.a{position:static;margin:-28px 0 10px;padding-bottom:4px}#tkSheet .dvHd img{height:22px;width:auto;margin:0;flex:none}#tkSheet .dvHd span{display:block;color:#666;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tkSheet .dvHd div{min-width:0}#tkSheet .ft{position:absolute;bottom:24px;left:44px;right:44px;font-size:11px;color:#555;display:flex;justify-content:space-between}`;
 document.head.appendChild(css);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tkEd"><header><button class="ib" onclick="TK.dong()">‹</button><div class="title" id="tkTtl">Thiết kế</div><button class="btn sm pri" onclick="TK.luu()">💾 Lưu</button></header><div class="rib" id="tkRib"></div>
@@ -642,7 +642,7 @@ async function taoPDF(pages, ten) {
   toast('Đang tạo PDF…', 8000);
   try { await can('h2c'); await can('pdf'); } catch (e) { toast('Cần mạng để tải bộ tạo PDF lần đầu'); return; }
   const sh = $('tkSheet'), doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let dau = true;
-  for (const html of pages) { sh.innerHTML = html; const el = sh.firstElementChild; await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  for (const html of pages) { sh.innerHTML = html; const el = sh.firstElementChild; if (el && !el.querySelector('.dvHd')) { const h = dauDV(el.classList.contains('auto')); if (h) { el.insertAdjacentHTML('afterbegin', h); if (el.classList.contains('pg')) el.style.paddingTop = '52px'; } } await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
     const c = await html2canvas(el, { scale: 2, backgroundColor: '#fff' }), pxP = c.width * 297 / 210;
     for (let y = 0; y < c.height - 2; y += pxP) { const p = document.createElement('canvas'); p.width = c.width; p.height = Math.min(pxP, c.height - y); p.getContext('2d').drawImage(c, 0, -y); if (!dau) doc.addPage(); dau = false; doc.addImage(p.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 210, p.height * 210 / c.width); } }
   sh.innerHTML = ''; guiFile(doc.output('blob'), ten); toast('Đã xuất ' + ten);
@@ -663,7 +663,7 @@ async function trangBanVe(d, o = {}) {
   const a3 = coAnh ? await chup3D(d, 0).catch(() => null) : null, x3 = c.mep || !coAnh ? null : await chup3D(d, 1, !c.furn).catch(() => null);
   const tong = c.mep ? 3 : 4;
   const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Mã: <b>${esc(d.code)}</b>${d.loc ? ' · Vị trí: <b>' + esc(d.loc) + '</b>' : ''} · ${sets} bộ · Đơn vị mm · ${new Date().toLocaleDateString('vi-VN')}</p>`;
-  const ft = n => `<div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
+  const ft = n => `<div class="ft"><span>${esc(chanTen())} · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}/${tong}</span></div>`;
   const tb = rows => `<table style="margin-top:10px">${rows.map(([a, b]) => `<tr><td style="width:180px;color:#555">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
   let pages;
   if (c.mep) pages = [`<div class="pg">${hd('1 · MẶT ĐỨNG ĐIỆN NƯỚC')}<img src="${el}" style="max-height:600px"><table style="margin-top:10px"><tr><th>#</th><th>Hạng mục</th><th>Cách trái</th><th>Cách sàn</th></tr>${c.items.map(i => `<tr><td>${i.no}</td><td>${MEPI[i.t].n}</td><td>${fmt(i.x)}</td><td>${fmt(i.y)}</td></tr>`).join('')}${c.routes.map(r => `<tr><td>T${r.no}</td><td>${MEPR[r.t].n}</td><td colspan="2">${fmt(r.len / 1000, 2)} m</td></tr>`).join('')}</table>${ft(1)}</div>`,
@@ -1007,6 +1007,10 @@ async function temTK(a4) {
 // ---------------------------------------------------------------- vật tư công trình: Tổng hợp · Sắt · Kính · Ván · Phụ kiện & điện nước
 const tenNhom = G => G.group === 'hop' ? `${G.mat} ${G.prof}` : G.group === 'nan' ? `Nan ${G.prof}` : `Nẹp ${G.prof}`;
 const NCC = 'MachTech · 0911 337 373';
+const tenDV = () => (window.dvTen && dvTen()) || NCC, dongDV = () => (window.dvDong && dvDong()) || NCC, chanTen = () => (window.dvTen && dvTen()) || 'MachTech Khảo sát';
+// tiêu đề đơn vị ở đầu mỗi trang PDF
+function dauDV(auto) { const d = window.DV ? DV() : {}; if (!d.ten) return ''; const ct = [d.dc, d.sdt ? 'ĐT ' + d.sdt : '', d.email, d.mst ? 'MST ' + d.mst : '', d.web].filter(Boolean).join(' · ');
+  return `<div class="dvHd${auto ? ' a' : ''}">${d.logo ? `<img src="${d.logo}">` : ''}<div><b>${esc(d.ten)}</b><span>${esc(ct)}</span></div></div>`; }
 function cauHinh() { const cf = DB.cfg.tk = DB.cfg.tk || {}; const d = { barLen: 6000, kerf: 3, tamW: 1220, tamH: 2440, machVan: 4, vien: 10, giaCongKinh: 'Mài cạnh' }; for (const k in d) if (cf[k] == null) cf[k] = d[k]; return cf; }
 let VT = 'th';
 const byTxt = by => Object.entries(by || {}).map(([k, v]) => esc(k) + ': ' + fmt(v, 1)).join(', ');
@@ -1123,8 +1127,8 @@ async function xuatVT(k, laPdf) {
   if (k === 1 || k === 0) { laPdf = k; k = 'th'; }
   const cf = cauHinh(), P = project(CT.tk || [], cf), ten = FILE_PHAN[k] + '-' + slug(CT.ten), ngay = new Date().toLocaleDateString('vi-VN');
   const ds = k === 'th' ? ['sat', 'kinh', 'van', 'pk'].filter(x => x === 'sat' ? P.mats.length : x === 'kinh' ? P.glass.length : x === 'van' ? P.van.length : P.acc.length) : [k];
-  if (!laPdf) { const r = [['Công trình', CT.ten], ['Địa chỉ', CT.diaChi || ''], ['Ngày', ngay], ['Đơn vị đặt', NCC], []]; ds.forEach(x => { if (k === 'th') r.push([TEN_PHAN[x]]); r.push(...phan(P, x, cf).r, []); }); guiFile(new Blob([csv(r)], { type: 'text/csv' }), ten + '.csv'); return; }
-  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Ngày ${ngay} · Đơn vị mm · Bên đặt: <b>${NCC}</b></p>`;
+  if (!laPdf) { const r = [['Công trình', CT.ten], ['Địa chỉ', CT.diaChi || ''], ['Ngày', ngay], ['Đơn vị đặt', dongDV()], []]; ds.forEach(x => { if (k === 'th') r.push([TEN_PHAN[x]]); r.push(...phan(P, x, cf).r, []); }); guiFile(new Blob([csv(r)], { type: 'text/csv' }), ten + '.csv'); return; }
+  const hd = t => `<h1>${t}</h1><p>Công trình: <b>${esc(CT.ten)}</b>${CT.diaChi ? ' · ' + esc(CT.diaChi) : ''} · Ngày ${ngay} · Đơn vị mm · Bên đặt: <b>${esc(dongDV())}</b></p>`;
   let body = '';
   if (k === 'th') { const K = tongKinh(P), V = tongVan(P); body += `<table><tr><th>Nhóm</th><th>Khối lượng</th></tr><tr><td>Sắt hộp, nẹp</td><td><b>${P.mats.reduce((s, m) => s + m.nBars, 0)} cây</b> ${fmt(P.L)} mm</td></tr><tr><td>Kính</td><td><b>${K.n} tấm</b> · ${fmt(K.m2, 2)} m²</td></tr><tr><td>Ván</td><td><b>${V.tam} tấm</b> · ${V.ct} chi tiết · nẹp ${fmt(V.nep, 1)} m</td></tr><tr><td>Phụ kiện, điện nước</td><td><b>${P.acc.length} mục</b></td></tr></table>`
     + `<h2>Danh sách thiết kế</h2><table><tr><th>Mã</th><th>Vị trí</th><th>Mẫu</th><th>Kích thước</th><th>Bộ</th></tr>${(CT.tk || []).map(d => { const c = calc(d); return `<tr><td>${esc(d.code || '?')}</td><td>${esc(d.loc || '')}</td><td>${esc(c.t ? c.t.name : '')}</td><td>${fmt(d.W)} × ${fmt(d.H)}</td><td>${+d.sets || 1}</td></tr>`; }).join('')}</table>`; }
@@ -1311,7 +1315,7 @@ function trangLap(d, n, thumb) {
     <h2>Trình tự lắp</h2><ol style="margin:0;padding-left:20px">${LAP[k].map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ol>
     <p style="margin-top:8px"><b>Lưu ý:</b> sai khác giữa bản vẽ và hiện trạng phải báo lại trước khi gia công, lắp đặt.</p>
     <table style="margin-top:22px;border:0"><tr>${['Thợ nhận bản vẽ', 'Ngày lắp xong', 'Nghiệm thu'].map(t => `<td style="border:0;text-align:center;width:33%">${t}<br><br><br><br>…………………………</td>`).join('')}</tr></table>
-    <div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}</span></div></div>`;
+    <div class="ft"><span>${esc(chanTen())} · ${esc(CT.ten)} · ${esc(d.code)}</span><span>Trang ${n}</span></div></div>`;
 }
 async function hsXuat() {
   const L = hsChon(); if (!L.length) { toast('Chưa chọn hạng mục nào'); return; }
@@ -1333,13 +1337,13 @@ async function hsXuat() {
   let so = 1; const tong = pages.length + 1;
   const ds = pages.map(x => { so++; return x.replace(/<span>Trang [^<]*<\/span><\/div>/, `<span>Trang ${so}</span></div>`); });
   const tt = {}; so = 1; pages.forEach(x => { so++; const m = x.match(/<h1>([^<]*)<\/h1>/); const code = L.find(d => m && m[1].includes(' ' + d.code) || (m && m[1].endsWith(d.code))); if (code && !tt[code.id]) tt[code.id] = so; });
-  const bia = `<div class="pg"><div style="display:flex;justify-content:space-between;font-size:12px;color:#555"><span>${esc(cf.cty || NCC)}</span><span>Lần ${lan} · ${ngay}</span></div>
+  const bia = `<div class="pg"><div style="display:flex;justify-content:space-between;font-size:12px;color:#555"><span>${window.DV && DV().ten ? '' : esc(tenDV())}</span><span>Lần ${lan} · ${ngay}</span></div>
     <h1 style="font-size:26px;margin-top:26px;text-align:center">HỒ SƠ SẢN XUẤT – LẮP DỰNG</h1><p style="text-align:center;font-size:15px;margin:4px 0 18px"><b>${esc(CT.ten)}</b>${CT.diaChi ? '<br>' + esc(CT.diaChi) : ''}</p>
     <table><tr><td style="width:150px;color:#555">Gửi cho</td><td><b>${esc(h.guiCho || '')}</b></td></tr><tr><td style="color:#555">Người lập</td><td>${esc(cf.nguoi || '')}</td></tr><tr><td style="color:#555">Ngày phát hành</td><td>${ngay} · lần ${lan}</td></tr>${h.ghiChu ? `<tr><td style="color:#555">Ghi chú</td><td><b>${esc(h.ghiChu)}</b></td></tr>` : ''}</table>
     <h2>Danh mục hạng mục (${L.length})</h2><table><tr><th>STT</th><th>Mã</th><th>Hạng mục</th><th>Vị trí</th><th>Kích thước</th><th>Bộ</th></tr>${L.map((d, i) => `<tr><td>${i + 1}</td><td><b>${esc(d.code)}</b></td><td>${esc(NHOM_TEN[kindOf(d)])} · ${esc(KIEU_TEN(d))}</td><td>${esc(d.loc || '')}</td><td>${fmt(d.W)} × ${fmt(d.H)}</td><td>${+d.sets || 1}</td></tr>`).join('')}</table>
     <h2>Quy định chung</h2><ol style="margin:0;padding-left:20px;font-size:12.5px"><li>Kích thước ghi bằng mm, đo tại hiện trạng. Kiểm tra lại ô chờ trước khi gia công.</li><li>Sai khác giữa bản vẽ và hiện trạng phải báo người lập trước khi làm.</li><li>Vật liệu, màu sắc, phụ kiện theo bản vẽ; thay đổi phải được đồng ý.</li><li>Bản vẽ lần mới thay thế lần trước. Hủy bản cũ tránh nhầm.</li></ol>
     <table style="margin-top:30px;border:0"><tr><td style="border:0;text-align:center;width:50%">Người lập<br><br><br><br>${esc(cf.nguoi || '…………………………')}</td><td style="border:0;text-align:center">Thợ / xưởng nhận<br><br><br><br>…………………………</td></tr></table>
-    <div class="ft"><span>MachTech Khảo sát · ${esc(CT.ten)}</span><span>Trang 1</span></div></div>`;
+    <div class="ft"><span>${esc(chanTen())} · ${esc(CT.ten)}</span><span>Trang 1</span></div></div>`;
   await taoPDF([bia, ...ds], `ho-so-sx-lap-dung-${slug(CT.ten)}-lan${lan}.pdf`);
   h.lan = lan; h.ngay = Date.now(); CT.sua = Date.now(); luu(); if (TAB === 'hs') moCT(CT.id);
 }
@@ -1370,7 +1374,7 @@ function pycGiaoDien() {
     return hd + `<tr style="${r.bo ? 'opacity:.4' : ''}"><td style="width:26px"><input type="checkbox" ${r.bo ? '' : 'checked'} onchange="TK.pycSua(${PYCK.indexOf(r.key)},'bo',!this.checked)"></td><td>${r.them != null ? `<input type="text" value="${esc(r.ten || '')}" placeholder="Tên vật tư" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'ten',this.value)"><input type="text" value="${esc(r.qc || '')}" placeholder="Quy cách" style="margin-top:4px" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'qc',this.value)">` : `<b>${esc(r.ten)}</b><small class="muted" style="display:block">${esc([r.qc, r.gc].filter(Boolean).join(' · '))}</small>`}<input type="text" class="pycGc" value="${esc(r.ghi || '')}" placeholder="Ghi chú" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'ghi',this.value)"></td><td style="width:108px"><div style="display:flex;gap:4px;align-items:center"><input type="number" inputmode="decimal" value="${r.sl}" style="width:64px;text-align:right" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'sl',this.value)">${r.them != null ? `<input type="text" value="${esc(r.dvt || '')}" placeholder="ĐVT" style="width:40px" onchange="TK.pycSua(${PYCK.indexOf(r.key)},'dvt',this.value)">` : `<span class="muted">${esc(r.dvt)}</span>`}</div></td></tr>`; }).join('');
   return `<details class="card sec" open><summary><h2>📋 Phiếu yêu cầu vật tư</h2></summary>
     <div class="tk2"><div><label class="f">Số phiếu</label><input type="text" value="${esc(q.so || pycSo())}" onchange="TK.pycSet('so',this.value)"></div><div><label class="f">Ngày cần có</label><input type="date" value="${esc(q.ngayCan || '')}" onchange="TK.pycSet('ngayCan',this.value)"></div>
-    <div><label class="f">Người đề nghị</label><input type="text" value="${esc(q.nguoi || cf.nguoi || '')}" onchange="TK.pycSet('nguoi',this.value)"></div><div><label class="f">Gửi tới</label><input type="text" value="${esc(q.guiToi || cf.guiToi || '')}" placeholder="Kho / phòng vật tư / NCC" onchange="TK.pycSet('guiToi',this.value)"></div></div>
+    <div><label class="f">Người đề nghị</label><input type="text" value="${esc(q.nguoi || cf.nguoi || (window.DV ? DV().nguoi : '') || '')}" onchange="TK.pycSet('nguoi',this.value)"></div><div><label class="f">Gửi tới</label><input type="text" value="${esc(q.guiToi || cf.guiToi || '')}" placeholder="Kho / phòng vật tư / NCC" onchange="TK.pycSet('guiToi',this.value)"></div></div>
     <label class="f">Giao tại</label><input type="text" value="${esc(q.giaoTai != null ? q.giaoTai : CT.diaChi || '')}" onchange="TK.pycSet('giaoTai',this.value)">
     <label class="f">Số lượng theo ${hsChon().length} hạng mục đã chọn · ${dem} dòng ${info('Số lượng tự tính từ thiết kế. Sửa số, bỏ tick dòng đã có trong kho, thêm dòng vật tư khác. Bấm ↺ để tính lại.')}</label>
     ${R.length ? `<div style="overflow-x:auto"><table class="tkTbl pycTbl">${rows}</table></div>` : '<div class="muted">Các hạng mục đã chọn chưa có vật tư.</div>'}
@@ -1378,7 +1382,7 @@ function pycGiaoDien() {
     <div class="row" style="margin-top:10px"><button class="btn pri" onclick="TK.pycXuat(1)">📄 Phiếu PDF</button><button class="btn" onclick="TK.pycXuat(0)">📊 Excel</button><button class="btn" onclick="TK.pycTin()">💬 Tin nhắn</button></div>
     ${CT.pycDs.length ? '<label class="f">Phiếu đã xuất</label>' + CT.pycDs.slice().reverse().map((x, j) => { const i = CT.pycDs.length - 1 - j; return `<div class="slRow"><div style="flex:1;min-width:0"><b>${esc(x.so)}</b><span class="muted">${new Date(x.ngay).toLocaleString('vi-VN')} · ${x.dong.length} dòng${x.guiToi ? ' · ' + esc(x.guiToi) : ''}</span></div><button class="btn sm" onclick="TK.pycCu(${i},1)">📄</button><button class="btn sm" onclick="TK.pycCu(${i},0)">📊</button></div>`; }).join('') : ''}</details>`;
 }
-function pycBan() { const q = pycCT(), cf = hsCf(); return { so: q.so || pycSo(), ngay: Date.now(), ngayCan: q.ngayCan || '', nguoi: q.nguoi || cf.nguoi || '', guiToi: q.guiToi || cf.guiToi || '', giaoTai: q.giaoTai != null ? q.giaoTai : CT.diaChi || '', dong: pycDong().filter(r => !r.bo && (r.ten || '').trim() && +r.sl > 0).map(r => ({ nhom: r.nhom, ten: r.ten, qc: r.qc || '', dvt: r.dvt || '', sl: +r.sl, dung: r.dung || '', gc: [r.ghi, r.gc].filter(Boolean).join(' · ') })) }; }
+function pycBan() { const q = pycCT(), cf = hsCf(); return { so: q.so || pycSo(), ngay: Date.now(), ngayCan: q.ngayCan || '', nguoi: q.nguoi || cf.nguoi || (window.DV ? DV().nguoi : '') || '', guiToi: q.guiToi || cf.guiToi || '', giaoTai: q.giaoTai != null ? q.giaoTai : CT.diaChi || '', dong: pycDong().filter(r => !r.bo && (r.ten || '').trim() && +r.sl > 0).map(r => ({ nhom: r.nhom, ten: r.ten, qc: r.qc || '', dvt: r.dvt || '', sl: +r.sl, dung: r.dung || '', gc: [r.ghi, r.gc].filter(Boolean).join(' · ') })) }; }
 const ngayVN = s => s ? s.split('-').reverse().join('/') : '';
 async function pycIn(b, laPdf) {
   const cf = hsCf(), ten = slug(b.so) + '-' + slug(CT.ten);
@@ -1387,7 +1391,7 @@ async function pycIn(b, laPdf) {
     b.dong.forEach((x, i) => r.push([i + 1, x.nhom, x.ten, x.qc, x.dvt, phay(x.sl), x.dung, x.gc])); await guiFile(new Blob([csv(r)], { type: 'text/csv' }), ten + '.csv'); return true; }
   let nhom = '', i = 0;
   const rows = b.dong.map(x => (x.nhom !== nhom ? `<tr><td colspan="7" style="background:#f1f1f1;font-weight:700">${esc(nhom = x.nhom)}</td></tr>` : '') + `<tr><td style="text-align:center">${++i}</td><td><b>${esc(x.ten)}</b></td><td>${esc(x.qc)}</td><td style="text-align:center">${esc(x.dvt)}</td><td style="text-align:right;font-size:14px"><b>${fmt(x.sl, 2)}</b></td><td>${esc(x.dung)}</td><td>${esc(x.gc)}</td></tr>`).join('');
-  const page = `<div class="auto"><div style="display:flex;justify-content:space-between;font-size:12px"><span><b>${esc(cf.cty || NCC)}</b></span><span>Số: <b>${esc(b.so)}</b><br>Ngày: ${new Date(b.ngay).toLocaleDateString('vi-VN')}</span></div>
+  const page = `<div class="auto"><div style="display:flex;justify-content:space-between;font-size:12px"><span><b>${esc(tenDV())}</b></span><span>Số: <b>${esc(b.so)}</b><br>Ngày: ${new Date(b.ngay).toLocaleDateString('vi-VN')}</span></div>
     <h1 style="text-align:center;margin:14px 0 10px">PHIẾU YÊU CẦU VẬT TƯ</h1>
     <table style="margin-bottom:10px"><tr><td style="width:120px;color:#555">Công trình</td><td><b>${esc(CT.ten)}</b></td><td style="width:110px;color:#555">Người đề nghị</td><td><b>${esc(b.nguoi)}</b></td></tr><tr><td style="color:#555">Giao tại</td><td>${esc(b.giaoTai)}</td><td style="color:#555">Gửi tới</td><td>${esc(b.guiToi)}</td></tr><tr><td style="color:#555">Ngày cần có</td><td><b>${ngayVN(b.ngayCan) || '…………'}</b></td><td style="color:#555">Số dòng</td><td>${b.dong.length}</td></tr></table>
     <table style="border:1px solid #999"><tr style="background:#e8e8e8"><th style="width:32px">STT</th><th>Tên vật tư</th><th>Quy cách</th><th style="width:44px">ĐVT</th><th style="width:70px;text-align:right">Số lượng</th><th>Dùng cho</th><th>Ghi chú</th></tr>${rows}</table>
